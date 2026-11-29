@@ -25,6 +25,7 @@ which covers a start made while the previous window was quitting.
 | `TIINY_APP_DIR` | `~/.local/share/tiinyos/app` | Downloaded TiinyOS versions, `current` link, Electron |
 | `TIINY_ELECTRON` | downloaded 40.10.6 | Electron binary to use instead |
 | `TIINY_APP_UPDATE` | unset | `0` skips the update check when a version is installed |
+| `TIINY_APP_VERSION` | newest offered | Installs exactly this app version and skips the update check |
 | `TIINY_SHM_DIR` | `$TIINY_DATA_DIR/shm` | `TMPDIR` for Chromium shared memory |
 | `TIINY_LAUNCH` | the executable | Command the desktop entry runs |
 

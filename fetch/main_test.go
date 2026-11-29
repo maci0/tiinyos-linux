@@ -68,12 +68,14 @@ type service struct {
 	mu     sync.Mutex
 	newest string
 	asked  []string
+	gets   []string
 }
 
 func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if r.Method == http.MethodGet {
+		s.gets = append(s.gets, r.URL.Path)
 		fmt.Fprint(w, fakeInstaller)
 		return
 	}
@@ -95,13 +97,14 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func withServer(t *testing.T, h http.Handler) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewTLSServer(h)
-	saved := []any{checkURL, npmRegistry, electronBase, client, extractPackage}
-	checkURL, npmRegistry, electronBase, client = srv.URL+"/update/check_update", srv.URL+"/npm", srv.URL+"/electron", srv.Client()
+	saved := []any{checkURL, npmRegistry, electronBase, appBase, client, extractPackage}
+	checkURL, npmRegistry, electronBase, appBase, client = srv.URL+"/update/check_update", srv.URL+"/npm", srv.URL+"/electron", srv.URL+"/blobs", srv.Client()
 	t.Cleanup(func() {
 		srv.Close()
 		checkURL, npmRegistry, electronBase = saved[0].(string), saved[1].(string), saved[2].(string)
-		client = saved[3].(*http.Client)
-		extractPackage = saved[4].(func(string, string) (map[string]any, error))
+		appBase = saved[3].(string)
+		client = saved[4].(*http.Client)
+		extractPackage = saved[5].(func(string, string) (map[string]any, error))
 	})
 	return srv
 }
@@ -179,6 +182,42 @@ func TestAppInstallUpdatePruneOffline(t *testing.T) {
 
 	srv.Close() // service unreachable: the installed version is used
 	mustApp(t, root, "1.1.0")
+}
+
+func TestPinnedVersionSkipsUpdateCheck(t *testing.T) {
+	svc := &service{newest: "1.1.0"}
+	withServer(t, svc)
+	extractPackage = fakeExtract(t, true)
+	root := t.TempDir()
+
+	// A pin installs without asking the service, which only describes
+	// its newest release.
+	t.Setenv("TIINY_APP_VERSION", "1.0.3")
+	mustApp(t, root, "1.0.3")
+	if len(svc.asked) != 0 {
+		t.Fatalf("update service asked %v", svc.asked)
+	}
+	if got := svc.gets; len(got) != 1 || got[0] != "/blobs/tiinyos-1.0.3-windows-amd64.exe" {
+		t.Fatalf("downloaded %v", got)
+	}
+
+	// The pin holds even though the service offers something newer.
+	mustApp(t, root, "1.0.3")
+	if got := svc.gets; len(got) != 1 {
+		t.Fatalf("downloaded again %v", got)
+	}
+
+	// A pin below the installed version replaces it.
+	t.Setenv("TIINY_APP_VERSION", "1.0.2")
+	mustApp(t, root, "1.0.2")
+	if got := svc.gets; len(got) != 2 || got[1] != "/blobs/tiinyos-1.0.2-windows-amd64.exe" {
+		t.Fatalf("downloaded %v", got)
+	}
+
+	t.Setenv("TIINY_APP_VERSION", "../1.0.3")
+	if _, err := app(root); err == nil || !strings.Contains(err.Error(), "TIINY_APP_VERSION") {
+		t.Fatalf("bad pin accepted: %v", err)
+	}
 }
 
 func TestBadPackageKeepsCurrent(t *testing.T) {

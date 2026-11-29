@@ -97,7 +97,9 @@ under Electron. x64 only.  A future TiinyOS release may call pcsvr
 routes this port does not have yet. The launcher keeps the previous
 version for that case: point `~/.local/share/tiinyos/app/current`
 at the older directory and start with `TIINY_APP_UPDATE=0`, which
-skips the update check.
+skips the update check. A version the port does not support yet is
+installed by name: `TIINY_APP_VERSION=1.0.3`, since the update service
+describes only its newest release.
 
 
 ## References

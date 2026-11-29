@@ -12,8 +12,10 @@
 // previous one is kept. When the check or the download fails, the
 // installed version is used. With TIINY_APP_UPDATE=0 and a version
 // installed, no check is made, so current can be pointed at the kept
-// older version. Nothing from the package is redistributed: every user
-// fetches it from Tiiny.
+// older version. TIINY_APP_VERSION=1.0.3 installs exactly that version
+// and skips the check, for a release this launcher does not run yet.
+// Nothing from the package is redistributed: every user fetches it from
+// Tiiny.
 //
 // The Windows x64 build is used: the macOS package exists only for arm64.
 // Neither ships a Linux sharp addon. The native one from npm segfaults
@@ -76,6 +78,8 @@ var (
 	checkURL     = "https://service.online.tiiny-svr.com/update/check_update"
 	electronBase = "https://github.com/electron/electron/releases/download/v" + electronVersion
 	npmRegistry  = "https://registry.npmjs.org"
+	// The CDN directory the update service's downloads_url points into.
+	appBase = "https://files.tiinycdn.com/update/blobs"
 	// No overall timeout (the installer is large); a server that does not
 	// start answering within httpTimeout fails.
 	client = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: httpTimeout}}
@@ -104,6 +108,18 @@ func versionKey(version string) ([]int, error) {
 		key = append(key, n)
 	}
 	return key, nil
+}
+
+// cleanVersion refuses a version that cannot name a release directory
+// or sit in a URL path.
+func cleanVersion(version string) error {
+	if _, err := versionKey(version); err != nil {
+		return fmt.Errorf("bad version %q", version)
+	}
+	if strings.ContainsAny(version, "/\\") || strings.HasPrefix(version, ".") {
+		return fmt.Errorf("bad version %q", version)
+	}
+	return nil
 }
 
 // newer reports whether version a sorts after b; both must parse.
@@ -186,8 +202,8 @@ func latest(installed string) (*release, error) {
 	if !strings.HasPrefix(doc.DownloadsURL, "https://") || doc.TotalBytes <= 0 {
 		return nil, fmt.Errorf("update check: incomplete reply %+v", doc)
 	}
-	if _, err := versionKey(doc.NewestVersion); err != nil || strings.ContainsAny(doc.NewestVersion, "/\\") || strings.HasPrefix(doc.NewestVersion, ".") {
-		return nil, fmt.Errorf("update check: bad version %q", doc.NewestVersion)
+	if err := cleanVersion(doc.NewestVersion); err != nil {
+		return nil, fmt.Errorf("update check: %w", err)
 	}
 	return &release{doc.NewestVersion, doc.DownloadsURL, doc.TotalBytes}, nil
 }
@@ -215,6 +231,48 @@ func download(url, dest string, size int64) error {
 		return fmt.Errorf("%s: got %d bytes, expected %d", url, got, size)
 	}
 	return os.Rename(part, dest)
+}
+
+// packageURL is where Tiiny keeps the Windows x64 package for a
+// version, the shape the update reply's downloads_url has.
+func packageURL(version string) string {
+	return appBase + "/tiinyos-" + version + "-" + packagePlatform + "-" + packageArch + ".exe"
+}
+
+// pinned is the version TIINY_APP_VERSION names; empty means the newest
+// the update service offers.
+func pinned() (string, error) {
+	version := strings.TrimSpace(os.Getenv("TIINY_APP_VERSION"))
+	if version == "" {
+		return "", nil
+	}
+	if err := cleanVersion(version); err != nil {
+		return "", fmt.Errorf("TIINY_APP_VERSION: %w", err)
+	}
+	return version, nil
+}
+
+// choose is the release to install: the pinned one, else the newer one
+// the update service offers. nil leaves the installed version alone.
+func choose(have, pin string) (*release, error) {
+	if pin != "" {
+		if pin == have {
+			return nil, nil
+		}
+		// The service describes only its newest release, so a pinned
+		// version comes from the CDN path directly and there is no size
+		// to check the download against.
+		return &release{version: pin, url: packageURL(pin), size: -1}, nil
+	}
+	from := have
+	if from == "" {
+		from = noVersion
+	}
+	rel, err := latest(from)
+	if err != nil || rel == nil || have != "" && !newer(rel.version, have) {
+		return nil, err
+	}
+	return rel, nil
 }
 
 func installedVersion(root string) string {
@@ -532,14 +590,14 @@ func app(root string) (string, error) {
 		return "", err
 	}
 	have := installedVersion(root)
+	pin, err := pinned()
+	if err != nil {
+		return "", err
+	}
 	if have == "" || os.Getenv("TIINY_APP_UPDATE") != "0" {
 		err := func() error {
-			from := have
-			if from == "" {
-				from = noVersion
-			}
-			rel, err := latest(from)
-			if err != nil || rel == nil || have != "" && !newer(rel.version, have) {
+			rel, err := choose(have, pin)
+			if err != nil || rel == nil {
 				return err
 			}
 			if err := install(root, rel); err != nil {
