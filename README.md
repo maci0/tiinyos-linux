@@ -22,6 +22,19 @@ to the app menu and downloads TiinyOS (140 MB, from Tiiny) and Electron
 (110 MB) to `~/.local/share/tiinyos`. Build it yourself with
 `pack/build.sh` (Go 1.27, python3, curl, tar).
 
+TiinyOS 1.1.0 does not start under this launcher yet: its main process
+loads a Windows-only native addon that Linux cannot
+load ([issue #1](https://github.com/maci0/tiinyos-linux/issues/1)). Install
+the last release that runs instead:
+
+```sh
+TIINY_APP_VERSION=1.0.3 ./tiinyos
+```
+
+The pin installs exactly that version and skips the update check. Set it
+where the launcher gets its environment (a shell profile or a wrapper),
+not on one command: a later start without it installs 1.1.0 again.
+
 ## What works
 
 | Feature | Linux | Notes |
