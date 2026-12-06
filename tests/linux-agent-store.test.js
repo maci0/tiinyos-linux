@@ -2176,7 +2176,7 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
   const server = require("node:http").createServer((req, res) => {
     requests++;
     assert.equal(req.headers["x-device-id"], "fixture");
-    assert.equal(req.method, "POST");
+    assert.equal(req.method, reply.method ?? "POST");
     assert.equal(req.url, "/device-proxy/v1/services/agent-services/api/services/" + (reply.path ?? "download/stream"));
     res.setHeader("Content-Type", reply.framing === "sse" ? "text/event-stream" : reply.framing === "html" ? "text/html" : "application/json");
     res.setHeader("X-PC-Service-Response-Source", reply.source);
@@ -2203,6 +2203,7 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
       ["fixed", '{"detail":"request rejected"}', "device-upstream", "get-rejected", status]),
     ["sse", 'event: progress\ndata: {"app_id":"tiinymusic","phase":"download"}\n\n', "device-upstream", "start-unconfirmed"],
     ["sse", 'event: progress\ndata: {"phase":"download"}\n\nevent: progress\ndata: {"data":{"downloaded_bytes":600}}\n\nevent: progress\ndata: {"data":{"percent":"42%"}}\n\nevent: done\ndata: {}\n\n', "device-upstream", "complete"],
+    ["sse", 'event: progress\ndata: {"overall_progress":null,"data":{"downloaded_bytes":84,"total_bytes":200}}\n\nevent: done\ndata: {}\n\n', "device-upstream", "complete"],
     ["sse", ': heartbeat\n\nevent: progress\ndata: {"data":{"downloaded_bytes":84,"total_bytes":200}}\n\nevent: done\ndata: {}\n\n', "device-upstream", "complete"],
     ["sse", 'event: progress\ndata: {"app_id":"other","phase":"download"}\n\nevent: done\ndata: {}\n\n', "device-upstream", "start-unconfirmed"],
     ["sse", 'event: progress\ndata: {"percent":"142%","phase":"download"}\n\nevent: done\ndata: {}\n\n', "device-upstream", "start-unconfirmed"],
@@ -2215,7 +2216,7 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
     assert.equal(result, expected, framing + " " + source);
     assert.deepEqual(progress, expected === "complete" ? [42] : []);
   }
-  assert.equal(requests, 22);
+  assert.equal(requests, 23);
   for (const action of ["get", "resume"]) {
     for (const [status, body, expected] of [
       [502, cloudError, undefined],
@@ -2228,7 +2229,14 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
         new AbortController().signal, () => true, () => true, action, "music-instance"), expected, action + " " + status);
     }
   }
-  assert.equal(requests, 28);
+  assert.equal(requests, 29);
+  for (const [percent, total, expected] of [[null,200,42],[null,0,undefined],[142,200,undefined],[0,200,0]]) {
+    reply = {method:"GET",path:"download/tiinymusic/status",source:"device-upstream",status:200,
+      body:JSON.stringify({app_id:"tiinymusic",requested_version:null,status:"running",resumable:true,
+        overall_progress:percent,downloaded_bytes:84,total_bytes:total})};
+    const status = await transport.status({id:"fixture",key:"test"}, "tiinymusic", new AbortController().signal, () => true);
+    assert.equal(status?.percent,expected,"polled download progress");
+  }
 });
 
 test("startup publishes installed web agents while another transfer still needs status", async t => {

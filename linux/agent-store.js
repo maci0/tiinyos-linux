@@ -723,21 +723,31 @@ function adaptWebDownloads(source) {
        }`],
     ['source.pullProgress,\n\t\tsource.progress', 'source.pullProgress,\n\t\tsource.percent,\n\t\tsource.progress'],
     ['map(transferPercent).find', 'map(value => transferPercent(typeof value === "string" ? value.trim().replace(/%$/, "") : value)).find'],
+    ['function progress(row, legacy = false) {', `function hasTransferPercent(row) {
+      return row && ["overall_progress","overallProgress","pull_progress","pullProgress","progress","percent"].some(key => row[key] != null);
+    }
+    function progress(row, legacy = false) {`],
+    ['const percent = legacy ?', 'let percent = legacy ?'],
+    ['if (percent === void 0) return;\n\tconst downloadedBytes', `if (percent === void 0) {
+      if ([row,data].some(hasTransferPercent)) return;
+      for (const item of [row,data]) {
+        if (!item) continue;
+        const done = count$1(item.pull_downloaded_bytes ?? item.downloaded_bytes);
+        const total = count$1(item.pull_total_bytes ?? item.total_bytes);
+        if (done !== void 0 && total && done <= total) {
+          percent = 100 * done / total;
+          break;
+        }
+      }
+      if (percent === void 0) return;
+    }
+    const downloadedBytes`],
     ['receivedFrame = true;', ''],
-    ['const transfer = progress(row, true);', `let transfer = progress(row, true);
+    ['const transfer = progress(row, true);', `const transfer = progress(row, true);
             if (!transfer && frame.type === "progress") {
               const rows = [row, record$9(row.data)].filter(Boolean);
-              const fields = ["overall_progress","overallProgress","pull_progress","pullProgress","progress","percent"];
-              if (rows.some(item => fields.some(key => key in item))) return;
-              for (const item of rows) {
-                const done = count$1(item.pull_downloaded_bytes ?? item.downloaded_bytes);
-                const total = count$1(item.pull_total_bytes ?? item.total_bytes);
-                if (done !== void 0 && total && done <= total) {
-                  transfer = progress({...row, overall_progress:100 * done / total}, true);
-                  break;
-                }
-              }
-              if (!transfer && rows.some(item => typeof item.phase === "string" && item.phase.length > 0 ||
+              if (rows.some(hasTransferPercent)) return;
+              if (rows.some(item => typeof item.phase === "string" && item.phase.length > 0 ||
                   ["downloaded_bytes","total_bytes","pull_downloaded_bytes","pull_total_bytes"].some(key => count$1(item[key]) !== void 0)))
                 return {type:"event", value:null};
             }
