@@ -150,6 +150,8 @@ I connected the macOS download client and the Linux-adapted client to the Linux 
 
 The download decoder in `dist/main/index.js` returns no decoded event for the rejected samples. In `vault-legacy-stream-types-VSuhQAn9.js`, the gateway's `receive` function treats that result as `invalid-response` and ends consumption. The Linux adapter reports the start as unconfirmed. A single incompatible first frame can therefore prevent the UI from seeing valid progress sent later. These 16 fixture runs establish a reproducible failure mode. They do not establish which frames, if any, the physical device sent during the reported hang.
 
+Since those runs, the Linux adapter has changed how it reads transfer progress. It accepts numeric and percentage-string reports from both the stream and status polls. When the percentage is absent, it can derive one from a downloaded and total byte count in the same record. A loopback TiinySound transfer with 84 of 200 bytes now yields 42%, and the Downloads subtitle shows `84 B / 200 B`. A stream update containing only a phase or one byte count lets later progress through.
+
 The package ships 16 native inspection profiles. Four directly relevant examples are below. These identities tell the macOS detector what to look for on the computer.
 
 | Profile | Shipped macOS identity |

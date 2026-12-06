@@ -2241,6 +2241,28 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
     const status = await transport.status({id:"fixture",key:"test"}, "tiinymusic", new AbortController().signal, () => true);
     assert.equal(status?.percent,expected,"polled download progress");
   }
+  for (const [fields, expected] of [
+    [{overall_progress:"42%"}, 42],
+    [{overall_progress:null, data:{pullProgress:" 42.5 "}}, 42.5],
+    [{percent:0, downloaded_bytes:84, total_bytes:200}, 0],
+    [{overall_progress:142, data:{pullProgress:42}}, undefined],
+    [{overall_progress:"142%", data:{pullProgress:42}}, undefined],
+  ]) {
+    reply.body = JSON.stringify({app_id:"tiinymusic", requested_version:null, status:"running", resumable:true, ...fields});
+    const status = await transport.status({id:"fixture",key:"test"}, "tiinymusic", new AbortController().signal, () => true);
+    assert.equal(status?.percent, expected, JSON.stringify(fields));
+  }
+  const counts = {total_bytes:1000, data:{downloaded_bytes:84, total_bytes:200}};
+  for (const reported of [undefined, 41]) {
+    reply.body = JSON.stringify({app_id:"tiinymusic", requested_version:null, status:"running", resumable:true, overall_progress:reported, ...counts});
+    const polled = await transport.status({id:"fixture",key:"test"}, "tiinymusic", new AbortController().signal, () => true);
+    assert.deepEqual([polled?.percent, polled?.downloadedBytes, polled?.totalBytes], [reported ?? 42,84,200]);
+  }
+  reply = {framing:"sse", source:"device-upstream", body:"event: progress\ndata: " + JSON.stringify(counts) + "\n\nevent: done\ndata: {}\n\n"};
+  const streamed = [];
+  assert.equal(await transport.start({id:"fixture",key:"test"}, "tiinymusic", "latest", new AbortController().signal, () => true,
+    value => { streamed.push([value.percent,value.downloadedBytes,value.totalBytes]); return true; }), "complete");
+  assert.deepEqual(streamed, [[42,84,200]]);
 });
 
 test("startup publishes installed web agents while another transfer still needs status", async t => {

@@ -6,7 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const {execFile} = require("node:child_process");
 const run = require("node:util").promisify(execFile);
-const {adaptStoreArtwork, adaptSidebar, adaptStore, adaptCatalogController, getReleases, createLinuxDownloads, bundledAssetPath} = require("../linux/agent-store");
+const {adaptStoreArtwork, adaptSidebar, adaptStore, adaptCatalogController, adaptWebDownloads, getReleases, createLinuxDownloads, bundledAssetPath} = require("../linux/agent-store");
 
 async function exerciseStore(platform, assets) {
   const outlet = document.getElementById("result");
@@ -700,8 +700,12 @@ async function exerciseStore(platform, assets) {
       if (button("Get") || operation().innerText.includes("0%") || !downloadSubtitle(checking).includes("Checking download")) {
         throw Error("An unconfirmed download offered a retry or displayed fabricated progress");
       }
-      renderMusic({...attempt, percent:31, controllable:true});
+      const polledMusic = {...attempt, ...await (await fetch("/music-progress")).json(), controllable:true};
+      renderMusic(polledMusic);
       await until(() => !!operation()?.querySelector("button"), "restore controls after the device confirms transfer progress");
+      if (polledMusic.percent !== 42 || downloadSubtitle(polledMusic) !== "84 B / 200 B") {
+        throw Error("TiinySound progress and the Downloads byte counts disagree");
+      }
       const failed = {...attempt,phase:"failed",transferFailure:"download-failed"};
       renderMusic(failed);
       if (!downloadSubtitle(failed).includes("unavailable to this device") ||
@@ -935,6 +939,9 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
   }
   const dist = header.files.dist.files;
   const main = content(dist.main.files["index.js"]).toString();
+  const adaptedMain = adaptWebDownloads(main);
+  const progress = new Function(adaptedMain.slice(adaptedMain.indexOf("function record$9(value)"),
+    adaptedMain.indexOf("function pauseStreamResult(row)")) + ";return progress;")();
   const parse = new Function(main.slice(main.indexOf("function nativeAgentCatalogIdentity(value)"),
     main.indexOf("// ../../packages/platform/src/index.ts")) + ";return parseAgentCatalog;")();
   const catalog = parse(require("../pcsvr/store-catalog.json"));
@@ -1019,6 +1026,7 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
       return res.end(require("../linux/workspace-reads").adaptDashboardNavigation(content(files[file]).toString()));
     }
     if (file === "local-downloads" && linux) return res.end(JSON.stringify(snapshots));
+    if (file === "music-progress" && linux) return res.end(JSON.stringify(progress({total_bytes:1000, data:{downloaded_bytes:84,total_bytes:200}})));
     if (file === "mark-local-read" && linux && req.method === "POST") {
       transfers.markRead(url.searchParams.get("name"),url.searchParams.get("id"));
       return res.end(JSON.stringify(transfers.snapshot()));

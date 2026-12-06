@@ -722,26 +722,31 @@ function adaptWebDownloads(source) {
          if (task.startUnconfirmed && linuxPreviousPull(task, status)) status = {status:"idle"};
        }`],
     ['source.pullProgress,\n\t\tsource.progress', 'source.pullProgress,\n\t\tsource.percent,\n\t\tsource.progress'],
-    ['map(transferPercent).find', 'map(value => transferPercent(typeof value === "string" ? value.trim().replace(/%$/, "") : value)).find'],
+    ['function transferPercent(value) {', `function transferPercent(value) {
+      if (typeof value === "string") value = value.trim().replace(/%$/, "");`],
     ['function progress(row, legacy = false) {', `function hasTransferPercent(row) {
       return row && ["overall_progress","overallProgress","pull_progress","pullProgress","progress","percent"].some(key => row[key] != null);
     }
     function progress(row, legacy = false) {`],
-    ['const percent = legacy ?', 'let percent = legacy ?'],
-    ['if (percent === void 0) return;\n\tconst downloadedBytes', `if (percent === void 0) {
-      if ([row,data].some(hasTransferPercent)) return;
-      for (const item of [row,data]) {
-        if (!item) continue;
-        const done = count$1(item.pull_downloaded_bytes ?? item.downloaded_bytes);
-        const total = count$1(item.pull_total_bytes ?? item.total_bytes);
-        if (done !== void 0 && total && done <= total) {
-          percent = 100 * done / total;
-          break;
-        }
+    ['const percent = legacy ?', 'let percent = (legacy || row.overall_progress == null) ?'],
+    [': typeof row.overall_progress === "number" ? transferPercent(row.overall_progress) : void 0;',
+     ': transferPercent(row.overall_progress);'],
+    ['if (percent === void 0) return;\n\tconst downloadedBytes = count$1(row.pull_downloaded_bytes ?? row.downloaded_bytes',
+     `let byteSource = row;
+    for (const item of [row,data]) {
+      if (!item) continue;
+      const done = count$1(item.pull_downloaded_bytes ?? item.downloaded_bytes);
+      const total = count$1(item.pull_total_bytes ?? item.total_bytes);
+      if (done !== void 0 && total && done <= total) {
+        byteSource = item;
+        if (percent === void 0 && ![row,data].some(hasTransferPercent)) percent = 100 * done / total;
+        break;
       }
-      if (percent === void 0) return;
     }
-    const downloadedBytes`],
+    if (percent === void 0) return;
+    const downloadedBytes = count$1(byteSource.pull_downloaded_bytes ?? byteSource.downloaded_bytes`],
+    ['const totalBytes = count$1(row.pull_total_bytes ?? row.total_bytes ?? data?.pull_total_bytes ?? data?.total_bytes);',
+     'const totalBytes = count$1(byteSource.pull_total_bytes ?? byteSource.total_bytes ?? data?.pull_total_bytes ?? data?.total_bytes);'],
     ['receivedFrame = true;', ''],
     ['const transfer = progress(row, true);', `const transfer = progress(row, true);
             if (!transfer && frame.type === "progress") {
