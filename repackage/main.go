@@ -43,17 +43,38 @@ func main() {
 func ensurePayload(dir string) error {
 	sum := sha256.Sum256(payload)
 	stamp := hex.EncodeToString(sum[:])
-	marker := filepath.Join(dir, ".payload")
-	if existing, err := os.ReadFile(marker); err == nil && string(existing) == stamp {
-		return nil
-	}
+	const marker = ".payload"
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := extractPayload(dir); err != nil {
+	root, err := os.OpenRoot(dir)
+	if err != nil {
 		return err
 	}
-	return os.WriteFile(marker, []byte(stamp), 0o644)
+	defer root.Close()
+	lock, err := root.Open(".")
+	if err != nil {
+		return err
+	}
+	defer lock.Close()
+	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX); err != nil {
+		return err
+	}
+	existing, err := root.ReadFile(marker)
+	current := err == nil && string(existing) == stamp
+	if !current {
+		// A failed update must also make the previous launcher recheck the tree.
+		if err := root.Remove(marker); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	if err := extractPayload(root, current); err != nil {
+		return err
+	}
+	if current {
+		return nil
+	}
+	return root.WriteFile(marker, []byte(stamp), 0o644)
 }
 
 func fatal(err error) {
