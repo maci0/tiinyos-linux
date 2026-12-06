@@ -287,9 +287,20 @@ func TestDeviceServiceStoreFallback(t *testing.T) {
 }
 
 func TestWorkspaceCanIdentifyDownloadFailureSource(t *testing.T) {
+	received := make(chan string, 1)
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		received <- string(body)
+		panic(http.ErrAbortHandler)
+	}))
+	defer upstream.Close()
+	addr := upstream.Listener.Addr().(*net.TCPAddr)
 	s := newState(config{DeviceTTL: defaultDeviceTTL})
 	mux := http.NewServeMux()
-	s.registerDeviceServices(mux, newDeviceTransport(s, 80))
+	s.registerDeviceServices(mux, newDeviceTransport(s, addr.Port))
 	request := httptest.NewRequest(http.MethodPost, "http://localhost"+guardedServicePath+"agent-services/api/services/download/stream", nil)
 	request.RemoteAddr = "127.0.0.1:1234"
 	request.Header.Set(deviceIDHeader, "test-box")
@@ -298,6 +309,25 @@ func TestWorkspaceCanIdentifyDownloadFailureSource(t *testing.T) {
 	if response.Code != http.StatusServiceUnavailable || response.Header().Get(serviceErrorHeader) != "DEVICE_NOT_SELECTED" ||
 		response.Header().Get("Access-Control-Expose-Headers") != serviceSourceHeader || response.Header().Get(serviceSourceHeader) != "pc-service" {
 		t.Fatalf("unexpected download failure: %d %v", response.Code, response.Header())
+	}
+	s.observe(&device{DeviceID: "test-box", IPv4Addresses: []ipOnIface{{Address: addr.IP.String()}}})
+	const payload = `{"app_id":"tiinymusic"}`
+	request = httptest.NewRequest(http.MethodPost, request.URL.String(), strings.NewReader(payload))
+	request.RemoteAddr = "127.0.0.1:1234"
+	request.Header.Set(deviceIDHeader, "test-box")
+	response = httptest.NewRecorder()
+	mux.ServeHTTP(response, request)
+	if response.Code != http.StatusBadGateway || response.Header().Get(serviceSourceHeader) != "pc-service" ||
+		response.Header().Get(serviceErrorHeader) != "DEVICE_UPSTREAM_UNAVAILABLE" {
+		t.Fatalf("unexpected interrupted download response: %d %v", response.Code, response.Header())
+	}
+	select {
+	case value := <-received:
+		if value != payload {
+			t.Fatalf("device received %q", value)
+		}
+	default:
+		t.Fatal("proxy returned 502 before forwarding the download")
 	}
 }
 

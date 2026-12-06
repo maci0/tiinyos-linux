@@ -541,6 +541,14 @@ function adaptStoreGateway(source) {
       fail("gateway-unavailable", {httpStatus:status, gatewayCode:"DEVICE_DOWNLOAD_UNREACHABLE"});
       return;
     }
+    if (source === "pc-service" && status === 503 && value?.error?.code === "DEVICE_PROXY_BUSY") {
+      fail("gateway-unavailable", {httpStatus:status, gatewayCode:"DEVICE_DOWNLOAD_PROXY_BUSY"});
+      return;
+    }
+    if (source === "pc-service" && status === 502 && value?.error?.code === "DEVICE_UPSTREAM_UNAVAILABLE") {
+      fail("gateway-unavailable", {httpStatus:status, gatewayCode:"DEVICE_DOWNLOAD_START_UNCONFIRMED"});
+      return;
+    }
   }
   ` + marker);
 }
@@ -637,7 +645,7 @@ function adaptWebDownloads(source) {
           }
           return;
         }
-        const failureReason = ["cloud-unavailable","device-unreachable"].includes(outcome) ? outcome : undefined;
+        const failureReason = ["cloud-unavailable","device-unreachable","proxy-busy"].includes(outcome) ? outcome : undefined;
         if (failureReason || outcome === "get-rejected") {
           task.getRejected = true;
           clearTimeout(task.timer);
@@ -774,7 +782,8 @@ function adaptWebDownloads(source) {
     ['if (action === "resume" && !updateId) {',
       `const checkingNewGet = pcServiceOrigin && action === "get" && !updateId && !receivedFrame && !signal.aborted && current();
         if (checkingNewGet && result.gatewayCode === "DEVICE_DOWNLOAD_UNREACHABLE") return "device-unreachable";
-        if (checkingNewGet && result.httpStatus === 504) return "start-unconfirmed";
+        if (checkingNewGet && result.gatewayCode === "DEVICE_DOWNLOAD_PROXY_BUSY") return "proxy-busy";
+        if (checkingNewGet && (result.httpStatus === 504 || result.gatewayCode === "DEVICE_DOWNLOAD_START_UNCONFIRMED")) return "start-unconfirmed";
         if (checkingNewGet && result.httpStatus >= 500 && result.httpStatus < 600) return result.gatewayCode === "DEVICE_DOWNLOAD_CLOUD_UNAVAILABLE" ? "cloud-unavailable" : "failed";
         if (checkingNewGet && [400, 401, 403, 404, 422, 429].includes(result.httpStatus)) return "get-rejected";
         if (checkingNewGet && ["timeout", "network", "stream-interrupted", "invalid-response"].includes(result.error)) return "start-unconfirmed";
@@ -1026,6 +1035,7 @@ function linuxDownloadFailure(task, pending) {
   if (pending || task?.phase !== "failed" || task.transferFailure !== "download-failed") return;
   const reason = window.tiinyLinuxDownloadFailure?.(task.catalogId, task.createdAt);
   if (reason === "device-unreachable") return "Reconnect your Tiiny and try Get again. The download request could not be sent.";
+  if (reason === "proxy-busy") return "Tiiny PC Service is busy. Try Get again in a moment.";
   if (reason === "cloud-unavailable") return "The Tiiny download service is unavailable to this device. Try again later.";
 }
 

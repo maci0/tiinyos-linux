@@ -2201,6 +2201,10 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
     ["chunked", cloudError, "pc-service", "failed"],
     ["fixed", '{"error":{"code":"DEVICE_UPSTREAM_CONNECT_FAILED"}}', "pc-service", "device-unreachable", 503],
     ["fixed", '{"error":{"code":"DEVICE_NOT_SELECTED"}}', "pc-service", "device-unreachable", 503],
+    ["fixed", '{"error":{"code":"DEVICE_PROXY_BUSY"}}', "pc-service", "proxy-busy", 503],
+    ["fixed", '{"error":{"code":"DEVICE_PROXY_BUSY"}}', "device-upstream", "failed", 503],
+    ["fixed", '{"error":{"code":"DEVICE_UPSTREAM_UNAVAILABLE"}}', "pc-service", "start-unconfirmed", 502],
+    ["fixed", '{"error":{"code":"DEVICE_UPSTREAM_UNAVAILABLE"}}', "device-upstream", "failed", 502],
     ["fixed", '{"error":{"code":"DEVICE_UPSTREAM_CONNECT_FAILED"}}', "device-upstream", "failed", 503],
     ["chunked", '{"detail":"another error"}', "device-upstream", "failed"],
     ...[400, 401, 403, 404, 422, 429].map(status =>
@@ -2220,7 +2224,7 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
     assert.equal(result, expected, framing + " " + source);
     assert.deepEqual(progress, expected === "complete" ? [42] : []);
   }
-  assert.equal(requests, 23);
+  assert.equal(requests, 27);
   for (const action of ["get", "resume"]) {
     for (const [status, body, expected] of [
       [502, cloudError, undefined],
@@ -2233,7 +2237,7 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
         new AbortController().signal, () => true, () => true, action, "music-instance"), expected, action + " " + status);
     }
   }
-  assert.equal(requests, 29);
+  assert.equal(requests, 33);
   for (const [percent, total, expected] of [[null,200,42],[null,0,undefined],[142,200,undefined],[0,200,0]]) {
     reply = {method:"GET",path:"download/tiinymusic/status",source:"device-upstream",status:200,
       body:JSON.stringify({app_id:"tiinymusic",requested_version:null,status:"running",resumable:true,

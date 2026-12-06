@@ -684,8 +684,8 @@ async function exerciseStore(platform, assets) {
       const music = "wa-tiinymusic";
       const commands = [];
       const attempt = {catalogId:music, createdAt:1000, version:"latest", phase:"downloading", percent:0, controllable:false};
-      window.tiinyLinuxDownloadFailure = (id, started) => id === music &&
-        (started === attempt.createdAt ? "cloud-unavailable" : started === 1001 ? "device-unreachable" : undefined);
+      const failures = new Map([[attempt.createdAt,"cloud-unavailable"],[1001,"device-unreachable"],[1002,"proxy-busy"]]);
+      window.tiinyLinuxDownloadFailure = (id, started) => id === music && failures.get(started);
       const renderMusic = task => root.render(h(Notifications, {key:"music"}, h(AgentStoreEntry, {
         api, entry, detailIntent:{catalogId:music,fromStore:true,revision:31}, reducedMotion:true,
         downloads:{snapshot:{tasks:[task]},pending:new Map(),command:(id,action)=>commands.push([id,action])},
@@ -717,6 +717,10 @@ async function exerciseStore(platform, assets) {
       renderMusic(disconnected);
       await until(() => operation()?.innerText.includes("Reconnect your Tiiny") && button("Get"), "device connection error and retry");
       if (!downloadSubtitle(disconnected).includes("could not be sent")) throw Error("Missing device error in Recent downloads");
+      const busy = {...failed,createdAt:1002};
+      renderMusic(busy);
+      await until(() => operation()?.innerText.includes("Tiiny PC Service is busy") && button("Get"), "busy service allows retry");
+      if (!downloadSubtitle(busy).includes("Try Get again")) throw Error("Missing retry guidance in Recent downloads");
       button("Get").click();
       if (commands.length !== 1 || commands[0][0] !== music || commands[0][1] !== "get") throw Error("TiinyMusic retry failed");
       const {useDeviceDownloads, DeviceDownloadFeedback} = await import("/" + assets.index);
