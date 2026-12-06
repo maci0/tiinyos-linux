@@ -32,6 +32,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"compress/gzip"
+	"context"
 	"crypto/sha256"
 	"crypto/sha512"
 	"encoding/base64"
@@ -50,6 +51,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -90,6 +92,8 @@ var (
 	// installer into stage; tests replace it.
 	extractPackage = extractWindows
 )
+
+var metadataTimeout = 10 * time.Second
 
 var electronZip = "electron-v" + electronVersion + "-linux-x64.zip"
 
@@ -132,13 +136,13 @@ func newer(a, b string) bool {
 	return false
 }
 
-func get(url string, body []byte) (*http.Response, error) {
+func get(ctx context.Context, url string, body []byte) (*http.Response, error) {
 	method := http.MethodGet
 	var reader io.Reader
 	if body != nil {
 		method, reader = http.MethodPost, bytes.NewReader(body)
 	}
-	req, err := http.NewRequest(method, url, reader)
+	req, err := http.NewRequestWithContext(ctx, method, url, reader)
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +163,9 @@ func get(url string, body []byte) (*http.Response, error) {
 }
 
 func getJSON(url string, body []byte, into any) error {
-	resp, err := get(url, body)
+	ctx, cancel := context.WithTimeout(context.Background(), metadataTimeout)
+	defer cancel()
+	resp, err := get(ctx, url, body)
 	if err != nil {
 		return err
 	}
@@ -203,7 +209,7 @@ func latest(installed string) (*release, error) {
 // download writes url to dest via dest.part; size < 0 skips the check.
 func download(url, dest string, size int64) error {
 	logf("downloading %s", url)
-	resp, err := get(url, nil)
+	resp, err := get(context.Background(), url, nil)
 	if err != nil {
 		return err
 	}
@@ -318,7 +324,7 @@ func npmInstall(meta *npmPackage, modules string) error {
 	if algo != "sha512" {
 		return fmt.Errorf("%s: unsupported integrity %q", meta.Name, algo)
 	}
-	resp, err := get(meta.Dist.Tarball, nil)
+	resp, err := get(context.Background(), meta.Dist.Tarball, nil)
 	if err != nil {
 		return err
 	}
@@ -470,33 +476,19 @@ func sha256File(name string) (string, int64, error) {
 	return hex.EncodeToString(h.Sum(nil)), n, err
 }
 
-func install(root string, rel *release) error {
-	downloads := filepath.Join(root, "download")
-	if err := os.MkdirAll(downloads, 0o755); err != nil {
-		return err
-	}
-	pkg := filepath.Join(downloads, path.Base(rel.url))
-	if info, err := os.Stat(pkg); err != nil || info.Size() != rel.size {
-		if err := download(rel.url, pkg, rel.size); err != nil {
-			return err
-		}
-	}
+func unpackApp(pkg, stage string, rel *release) (map[string]any, error) {
 	if rel.sha256 != "" {
 		got, _, err := sha256File(pkg)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if got != rel.sha256 {
-			os.Remove(pkg)
-			return fmt.Errorf("%s: SHA-256 mismatch", pkg)
+			return nil, fmt.Errorf("%s: SHA-256 mismatch", pkg)
 		}
 	}
-	stage := filepath.Join(root, "."+rel.version+".tmp")
-	os.RemoveAll(stage)
 	manifest, err := extractPackage(pkg, stage)
 	if err != nil {
-		os.RemoveAll(stage)
-		return err
+		return nil, err
 	}
 	asar := filepath.Join(stage, "app.asar")
 	_, err = asarFile(asar, "dist/main/index.js")
@@ -504,8 +496,43 @@ func install(root string, rel *release) error {
 		_, err = asarFile(asar, "out/main/index.js")
 	}
 	if err != nil {
-		os.RemoveAll(stage)
-		return fmt.Errorf("app.asar main entry: %w", err)
+		return nil, fmt.Errorf("app.asar main entry: %w", err)
+	}
+	return manifest, nil
+}
+
+func install(root string, rel *release) error {
+	downloads := filepath.Join(root, "download")
+	if err := os.MkdirAll(downloads, 0o755); err != nil {
+		return err
+	}
+	pkg := filepath.Join(downloads, path.Base(rel.url))
+	stage := filepath.Join(root, "."+rel.version+".tmp")
+	defer os.RemoveAll(stage)
+	info, err := os.Stat(pkg)
+	cached := err == nil && info.Mode().IsRegular() && info.Size() == rel.size
+	var manifest map[string]any
+	for {
+		if err := os.RemoveAll(stage); err != nil {
+			return err
+		}
+		if !cached {
+			if err := download(rel.url, pkg, rel.size); err != nil {
+				return err
+			}
+		}
+		manifest, err = unpackApp(pkg, stage, rel)
+		if err == nil {
+			break
+		}
+		if removeErr := os.Remove(pkg); removeErr != nil {
+			return errors.Join(err, removeErr)
+		}
+		if !cached {
+			return err
+		}
+		logf("cached installer rejected, fetching a fresh copy: %v", err)
+		cached = false
 	}
 	manifest["version"], manifest["url"] = rel.version, rel.url
 	doc, _ := json.MarshalIndent(manifest, "", "  ")
@@ -528,7 +555,10 @@ func install(root string, rel *release) error {
 		return err
 	}
 	logf("installed TiinyOS %s", rel.version)
-	return os.Remove(pkg)
+	if err := os.Remove(pkg); err != nil {
+		logf("could not remove installed package: %v", err)
+	}
+	return nil
 }
 
 // prune keeps current and the keepVersions newest version directories.
@@ -558,10 +588,28 @@ func prune(root string) error {
 	return nil
 }
 
-func app(root string) (string, error) {
+// App and Electron installs share downloads and staging paths across launchers.
+func lockInstallRoot(root string) (*os.File, error) {
 	if err := os.MkdirAll(root, 0o755); err != nil {
+		return nil, err
+	}
+	dir, err := os.Open(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX); err != nil {
+		dir.Close()
+		return nil, err
+	}
+	return dir, nil
+}
+
+func app(root string) (string, error) {
+	dirLock, err := lockInstallRoot(root)
+	if err != nil {
 		return "", err
 	}
+	defer dirLock.Close()
 	have := installedVersion(root)
 	if have == "" || os.Getenv("TIINY_APP_UPDATE") != "0" {
 		err := func() error {
@@ -578,9 +626,18 @@ func app(root string) (string, error) {
 				return err
 			}
 			if err := install(root, rel); err != nil {
-				return err
+				if have != "" || publishedRelease.sha256 == "" || !newer(rel.version, publishedRelease.version) {
+					return err
+				}
+				logf("first install of %s failed, trying verified release %s: %v", rel.version, publishedRelease.version, err)
+				if fallbackErr := install(root, &publishedRelease); fallbackErr != nil {
+					return errors.Join(err, fallbackErr)
+				}
 			}
-			return prune(root)
+			if err := prune(root); err != nil {
+				logf("could not prune old versions: %v", err)
+			}
+			return nil
 		}()
 		if err != nil && have == "" {
 			return "", fmt.Errorf("no TiinyOS installed and the download failed: %w", err)
@@ -599,20 +656,24 @@ func app(root string) (string, error) {
 }
 
 func electron(root string) (string, error) {
+	dirLock, err := lockInstallRoot(root)
+	if err != nil {
+		return "", err
+	}
+	defer dirLock.Close()
 	target := filepath.Join(root, "electron-"+electronVersion)
 	binary := filepath.Join(target, "electron")
 	if info, err := os.Stat(binary); err == nil && info.Mode().IsRegular() {
 		return binary, nil
-	}
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return "", err
 	}
 	archive := filepath.Join(root, electronZip)
 	if err := download(electronBase+"/"+electronZip, archive, -1); err != nil {
 		return "", err
 	}
 	defer os.Remove(archive)
-	resp, err := get(electronBase+"/SHASUMS256.txt", nil)
+	ctx, cancel := context.WithTimeout(context.Background(), metadataTimeout)
+	defer cancel()
+	resp, err := get(ctx, electronBase+"/SHASUMS256.txt", nil)
 	if err != nil {
 		return "", err
 	}

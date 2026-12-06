@@ -11,6 +11,12 @@ working directory. `pack/build.sh` stages this directory with the built
 `pcsvr`, `fetch` and `7zz`; `dist/tiinyos` unpacks it to
 `~/.local/share/tiinyos/launcher` and runs it.
 
+Concurrent launches share one installer download. If a cached installer fails
+validation, the launcher fetches it again. The update check times out after
+10 seconds, including the response body. If the latest update fails, an
+existing installation opens its current version. On a first install, the
+launcher can fall back to the release pinned by SHA-256.
+
 One launcher per profile owns the services (`flock` on
 `launcher.lock`). A second start only runs Electron, which hands the
 start to the open window. pcsvr runs in its own session, so Ctrl+C or
@@ -25,7 +31,7 @@ which covers a start made while the previous window was quitting.
 | `TIINY_APP_DIR` | `~/.local/share/tiinyos/app` | Downloaded TiinyOS versions, `current` link, Electron |
 | `TIINY_ELECTRON` | downloaded 45.2.2 | Electron binary to use instead |
 | `TIINY_APP_UPDATE` | unset | `0` skips the update check when a version is installed |
-| `TIINY_SHM_DIR` | `$TIINY_DATA_DIR/shm` | `TMPDIR` for Chromium shared memory |
+| `TIINY_SHM_DIR` | `$TIINY_DATA_DIR/shm` | Chromium temporary directory. Long socket paths use the system `/tmp`. |
 | `TIINY_LAUNCH` | the executable | Command the desktop entry runs |
 
 The window uses Wayland when `XDG_SESSION_TYPE` is `wayland` or

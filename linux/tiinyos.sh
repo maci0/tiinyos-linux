@@ -114,8 +114,20 @@ export ELECTRON_OZONE_PLATFORM_HINT="$OZONE"
 # --disable-dev-shm-usage is set, so sessions where /dev/shm is not
 # writable still work. Chromium checks the sticky bit on that directory.
 SHM=${TIINY_SHM_DIR:-$TIINY_DATA_DIR/shm}
-mkdir -p "$SHM"
-chmod 1777 "$SHM" 2>/dev/null || true
+case "$SHM" in /*) ;; *) SHM=$PWD/$SHM ;; esac
+# Linux allows 107 pathname bytes for Electron's single-instance socket.
+if [ "$(printf '%s' "$SHM/scoped_dirXXXXXX/SingletonSocket" | wc -c)" -gt 107 ]; then
+  SHM=/tmp
+fi
+if [ "$SHM" = /tmp ]; then
+  if [ ! -w /tmp ] || [ ! -x /tmp ] || [ ! -k /tmp ]; then
+    echo "tiinyos: set TIINY_SHM_DIR to a short, writable directory for Electron" >&2
+    exit 1
+  fi
+else
+  mkdir -p "$SHM"
+  chmod 1777 "$SHM" 2>/dev/null || true
+fi
 export TMPDIR="$SHM"
 
 export TIINY_DESKTOP_PATH="$PATH"

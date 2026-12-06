@@ -20,7 +20,9 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 // asarWith builds an asar holding contents (path -> bytes).
@@ -211,6 +213,130 @@ func TestBadPackageKeepsCurrent(t *testing.T) {
 	mustApp(t, root, "1.0.3")
 	if got := versionDirs(t, root); strings.Join(got, ",") != "1.0.3" {
 		t.Fatalf("left %v", got)
+	}
+}
+
+func TestRejectedCachedInstallerIsFetchedAgain(t *testing.T) {
+	for _, verified := range []bool{false, true} {
+		t.Run(fmt.Sprintf("checksum=%t", verified), func(t *testing.T) {
+			gets := 0
+			svc := &service{newest: "1.1.2"}
+			srv := withServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodGet {
+					gets++
+				}
+				svc.ServeHTTP(w, r)
+			}))
+			root := t.TempDir()
+			pkg := filepath.Join(root, "download", "tiinyos-1.1.2.exe")
+			if err := os.Mkdir(filepath.Dir(pkg), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(pkg, bytes.Repeat([]byte("X"), len(fakeInstaller)), 0644); err != nil {
+				t.Fatal(err)
+			}
+			if verified {
+				publishedRelease = release{version: "1.1.2", url: srv.URL + "/blobs/tiinyos-1.1.2.exe", size: int64(len(fakeInstaller)), sha256: fmt.Sprintf("%x", sha256.Sum256([]byte(fakeInstaller)))}
+			}
+			extractPackage = func(pkg, stage string) (map[string]any, error) {
+				raw, err := os.ReadFile(pkg)
+				if err != nil || string(raw) != fakeInstaller {
+					return nil, fmt.Errorf("unreadable installer")
+				}
+				return fakeExtract(t, true)(pkg, stage)
+			}
+			mustApp(t, root, "1.1.2")
+			if gets != 1 {
+				t.Fatalf("download requests = %d, want 1", gets)
+			}
+		})
+	}
+}
+
+func TestFirstInstallFallsBackWhenNewerDownloadFails(t *testing.T) {
+	svc := &service{newest: "1.2.0"}
+	var downloads []string
+	srv := withServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			downloads = append(downloads, r.URL.Path)
+			if r.URL.Path != "/published.exe" {
+				http.Error(w, "unavailable", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		svc.ServeHTTP(w, r)
+	}))
+	extractPackage = fakeExtract(t, true)
+	publishedRelease = release{version: "1.1.2", url: srv.URL + "/published.exe", size: int64(len(fakeInstaller)), sha256: fmt.Sprintf("%x", sha256.Sum256([]byte(fakeInstaller)))}
+	root := t.TempDir()
+	mustApp(t, root, "1.1.2")
+	mustApp(t, root, "1.1.2")
+	if want := "/blobs/tiinyos-1.2.0.exe,/published.exe,/blobs/tiinyos-1.2.0.exe"; strings.Join(downloads, ",") != want {
+		t.Fatalf("downloads = %v", downloads)
+	}
+	publishedRelease.sha256 = strings.Repeat("0", 64)
+	empty := t.TempDir()
+	_, err := app(empty)
+	if err == nil || !strings.Contains(err.Error(), "HTTP 503") || !strings.Contains(err.Error(), "SHA-256 mismatch") || installedVersion(empty) != "" {
+		t.Fatalf("failed fallback left current %q, error %v", installedVersion(empty), err)
+	}
+}
+
+func TestSimultaneousStartsShareOneInstaller(t *testing.T) {
+	svc := &service{newest: "1.1.2"}
+	var downloads atomic.Int32
+	withServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			downloads.Add(1)
+		}
+		svc.ServeHTTP(w, r)
+	}))
+	extractPackage = fakeExtract(t, true)
+	root := t.TempDir()
+	start := make(chan struct{})
+	var group sync.WaitGroup
+	for range 4 {
+		group.Go(func() {
+			<-start
+			if dir, err := app(root); err != nil || dir != filepath.Join(root, svc.newest) {
+				t.Errorf("app = %q, %v", dir, err)
+			}
+		})
+	}
+	close(start)
+	group.Wait()
+	if n := downloads.Load(); n != 1 {
+		t.Fatalf("download requests = %d, want 1", n)
+	}
+}
+
+func TestStalledUpdateBodyReleasesInstalledApp(t *testing.T) {
+	serverCancelled := make(chan bool, 1)
+	withServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"need_update":`)
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+			serverCancelled <- true
+		case <-time.After(2 * time.Second):
+			serverCancelled <- false
+		}
+	}))
+	savedTimeout := metadataTimeout
+	metadataTimeout = 100 * time.Millisecond
+	t.Cleanup(func() { metadataTimeout = savedTimeout })
+	root := t.TempDir()
+	dir := filepath.Join(root, "1.1.2")
+	if err := os.Mkdir(dir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	asarWith(t, filepath.Join(dir, "app.asar"), map[string][]byte{"dist/main/index.js": nil})
+	if err := os.Symlink("1.1.2", filepath.Join(root, "current")); err != nil {
+		t.Fatal(err)
+	}
+	mustApp(t, root, "1.1.2")
+	if !<-serverCancelled {
+		t.Fatal("launcher waited for the stalled server to close")
 	}
 }
 
