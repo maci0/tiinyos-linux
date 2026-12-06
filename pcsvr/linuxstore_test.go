@@ -379,6 +379,51 @@ func TestLiveStoreRefreshesPublicSnapshotWithoutWaiting(t *testing.T) {
 	}
 }
 
+func TestStoreOpensWhilePublisherRefreshIsStalled(t *testing.T) {
+	t.Chdir(t.TempDir())
+	const saved = `{"app":[{"app_id":"saved","app_name":"Saved"}],"integration_body":[]}`
+	const fresh = `{"app":[{"app_id":"fresh","app_name":"Fresh"}],"integration_body":[]}`
+	if err := os.WriteFile(storeSnapshot, []byte(saved), 0600); err != nil {
+		t.Fatal(err)
+	}
+	started, release := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		close(started)
+		<-release
+		io.WriteString(w, fresh)
+	}))
+	defer server.Close()
+	releaseRefresh := sync.OnceFunc(func() { close(release) })
+	defer releaseRefresh()
+	publisher := &publisherCatalog{url: server.URL}
+	publisher.refreshInBackground()
+	<-started
+	req := httptest.NewRequest(http.MethodGet, "http://localhost"+storeMetadataPath, nil)
+	req.Header.Set("Authorization", "Bearer fixture")
+	resp := &http.Response{Request: req, StatusCode: http.StatusBadGateway, Body: http.NoBody}
+	done := make(chan error, 1)
+	go func() { done <- serveStoreMetadata(resp, publisher) }()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		releaseRefresh()
+		<-done
+		t.Fatal("offline Store waited for the stalled publisher")
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil || resp.Header.Get("X-Tiiny-Catalog-Source") != "snapshot" || !strings.Contains(string(body), `"app_id":"saved"`) {
+		t.Fatal("offline Store lost its saved catalog")
+	}
+	releaseRefresh()
+	if raw, source := publisher.read(); source != "publisher" || !strings.Contains(string(raw), `"app_id":"fresh"`) {
+		t.Fatal("completed refresh did not replace the offline catalog")
+	}
+}
+
 func TestStoreCatalogWithBusyProfile(t *testing.T) {
 	t.Chdir(t.TempDir())
 	const saved = `{"app":[{"app_id":"saved","app_name":"Saved"}],"integration_body":[]}`

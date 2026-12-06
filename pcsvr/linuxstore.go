@@ -86,6 +86,7 @@ const publicCatalogURL = "https://webagent.tiinycdn.com/apps/metadata"
 type publisherCatalog struct {
 	url         string
 	mu          sync.Mutex
+	refreshing  chan struct{}
 	nextCheck   time.Time
 	pendingSave []byte
 	retrySave   time.Time
@@ -102,59 +103,84 @@ func (c *publisherCatalog) read() ([]byte, string) {
 	if c == nil {
 		return nil, ""
 	}
+	if done := c.refreshInBackground(); done != nil {
+		select {
+		case <-done:
+		case <-time.After(750 * time.Millisecond):
+		}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.refreshLocked()
 	return c.raw, c.source
 }
 
 // Keep the offline copy current without delaying a working device response.
-func (c *publisherCatalog) refreshInBackground() {
-	if c == nil || !c.mu.TryLock() {
-		return
+func (c *publisherCatalog) refreshInBackground() <-chan struct{} {
+	if c == nil {
+		return nil
 	}
-	if time.Now().Before(c.nextCheck) && (c.pendingSave == nil || time.Now().Before(c.retrySave)) {
-		c.mu.Unlock()
-		return
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.refreshing != nil {
+		return c.refreshing
 	}
+	check := !time.Now().Before(c.nextCheck)
+	if !check && (c.pendingSave == nil || time.Now().Before(c.retrySave)) {
+		return nil
+	}
+	if check {
+		c.source = "snapshot"
+	}
+	done := make(chan struct{})
+	c.refreshing = done
 	go func() {
-		defer c.mu.Unlock()
-		c.refreshLocked()
+		var published, patched []byte
+		if check {
+			published, patched = c.fetch()
+		}
+		// Only this worker accesses pending saves until the refresh completes.
+		if published != nil {
+			c.pendingSave = published
+			c.retrySave = time.Time{}
+		}
+		c.saveSnapshot()
+		c.mu.Lock()
+		if patched != nil {
+			c.raw, c.source = patched, "publisher"
+			c.nextCheck = time.Now().Add(15 * time.Minute)
+		} else if check {
+			c.nextCheck = time.Now().Add(time.Minute)
+		}
+		c.refreshing = nil
+		close(done)
+		c.mu.Unlock()
 	}()
+	return done
 }
 
-func (c *publisherCatalog) refreshLocked() {
-	defer c.saveSnapshotLocked()
-	if time.Now().Before(c.nextCheck) {
-		return
-	}
-	c.nextCheck = time.Now().Add(time.Minute)
-	c.source = "snapshot"
+func (c *publisherCatalog) fetch() ([]byte, []byte) {
 	// This request carries no device headers, credentials, or query parameters.
 	res, err := publisherClient.Get(c.url)
 	if err != nil {
-		return
+		return nil, nil
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK || res.ContentLength > maxStoreSnapshot {
-		return
+		return nil, nil
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxStoreSnapshot+1))
 	if err != nil || !validStoreSnapshot(raw, false) {
-		return
+		return nil, nil
 	}
 	patched, _, err := withLinuxIntegrations(raw, false)
-	if err == nil && len(patched) <= maxStoreSnapshot {
-		c.raw = patched
-		c.source = "publisher"
-		c.nextCheck = time.Now().Add(15 * time.Minute)
-		c.pendingSave = raw
-		c.retrySave = time.Time{}
+	if err != nil || len(patched) > maxStoreSnapshot {
+		return nil, nil
 	}
+	return raw, patched
 }
 
 // Persist the public document so future launchers can apply their own Linux package pins.
-func (c *publisherCatalog) saveSnapshotLocked() {
+func (c *publisherCatalog) saveSnapshot() {
 	if c.pendingSave == nil || time.Now().Before(c.retrySave) {
 		return
 	}
