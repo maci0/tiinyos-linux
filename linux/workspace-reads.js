@@ -120,7 +120,18 @@ function adaptDashboardNavigation(source) {
           if(draining||!l.controller.signal.aborted){l.refresh=t;c=true;u({...i,pending:true});return}
           draining=l;
         }`],
-    ["l.controller.abort(),c=!0,u({...i,pending:!0})", "l.controller.abort(),p(true)"],
+    ['!v&&(0,N.jsxs)(`div`,{className:`dashboard-chart-footer`,children:[(0,N.jsxs)',
+      '(0,N.jsxs)(`div`,{className:`dashboard-chart-footer`,children:[!v&&(0,N.jsxs)'],
+    ['className:`dashboard-skeleton-footer`,children:[(0,N.jsx)(`i`,{}),(0,N.jsx)(`i`,{})]',
+      'className:`dashboard-skeleton-footer`,children:[(0,N.jsx)(`i`,{}),(0,N.jsx)(`button`,{type:`button`,className:`dashboard-refresh dashboard-refresh-footer`,"aria-label":$.text(`refreshAll`),onClick:r,children:$.text(`refresh`)})]'],
+    ["n.read().pending||(t.current?.refresh(),n.refresh())", "if(!n.read().pending)t.current?.refresh();n.refresh()"],
+    ["m={controller:new AbortController,generation:++s}", "m={controller:new AbortController,generation:++s,refresh:t}"],
+    ['refresh(){o||!a||i.pending||(l?[i.week.state,i.agents.state].some(e=>e===`failed`||e===`stale`)&&(++s,l.controller.abort(),c=!0,u({...i,pending:!0})):p(!0))}',
+      `refresh(){
+        if(o||!a||i.pending&&l?.refresh)return;
+        if(l&&!l.controller.signal.aborted){++s;l.controller.abort()}
+        p(true);
+      }`],
     ["l===m&&(l=void 0,c&&a&&!o&&p(!0))", `if(draining===m){
         draining=undefined;
         if(c&&l?.controller.signal.aborted)p(l.refresh);

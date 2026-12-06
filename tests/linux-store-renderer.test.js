@@ -845,7 +845,7 @@ async function exerciseStore(platform, assets) {
             return Promise.resolve({ok:true,value:{weekStart:date,week:[],agents:[],sections:{week:ready,agents:ready}}});
           }
           const result = Promise.withResolvers(), settled = Promise.withResolvers();
-          requests.push({date,token,result,settled});
+          requests.push({date,refresh,token,result,settled});
           return result.promise;
         },
         waitDashboardSettlement:token => requests.find(read => read.token === token)?.settled.promise ?? Promise.resolve(),
@@ -875,6 +875,21 @@ async function exerciseStore(platform, assets) {
       await new Promise(resolve => setTimeout(resolve,30));
       if (requests.length !== 3 || weekCard().dataset.week !== selectedWeek || weekCard().dataset.state !== "empty")
         throw Error("An abandoned Dashboard request replaced the selected week");
+      root.render(h(Notifications,{key:"dashboard-retry"},h(WorkspaceDashboardView,{api:delayed})));
+      await until(() => requests.length === 4, "Dashboard starts its initial read");
+      const initial = requests[3];
+      const refreshButton = host.querySelector(".dashboard-refresh");
+      refreshButton.click();
+      refreshButton.click();
+      await until(() => requests.length === 5, "Refresh retries a pending initial read");
+      if (initial.refresh || !requests[4].refresh || requests[4].date !== initial.date || !cancelled.includes(initial.token))
+        throw Error("Refresh did not replace the pending read for the displayed week");
+      finishWeek(requests[4],{week:ready,agents:ready});
+      await until(() => weekCard()?.dataset.state === "empty", "retried statistics arrive before the original request settles");
+      finishWeek(initial,{week:{status:"failed"},agents:{status:"failed"}});
+      await new Promise(resolve => setTimeout(resolve,30));
+      if (requests.length !== 5 || weekCard().dataset.state !== "empty")
+        throw Error("Repeated Refresh queued extra work or applied the abandoned result");
     }
     root.unmount();
     outlet.textContent = JSON.stringify({checks, cardOrder});
