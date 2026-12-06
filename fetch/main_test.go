@@ -508,17 +508,24 @@ func TestWithinRejectsEscapes(t *testing.T) {
 	}
 }
 
-// electronZipBytes is a zip with an executable, a plain file and a symlink.
-func electronZipBytes(t *testing.T) []byte {
+// electronZipBytes builds a runtime fixture with an optional missing file.
+func electronZipBytes(t *testing.T, omit string) []byte {
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
 	add := func(name string, mode os.FileMode, data string) {
+		if name == omit {
+			return
+		}
 		h := &zip.FileHeader{Name: name, Method: zip.Deflate}
 		h.SetMode(mode)
 		w, _ := zw.CreateHeader(h)
 		w.Write([]byte(data))
 	}
 	add("electron", 0o755, "#!bin")
+	add("chrome_crashpad_handler", 0o755, "helper")
+	for _, name := range []string{"libffmpeg.so", "icudtl.dat", "resources.pak", "v8_context_snapshot.bin", "snapshot_blob.bin"} {
+		add(name, 0o644, "data")
+	}
 	add("resources/default_app.asar", 0o644, "asar")
 	add("libfoo.so", os.ModeSymlink|0o777, "libfoo.so.1")
 	zw.Close()
@@ -526,10 +533,12 @@ func electronZipBytes(t *testing.T) []byte {
 }
 
 func TestElectronChecksAndUnpacks(t *testing.T) {
-	data := electronZipBytes(t)
+	data := electronZipBytes(t, "")
 	sum := sha256.Sum256(data)
 	sums := hex.EncodeToString(sum[:]) + " *" + electronZip + "\n"
+	var requests atomic.Int32
 	withServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
 		switch r.URL.Path {
 		case "/electron/" + electronZip:
 			w.Write(data)
@@ -550,6 +559,48 @@ func TestElectronChecksAndUnpacks(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(root, electronZip)); !os.IsNotExist(err) {
 		t.Fatal("zip left behind")
+	}
+
+	dir := filepath.Dir(bin)
+	for _, damage := range []func() error{
+		func() error { return os.Remove(filepath.Join(dir, "libffmpeg.so")) },
+		func() error { return os.Chmod(bin, 0644) },
+		func() error { return os.Truncate(filepath.Join(dir, "icudtl.dat"), 0) },
+		func() error { return os.Remove(bin) },
+	} {
+		if err := damage(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := electron(root); err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range []string{"electron", "libffmpeg.so", "icudtl.dat"} {
+			info, err := os.Stat(filepath.Join(dir, name))
+			if err != nil || info.Size() == 0 || (name == "electron" && info.Mode()&0100 == 0) {
+				t.Fatalf("runtime repair left %s unusable", name)
+			}
+		}
+	}
+
+	// A previous start verified the archive but stopped before the final rename.
+	if err := os.Rename(dir, filepath.Join(root, ".electron-"+electronVersion+".ready")); err != nil {
+		t.Fatal(err)
+	}
+	before := requests.Load()
+	if restored, err := electron(root); err != nil || restored != bin || before != requests.Load() {
+		t.Fatalf("offline runtime recovery returned %q, %v (%d new requests)", restored, err, requests.Load()-before)
+	}
+	if err := os.Remove(filepath.Join(dir, "icudtl.dat")); err != nil {
+		t.Fatal(err)
+	}
+	data = electronZipBytes(t, "libffmpeg.so")
+	sum = sha256.Sum256(data)
+	sums = hex.EncodeToString(sum[:]) + " *" + electronZip + "\n"
+	if _, err := electron(root); err == nil {
+		t.Fatal("published incomplete runtime")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "libffmpeg.so")); err != nil {
+		t.Fatalf("failed repair discarded existing runtime: %v", err)
 	}
 
 	sums = strings.Repeat("0", 64) + " *" + electronZip + "\n"

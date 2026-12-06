@@ -687,6 +687,27 @@ func app(root string) (string, error) {
 	return dir, nil
 }
 
+func checkElectron(dir string) error {
+	for _, name := range []string{"electron", "chrome_crashpad_handler", "libffmpeg.so", "icudtl.dat", "resources.pak", "v8_context_snapshot.bin", "snapshot_blob.bin"} {
+		path := filepath.Join(dir, name)
+		info, err := os.Stat(path)
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() || info.Size() == 0 {
+			return fmt.Errorf("invalid Electron runtime file %s", path)
+		}
+		access := uint32(4) // R_OK
+		if name == "electron" || name == "chrome_crashpad_handler" {
+			access |= 1 // X_OK
+		}
+		if err := syscall.Access(path, access); err != nil {
+			return &os.PathError{Op: "access", Path: path, Err: err}
+		}
+	}
+	return nil
+}
+
 func electron(root string) (string, error) {
 	dirLock, err := lockInstallRoot(root)
 	if err != nil {
@@ -695,24 +716,43 @@ func electron(root string) (string, error) {
 	defer dirLock.Close()
 	target := filepath.Join(root, "electron-"+electronVersion)
 	binary := filepath.Join(target, "electron")
-	if info, err := os.Stat(binary); err == nil && info.Mode().IsRegular() {
+	if checkElectron(target) == nil {
 		return binary, nil
 	}
+	// Only a completely verified and extracted runtime is renamed to ready.
+	// An interrupted replacement can then finish on the next start, even offline.
+	ready := filepath.Join(root, ".electron-"+electronVersion+".ready")
+	if checkElectron(ready) != nil {
+		if err := prepareElectron(root, ready); err != nil {
+			return "", err
+		}
+	}
+	if err := os.RemoveAll(target); err != nil {
+		return "", err
+	}
+	if err := os.Rename(ready, target); err != nil {
+		return "", err
+	}
+	logf("installed Electron %s", electronVersion)
+	return binary, nil
+}
+
+func prepareElectron(root, ready string) error {
 	archive := filepath.Join(root, electronZip)
 	if err := download(electronBase+"/"+electronZip, archive, -1); err != nil {
-		return "", err
+		return err
 	}
 	defer os.Remove(archive)
 	ctx, cancel := context.WithTimeout(context.Background(), metadataTimeout)
 	defer cancel()
 	resp, err := get(ctx, electronBase+"/SHASUMS256.txt", nil)
 	if err != nil {
-		return "", err
+		return err
 	}
 	sums, err := io.ReadAll(io.LimitReader(resp.Body, maxJSONBytes))
 	resp.Body.Close()
 	if err != nil {
-		return "", err
+		return err
 	}
 	want := ""
 	for line := range strings.SplitSeq(string(sums), "\n") {
@@ -722,21 +762,26 @@ func electron(root string) (string, error) {
 	}
 	got, _, err := sha256File(archive)
 	if err != nil {
-		return "", err
+		return err
 	}
 	if want == "" || got != want {
-		return "", fmt.Errorf("%s does not match SHASUMS256.txt", electronZip)
+		return fmt.Errorf("%s does not match SHASUMS256.txt", electronZip)
 	}
 	stage := filepath.Join(root, ".electron-"+electronVersion+".tmp")
-	os.RemoveAll(stage)
+	if err := os.RemoveAll(stage); err != nil {
+		return err
+	}
+	defer os.RemoveAll(stage)
 	if err := unzip(archive, stage); err != nil {
-		return "", err
+		return err
 	}
-	if err := os.Rename(stage, target); err != nil {
-		return "", err
+	if err := checkElectron(stage); err != nil {
+		return fmt.Errorf("unusable Electron package: %w", err)
 	}
-	logf("installed Electron %s", electronVersion)
-	return binary, nil
+	if err := os.RemoveAll(ready); err != nil {
+		return err
+	}
+	return os.Rename(stage, ready)
 }
 
 // unzip extracts a zip archive into dest, keeping file modes and
