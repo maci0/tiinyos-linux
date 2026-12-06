@@ -306,7 +306,8 @@ func TestPublisherCatalogFallback(t *testing.T) {
 	if saved, source := fallbackStoreCatalog(); source != "snapshot" || string(saved) != published {
 		t.Fatal("restarting offline would lose the current public listing")
 	}
-	for _, bad := range []string{`{"error":"unavailable"}`, `{"app":[{}],"integration_body":[]}`, strings.Repeat("x", maxStoreSnapshot+1)} {
+	for _, bad := range []string{`{"error":"unavailable"}`, `{"app":[{}],"integration_body":[]}`,
+		`{"app":[],"integration_body":[],"carousel":{}}`, strings.Repeat("x", maxStoreSnapshot+1)} {
 		payload.Store(bad)
 		publisher.nextCheck = time.Time{}
 		res := fallback(502, true)

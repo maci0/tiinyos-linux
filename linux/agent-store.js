@@ -471,7 +471,7 @@ function adaptCatalogDisplay(source, catalogPath) {
     ["options.metadata.readCatalog(controller.signal, request.fresh, current)", "options.metadata.readCatalog(controller.signal, request.fresh, current, true)"],
     ["if (!result.ok) return result;\n\t\t\tif (grants.get(result) !== original)", `if (!result.ok) {
       if (displayOnly && display && !nativeAccessLost &&
-          ["timeout", "unavailable", "busy"].includes(result.error)) return {ok:true, value:display};
+          ["timeout", "unavailable", "busy", "invalid-response"].includes(result.error)) return {ok:true, value:display};
       return result;
     }
     if (grants.get(result) !== original)`],

@@ -140,25 +140,8 @@ func (c *publisherCatalog) refreshLocked() {
 		return
 	}
 	raw, err := io.ReadAll(io.LimitReader(res.Body, maxStoreSnapshot+1))
-	if err != nil || len(raw) > maxStoreSnapshot {
+	if err != nil || !validStoreSnapshot(raw, false) {
 		return
-	}
-	var catalog struct {
-		Apps []struct {
-			ID   string `json:"app_id"`
-			Name string `json:"app_name"`
-		} `json:"app"`
-		Bodies []json.RawMessage `json:"integration_body"`
-	}
-	if json.Unmarshal(raw, &catalog) != nil || catalog.Apps == nil || catalog.Bodies == nil {
-		return
-	}
-	seen := make(map[string]bool, len(catalog.Apps))
-	for _, app := range catalog.Apps {
-		if app.ID == "" || app.Name == "" || seen[app.ID] {
-			return
-		}
-		seen[app.ID] = true
 	}
 	patched, _, err := withLinuxIntegrations(raw, false)
 	if err == nil && len(patched) <= maxStoreSnapshot {
@@ -242,6 +225,35 @@ func serveStoreMetadata(resp *http.Response, publisher *publisherCatalog) error 
 	return nil
 }
 
+func validStoreSnapshot(raw []byte, allowLegacy bool) bool {
+	var catalog struct {
+		Apps []struct {
+			ID   string `json:"app_id"`
+			Name string `json:"app_name"`
+		} `json:"app"`
+		Bodies   []json.RawMessage `json:"integration_body"`
+		Carousel []json.RawMessage `json:"carousel"`
+	}
+	// The desktop accepts an omitted carousel as empty and rejects an explicit null.
+	catalog.Carousel = []json.RawMessage{}
+	if len(raw) > maxStoreSnapshot || json.Unmarshal(raw, &catalog) != nil ||
+		catalog.Apps == nil || len(catalog.Apps) > 512 || catalog.Carousel == nil || len(catalog.Carousel) > 32 {
+		return false
+	}
+	legacy := allowLegacy && catalog.Bodies == nil && len(catalog.Apps) > 0
+	if !legacy && catalog.Bodies == nil {
+		return false
+	}
+	seen := make(map[string]bool, len(catalog.Apps))
+	for _, app := range catalog.Apps {
+		if app.ID == "" || (!legacy && app.Name == "") || seen[app.ID] {
+			return false
+		}
+		seen[app.ID] = true
+	}
+	return true
+}
+
 func fallbackStoreCatalog() ([]byte, string) {
 	file, err := os.OpenFile(storeSnapshot, os.O_RDONLY|syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
 	if err == nil {
@@ -251,12 +263,7 @@ func fallbackStoreCatalog() ([]byte, string) {
 			return packagedStoreCatalog, "packaged"
 		}
 		raw, err := io.ReadAll(io.LimitReader(file, maxStoreSnapshot+1))
-		var catalog struct {
-			Apps   []json.RawMessage `json:"app"`
-			Bodies []json.RawMessage `json:"integration_body"`
-		}
-		if err == nil && len(raw) <= maxStoreSnapshot && json.Unmarshal(raw, &catalog) == nil &&
-			catalog.Apps != nil && (len(catalog.Apps) > 0 || catalog.Bodies != nil) {
+		if err == nil && validStoreSnapshot(raw, true) {
 			return raw, "snapshot"
 		}
 	}

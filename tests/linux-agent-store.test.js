@@ -857,7 +857,7 @@ test("a background fallback preserves the scoped display while Get validates the
   assert.equal(cold.value.apps[0].id,"bundled");
   assert.equal(cold.refresh,true);
   const writes = [], saved = Promise.withResolvers();
-  let disk = saved.promise, deviceReply, publisherDelay;
+  let disk = saved.promise, deviceReply, publisherDelay, responseBody;
   const service = make({
     entry:{read:()=>({page:"workspace",phase:"idle",targetGeneration:1}),session:()=>authority},
     pcServiceOrigin:"http://127.0.0.1:60000",
@@ -867,7 +867,7 @@ test("a background fallback preserves the scoped display while Get validates the
       if (publisherDelay) await publisherDelay.promise;
       const headers = {"Content-Type":"application/json","X-PC-Service-Response-Source":sourceHeader?"pc-service":"device-upstream"};
       if (sourceHeader) headers["X-Tiiny-Catalog-Source"]=sourceHeader;
-      const response = new Response(JSON.stringify(record(sourceHeader || "live")),{headers,status:denied?403:200});
+      const response = new Response(responseBody ?? JSON.stringify(record(sourceHeader || "live")),{headers,status:denied?403:200});
       Object.defineProperty(response,"url",{value:url,configurable:true});
       return response;
     },
@@ -923,6 +923,10 @@ test("a background fallback preserves the scoped display while Get validates the
   assert.equal(service.matchesLinuxHistory(raw => raw.app[0].id === "snapshot"), false);
   assert.equal(service.matchesLinuxHistory(raw => raw.app[0].id === "live"), true);
   assert.deepEqual(writes,[["fixture","live"]]);
+  responseBody = "<html>Service unavailable</html>";
+  assert.equal(id(await read(true)), "live");
+  assert.equal((await read(true,false)).error, "invalid-response");
+  responseBody = undefined;
   denied = true;
   assert.equal((await read(true)).error,"forbidden");
   assert.equal((await read(false)).error,"forbidden");

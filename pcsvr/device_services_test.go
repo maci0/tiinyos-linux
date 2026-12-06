@@ -432,11 +432,16 @@ func TestFirstRunStoreFallback(t *testing.T) {
 
 func TestDamagedStoreSnapshotFallsBackToPackaged(t *testing.T) {
 	t.Chdir(t.TempDir())
-	if err := os.WriteFile(storeSnapshot, []byte(`{"app":[`), 0600); err != nil {
-		t.Fatal(err)
-	}
-	if _, source := fallbackStoreCatalog(); source != "packaged" {
-		t.Fatalf("unexpected catalog source %q", source)
+	for _, damaged := range []string{
+		`{"app":[`, `{"app":[null]}`, `{"app":[{"app_id":"a"},{"app_id":"a"}]}`,
+		`{"app":[{"app_id":"a"}],"carousel":null}`,
+	} {
+		if err := os.WriteFile(storeSnapshot, []byte(damaged), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if _, source := fallbackStoreCatalog(); source != "packaged" {
+			t.Errorf("catalog %s returned source %q", damaged, source)
+		}
 	}
 }
 
