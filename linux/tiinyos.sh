@@ -18,7 +18,8 @@ fi
 # Both are made absolute: the launcher later runs from the profile.
 mkdir -p "${TIINY_DATA_DIR:-$ROOT/data}" "${TIINY_APP_DIR:-$ROOT/app}"
 TIINY_DATA_DIR=$(CDPATH='' cd -- "${TIINY_DATA_DIR:-$ROOT/data}" && pwd)
-TIINY_APP_DIR=$(CDPATH='' cd -- "${TIINY_APP_DIR:-$ROOT/app}" && pwd)
+# Node resolves symlinks before the Linux module loader compares bundle paths.
+TIINY_APP_DIR=$(CDPATH='' cd -- "${TIINY_APP_DIR:-$ROOT/app}" && pwd -P)
 export TIINY_DATA_DIR
 
 for tool in fetch 7zz pcsvr; do

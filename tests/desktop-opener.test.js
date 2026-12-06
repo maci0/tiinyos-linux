@@ -11,18 +11,22 @@ test("a launcher handoff from a long profile gives Electron a usable socket path
   t.after(() => fs.rmSync(root, {recursive:true, force:true}));
   const profile = path.join(root, "界".repeat(35));
   fs.mkdirSync(profile);
+  const app = path.join(root, "app on disk");
+  const linkedApp = path.join(root, "app-link");
+  fs.mkdirSync(app);
+  fs.symlinkSync(app, linkedApp);
   const script = path.join(root, "tiinyos.sh");
   fs.copyFileSync(path.join(__dirname, "../linux/tiinyos.sh"), script);
   for (const tool of ["pcsvr", "7zz"]) fs.symlinkSync("/bin/true", path.join(root, tool));
   for (const [name, command] of [
-    ["fetch", 'echo "$2"'], ["electron", 'echo "$TMPDIR"'], ["xdg-mime", "echo tiinyos.desktop"],
+    ["fetch", 'echo "$2"'], ["electron", 'printf "%s\\n" "$TMPDIR" "$TIINY_ASAR"'], ["xdg-mime", "echo tiinyos.desktop"],
   ]) fs.writeFileSync(path.join(root,name), "#!/bin/sh\n" + command + "\n", {mode:0o700});
   const result = spawnSync("flock", [path.join(profile,"launcher.lock"), "sh", script], {
     encoding:"utf8", timeout:5000,
-    env:{PATH:root + ":/usr/bin:/bin", HOME:root, TIINY_DATA_DIR:profile, TIINY_ELECTRON:path.join(root,"electron")},
+    env:{PATH:root + ":/usr/bin:/bin", HOME:root, TIINY_DATA_DIR:profile, TIINY_APP_DIR:linkedApp, TIINY_ELECTRON:path.join(root,"electron")},
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.equal(result.stdout.trim(), "/tmp");
+  assert.deepEqual(result.stdout.trim().split("\n"), ["/tmp", path.join(fs.realpathSync(app),"app.asar")]);
 });
 
 test("Electron's desktop opener restores user directories and passes the URL unchanged", t => {
