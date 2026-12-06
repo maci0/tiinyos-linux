@@ -340,6 +340,55 @@ func TestStalledUpdateBodyReleasesInstalledApp(t *testing.T) {
 	}
 }
 
+func TestStalledInstallerReleasesInstalledApp(t *testing.T) {
+	previous := transferIdleTimeout
+	transferIdleTimeout = 150 * time.Millisecond
+	t.Cleanup(func() { transferIdleTimeout = previous })
+	stopped := make(chan bool, 1)
+	svc := &service{newest: "1.1.3"}
+	server := withServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/progress" {
+			for range 10 {
+				fmt.Fprint(w, "x")
+				w.(http.Flusher).Flush()
+				time.Sleep(30 * time.Millisecond)
+			}
+			return
+		}
+		if r.Method == http.MethodPost {
+			svc.ServeHTTP(w, r)
+			return
+		}
+		fmt.Fprint(w, "x")
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+			stopped <- true
+		case <-time.After(2 * time.Second):
+			stopped <- false
+		}
+	}))
+	root := t.TempDir()
+	releaseDir := filepath.Join(root, "1.1.2")
+	if err := os.Mkdir(releaseDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	asarWith(t, filepath.Join(releaseDir, "app.asar"), map[string][]byte{"dist/main/index.js": nil})
+	if err := os.Symlink("1.1.2", filepath.Join(root, "current")); err != nil {
+		t.Fatal(err)
+	}
+	mustApp(t, root, "1.1.2")
+	if !<-stopped {
+		t.Error("launcher waited for the stalled installer server to close")
+	}
+	if files, err := os.ReadDir(filepath.Join(root, "download")); err != nil || len(files) != 0 {
+		t.Fatalf("partial installer left behind: %v, %v", files, err)
+	}
+	if err := download(server.URL+"/progress", filepath.Join(root, "slow"), 10); err != nil {
+		t.Fatalf("interrupted a progressing download: %v", err)
+	}
+}
+
 func TestNoInstallNoServiceFails(t *testing.T) {
 	srv := withServer(t, &service{newest: "1.0.3"})
 	srv.Close()

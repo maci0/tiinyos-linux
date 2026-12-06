@@ -94,6 +94,7 @@ var (
 )
 
 var metadataTimeout = 10 * time.Second
+var transferIdleTimeout = 90 * time.Second
 
 var electronZip = "electron-v" + electronVersion + "-linux-x64.zip"
 
@@ -206,20 +207,51 @@ func latest(installed string) (*release, error) {
 	return &release{version: doc.NewestVersion, url: doc.DownloadsURL, size: doc.TotalBytes}, nil
 }
 
+// Large downloads have no total deadline. Bound the wait for headers and each body read.
+type artifactBody struct {
+	io.ReadCloser
+	timer  *time.Timer
+	cancel context.CancelCauseFunc
+}
+
+func (b *artifactBody) Read(p []byte) (int, error) {
+	b.timer.Reset(transferIdleTimeout)
+	n, err := b.ReadCloser.Read(p)
+	b.timer.Stop()
+	return n, err
+}
+
+func (b *artifactBody) Close() error {
+	defer b.cancel(nil)
+	return b.ReadCloser.Close()
+}
+
+func getArtifact(url string) (*artifactBody, error) {
+	ctx, cancel := context.WithCancelCause(context.Background())
+	timer := time.AfterFunc(transferIdleTimeout, func() { cancel(errors.New("download timed out waiting for data")) })
+	resp, err := get(ctx, url, nil)
+	timer.Stop()
+	if err != nil {
+		cancel(nil)
+		return nil, err
+	}
+	return &artifactBody{ReadCloser: resp.Body, timer: timer, cancel: cancel}, nil
+}
+
 // download writes url to dest via dest.part; size < 0 skips the check.
 func download(url, dest string, size int64) error {
 	logf("downloading %s", url)
-	resp, err := get(context.Background(), url, nil)
+	body, err := getArtifact(url)
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer body.Close()
 	part := dest + ".part"
 	out, err := os.Create(part)
 	if err != nil {
 		return err
 	}
-	got, copyErr := io.Copy(out, resp.Body)
+	got, copyErr := io.Copy(out, body)
 	if err := errors.Join(copyErr, out.Close()); err != nil {
 		os.Remove(part)
 		return err
@@ -324,12 +356,12 @@ func npmInstall(meta *npmPackage, modules string) error {
 	if algo != "sha512" {
 		return fmt.Errorf("%s: unsupported integrity %q", meta.Name, algo)
 	}
-	resp, err := get(context.Background(), meta.Dist.Tarball, nil)
+	body, err := getArtifact(meta.Dist.Tarball)
 	if err != nil {
 		return err
 	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, maxNpmTarball))
-	resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(body, maxNpmTarball))
+	body.Close()
 	if err != nil {
 		return err
 	}
