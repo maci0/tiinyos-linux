@@ -15,8 +15,8 @@ if [ "${1:-}" = agents ]; then
   shift
   exec sh "$ROOT/agents.sh" "$@"
 fi
-# Both are made absolute: the launcher later runs from the profile.
-mkdir -p "${TIINY_DATA_DIR:-$ROOT/data}" "${TIINY_APP_DIR:-$ROOT/app}"
+# File Bridge needs a profile path that other users cannot write to.
+(umask 077; mkdir -p -m 700 -- "${TIINY_DATA_DIR:-$ROOT/data}" "${TIINY_APP_DIR:-$ROOT/app}")
 TIINY_DATA_DIR=$(CDPATH='' cd -- "${TIINY_DATA_DIR:-$ROOT/data}" && pwd)
 # Node resolves symlinks before the Linux module loader compares bundle paths.
 TIINY_APP_DIR=$(CDPATH='' cd -- "${TIINY_APP_DIR:-$ROOT/app}" && pwd -P)

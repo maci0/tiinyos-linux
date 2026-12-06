@@ -6,6 +6,23 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
+test("a fresh launcher profile is private on desktops with a shared umask", t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "tiiny-profile-"));
+  t.after(() => fs.rmSync(root, {recursive:true,force:true}));
+  const script = path.join(root, "tiinyos.sh");
+  fs.copyFileSync(path.join(__dirname, "../linux/tiinyos.sh"), script);
+  for (const tool of ["7zz", "pcsvr"]) fs.symlinkSync("/bin/true", path.join(root, tool));
+  fs.writeFileSync(path.join(root, "fetch"), "#!/bin/sh\numask >&2\nexit 27\n", {mode:0o700});
+  const result = spawnSync("sh", ["-c", 'umask 0002; exec sh "$1"', "sh", script], {
+    env:{HOME:root, PATH:"/usr/bin:/bin"}, encoding:"utf8",
+  });
+  assert.equal(result.status, 27, result.stderr);
+  assert.equal(parseInt(result.stderr.trim(), 8), 2);
+  for (const dir of ["data", "app"]) {
+    assert.equal(fs.statSync(path.join(root,dir)).mode & 0o777, 0o700, dir);
+  }
+});
+
 test("a launcher handoff from a long profile gives Electron a usable socket path", t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "tiiny-start-"));
   t.after(() => fs.rmSync(root, {recursive:true, force:true}));

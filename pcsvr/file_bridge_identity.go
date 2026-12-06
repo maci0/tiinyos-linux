@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -25,11 +26,11 @@ func (b *fileBridgeState) prepareIdentity() error {
 	}
 	profile, err := workspaceProfile()
 	if err != nil {
-		return bridgeIdentityUnavailable
+		return err
 	}
 	key, err := loadBridgeIdentity(filepath.Join(profile, "file-bridge"))
 	if err != nil {
-		return bridgeIdentityUnavailable
+		return err
 	}
 	b.hostKey = key
 	return nil
@@ -67,9 +68,13 @@ func openBridgeKeyDirectory(path string) (*os.File, error) {
 			return nil, err
 		}
 		stickyAncestor := i < len(parts)-1 && stat.Uid == 0 && stat.Mode&unix.S_ISVTX != 0
-		if (stat.Uid != 0 && stat.Uid != uint32(os.Geteuid())) || (stat.Mode&0022 != 0 && !stickyAncestor) {
+		if stat.Uid != 0 && stat.Uid != uint32(os.Geteuid()) {
 			parent.Close()
-			return nil, bridgeIdentityUnavailable
+			return nil, fmt.Errorf("%w: directory %q has untrusted owner UID %d", bridgeIdentityUnavailable, "/"+strings.Join(parts[:i+1], "/"), stat.Uid)
+		}
+		if stat.Mode&0022 != 0 && !stickyAncestor {
+			parent.Close()
+			return nil, fmt.Errorf("%w: directory %q allows group or other write access (mode %04o)", bridgeIdentityUnavailable, "/"+strings.Join(parts[:i+1], "/"), stat.Mode&07777)
 		}
 	}
 	return parent, nil
