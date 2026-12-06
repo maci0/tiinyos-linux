@@ -6,4 +6,4 @@ set -eu
 stop_cline
 node_action restore
 frontend_action restore
-rm -rf "$TIINY_INSTALL_DIR/app" "$CLINE_DESKTOP"
+cline_package remove

@@ -5,9 +5,9 @@
 pcsvr discovers the box by its gadget protocol (UDP 39217, then HTTP
 39218 `/device.json`) on every interface, every second, and prefers the
 USB link over Wi-Fi. Electron sends every Tiiny name (`api.tiiny`,
-`kb.api.tiiny`, and the rest) to a pcsvr listener on a free loopback
-port. pcsvr forwards each request, under its own host name, to
-whatever address discovery reports at that moment, so a box plugged in,
+`kb.api.tiiny`, and the rest) to the same loopback listener as the desktop
+API on port 60000. pcsvr forwards each request, under its own host name, to
+the effective connection for the selected device, so a box plugged in,
 or moved to Wi-Fi, after the app started is used without a restart.
 pcsvr answers locally only where this firmware has no route (a 404 for
 a path it implements) or, for the store and upgrade names, when no box
@@ -140,7 +140,11 @@ macOS script that sets the app's chosen model writes WebKit storage under
 `~/Library`, so `linux/integrations/cline/frontend.js` does the same in
 WebKitGTK's `~/.local/share/bot.cline.app/localstorage/tauri_localhost_0.localstorage`
 (`node:sqlite`; previous values kept and restored on uninstall). Hermes
-Agent and Tiiny Meeting have no Linux build.
+uses its publisher's Linux source installer. On Open, the Linux launcher passes
+a model-only credential to the configuration driver packaged with Tiiny's
+Hermes integration. The driver records field ownership in the Hermes profile
+so changing profiles or uninstalling restores the earlier settings and keeps
+subsequent user edits. Tiiny Meeting has no Linux build.
 
 ## Uninstalling integrations
 

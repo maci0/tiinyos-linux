@@ -95,10 +95,13 @@ func (s *service) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func withServer(t *testing.T, h http.Handler) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewTLSServer(h)
+	savedPublished := publishedRelease
+	publishedRelease = release{}
 	saved := []any{checkURL, npmRegistry, electronBase, client, extractPackage}
 	checkURL, npmRegistry, electronBase, client = srv.URL+"/update/check_update", srv.URL+"/npm", srv.URL+"/electron", srv.Client()
 	t.Cleanup(func() {
 		srv.Close()
+		publishedRelease = savedPublished
 		checkURL, npmRegistry, electronBase = saved[0].(string), saved[1].(string), saved[2].(string)
 		client = saved[3].(*http.Client)
 		extractPackage = saved[4].(func(string, string) (map[string]any, error))
@@ -179,6 +182,22 @@ func TestAppInstallUpdatePruneOffline(t *testing.T) {
 
 	srv.Close() // service unreachable: the installed version is used
 	mustApp(t, root, "1.1.0")
+}
+
+func TestPublishedReleaseBridgesStaleService(t *testing.T) {
+	svc := &service{newest: "1.0.3"}
+	srv := withServer(t, svc)
+	extractPackage = fakeExtract(t, true)
+	root := t.TempDir()
+	mustApp(t, root, "1.0.3")
+
+	svc.newest = "1.1.0"
+	publishedRelease = release{version: "1.1.2", url: srv.URL + "/published.exe", size: int64(len(fakeInstaller))}
+	mustApp(t, root, "1.1.2")
+	mustApp(t, t.TempDir(), "1.1.2")
+
+	svc.newest = "1.1.3"
+	mustApp(t, root, "1.1.3")
 }
 
 func TestBadPackageKeepsCurrent(t *testing.T) {

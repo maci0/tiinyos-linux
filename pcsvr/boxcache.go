@@ -3,6 +3,8 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"errors"
 	"io"
 	"log"
 	"maps"
@@ -43,14 +45,23 @@ type boxAnswer struct {
 	err    error
 }
 
-func (c *boxCache) serve(w http.ResponseWriter, r *http.Request, addr string) {
-	key := r.Method + " " + r.Host + r.URL.RequestURI() + " " + r.Header.Get("Authorization")
+func (c *boxCache) serve(w http.ResponseWriter, r *http.Request, route deviceRoute) {
+	body := bodyReplay(r)
+	digest := sha256.New()
+	_, _ = io.Copy(digest, body)
+	body.Close()
+	key := route.id + " " + route.address + " " + r.Method + " " + r.Host + r.URL.RequestURI() + " " + r.Header.Get("Authorization") + " " + string(digest.Sum(nil))
 	c.mu.Lock()
+	for key, answer := range c.entries {
+		if isClosed(answer.done) && (answer.err != nil || time.Since(answer.at) > slowBoxCacheTTL) {
+			delete(c.entries, key)
+		}
+	}
 	ans := c.entries[key]
-	if ans == nil || ans.err != nil && isClosed(ans.done) || !ans.at.IsZero() && time.Since(ans.at) > slowBoxCacheTTL {
+	if ans == nil {
 		ans = &boxAnswer{done: make(chan struct{})}
 		c.entries[key] = ans
-		go ans.fetch(c.transport, r.Clone(context.Background()), addr)
+		go ans.fetch(c.transport, r.Clone(context.WithoutCancel(r.Context())), route.address)
 	}
 	c.mu.Unlock()
 	select {
@@ -69,7 +80,7 @@ func (c *boxCache) serve(w http.ResponseWriter, r *http.Request, addr string) {
 
 func (a *boxAnswer) fetch(transport http.RoundTripper, r *http.Request, addr string) {
 	defer close(a.done)
-	ctx, cancel := context.WithTimeout(context.Background(), slowBoxTimeout)
+	ctx, cancel := context.WithTimeout(r.Context(), slowBoxTimeout)
 	defer cancel()
 	out, err := http.NewRequestWithContext(ctx, r.Method, "http://"+addr+r.URL.RequestURI(), r.Body)
 	if err != nil {
@@ -86,7 +97,10 @@ func (a *boxAnswer) fetch(transport http.RoundTripper, r *http.Request, addr str
 		return
 	}
 	defer resp.Body.Close()
-	a.body, a.err = io.ReadAll(io.LimitReader(resp.Body, slowBoxMaxAnswer))
+	a.body, a.err = io.ReadAll(io.LimitReader(resp.Body, slowBoxMaxAnswer+1))
+	if len(a.body) > slowBoxMaxAnswer {
+		a.err = errors.New("box response exceeds cache limit")
+	}
 	a.status, a.header, a.at = resp.StatusCode, resp.Header.Clone(), time.Now()
 	log.Printf("box %s %s%s: %d after %s (cached %s)", r.Method, r.Host, r.URL.Path, resp.StatusCode, time.Since(start).Round(time.Millisecond), slowBoxCacheTTL)
 }

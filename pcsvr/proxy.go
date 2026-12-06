@@ -3,12 +3,14 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"log"
 	"net"
 	"net/http"
 	"net/http/httputil"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -19,8 +21,37 @@ const deviceDialTimeout = 5 * time.Second
 // errFallback marks a box reply of 404 that the local catalog answers.
 var errFallback = errors.New("box has no such route")
 
+// The service API accepts calls from local programs and loopback web origins.
+func localServiceAccess(w http.ResponseWriter, r *http.Request) bool {
+	peer, _, err := net.SplitHostPort(r.RemoteAddr)
+	host := r.Host
+	if h, _, e := net.SplitHostPort(host); e == nil {
+		host = h
+	}
+	isLocal := func(name string) bool {
+		return strings.EqualFold(name, "localhost") || net.ParseIP(strings.Trim(name, "[]")).IsLoopback()
+	}
+	origins := r.Header.Values("Origin")
+	valid := err == nil && net.ParseIP(peer).IsLoopback() && isLocal(host)
+	if len(origins) > 0 {
+		u, e := url.Parse(origins[0])
+		valid = valid && len(origins) == 1 && e == nil && (u.Scheme == "http" || u.Scheme == "https") &&
+			origins[0] == u.Scheme+"://"+u.Host && u.User == nil && isLocal(u.Hostname())
+	}
+	w.Header().Add("Vary", "Origin")
+	if !valid {
+		deviceServiceError(w, http.StatusForbidden, "LOCAL_ACCESS_REQUIRED")
+		return false
+	}
+	if len(origins) == 1 {
+		w.Header().Set("Access-Control-Allow-Origin", origins[0])
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
+	}
+	return true
+}
+
 // proxyOrLocal sends every Tiiny name to the box at the address
-// discovery selected (USB first, then Wi-Fi); device() returns "" when
+// discovery selected. The route has an empty address when
 // no box answers and is read on every request, so a box that appears
 // or changes link after start is followed without a restart.
 //
@@ -30,11 +61,11 @@ var errFallback = errors.New("box has no such route")
 // (deviceName) are never answered locally: the box's own state, such
 // as a locked data volume after power-up, has to reach the app.
 // Requests without a Tiiny name (the PC service routes) stay local.
-func proxyOrLocal(local *http.ServeMux, device func() string) http.Handler {
-	proxy := deviceProxy(local)
+func proxyOrLocal(pcService http.Handler, catalog *http.ServeMux, device func() deviceRoute, transport http.RoundTripper) http.Handler {
+	proxy := deviceProxy(catalog, transport)
 	cache := &boxCache{
 		entries:   map[string]*boxAnswer{},
-		transport: &http.Transport{DialContext: (&net.Dialer{Timeout: deviceDialTimeout}).DialContext},
+		transport: transport,
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		host := r.Host
@@ -42,24 +73,32 @@ func proxyOrLocal(local *http.ServeMux, device func() string) http.Handler {
 			host = name
 		}
 		if !deviceName(host) && !catalogName(host) {
-			local.ServeHTTP(w, r)
+			pcService.ServeHTTP(w, r)
 			return
 		}
-		addr := device()
-		if addr == "" {
+		route := device()
+		if route.address == "" {
 			if catalogName(host) {
-				local.ServeHTTP(w, r)
+				catalog.ServeHTTP(w, r)
 				return
 			}
 			http.Error(w, "no device", http.StatusBadGateway)
 			return
 		}
-		// A fallback replays the body, so it is kept (bounded by maxBody).
-		if r.Body != nil && r.Body != http.NoBody {
-			body, err := io.ReadAll(io.LimitReader(r.Body, maxBody))
+		r = r.WithContext(context.WithValue(r.Context(), deviceRouteKey{}, route))
+		// Only routes that can replay a request need a buffered body.
+		_, localPattern := catalog.Handler(r)
+		_, _, alias := boxAlias(host, r.URL.Path)
+		cacheable := slowBoxRoutes[r.Method+" "+host+r.URL.Path]
+		if (localPattern != "" || alias || cacheable) && r.Body != nil && r.Body != http.NoBody {
+			body, err := io.ReadAll(io.LimitReader(r.Body, maxBody+1))
 			r.Body.Close()
 			if err != nil {
 				http.Error(w, "bad request body", http.StatusBadRequest)
+				return
+			}
+			if len(body) > maxBody {
+				http.Error(w, "request too large to replay", http.StatusRequestEntityTooLarge)
 				return
 			}
 			r.Body = io.NopCloser(bytes.NewReader(body))
@@ -67,13 +106,13 @@ func proxyOrLocal(local *http.ServeMux, device func() string) http.Handler {
 		}
 		// The box sees the name alone, as it would from a direct request.
 		r.Host = host
-		if slowBoxRoutes[r.Method+" "+host+r.URL.Path] {
+		if cacheable {
 			r.Body = bodyReplay(r)
-			cache.serve(w, r, addr)
+			cache.serve(w, r, route)
 			return
 		}
 		r.URL.Scheme = "http"
-		r.URL.Host = addr
+		r.URL.Host = route.address
 		if strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 			w = &wsLogWriter{ResponseWriter: w, label: host + r.URL.Path}
 		}
@@ -82,7 +121,7 @@ func proxyOrLocal(local *http.ServeMux, device func() string) http.Handler {
 }
 
 // wsLogWriter logs how long a proxied websocket lasted and which side
-// ended it, so a socket the app keeps reopening shows up in catalog.log.
+// ended it, so a socket the app keeps reopening shows up in pcsvr.log.
 type wsLogWriter struct {
 	http.ResponseWriter
 	label string
@@ -150,27 +189,33 @@ func boxAlias(host, path string) (string, string, bool) {
 // errAlias marks a box 404 on a route boxAlias covers.
 var errAlias = errors.New("box serves this under another path")
 
+func legacyStoreMetadata(r *http.Request) bool {
+	return isStoreMetadata(r) || (r.Method == http.MethodGet && r.Host == "api.tiiny" && r.URL.Path == "/api/v1/apps")
+}
+
 // deviceProxy forwards a request whose URL already names the box.
 // FlushInterval -1 writes every chunk at once, so streamed chat
 // completions reach the UI token by token. Websocket upgrades are
 // passed through by ReverseProxy. Every non-2xx box reply and every
 // local answer is logged with method, host and path.
-func deviceProxy(local *http.ServeMux) *httputil.ReverseProxy {
+func deviceProxy(local *http.ServeMux, transport http.RoundTripper) *httputil.ReverseProxy {
 	var proxy *httputil.ReverseProxy
 	proxy = &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = pr.In.URL.Scheme
 			pr.Out.URL.Host = pr.In.URL.Host
 			pr.Out.Host = pr.In.Host
+			if pr.Out.Method == http.MethodGet && legacyStoreMetadata(pr.Out) {
+				// Let the transport negotiate and decode gzip before adding Linux packages.
+				pr.Out.Header.Del("Accept-Encoding")
+			}
 		},
-		Transport: &http.Transport{
-			DialContext: (&net.Dialer{Timeout: deviceDialTimeout}).DialContext,
-		},
+		Transport:     transport,
 		FlushInterval: -1,
 		ModifyResponse: func(resp *http.Response) error {
 			req := resp.Request
-			if resp.StatusCode == http.StatusOK && isStoreMetadata(req) {
-				return patchStoreMetadata(resp)
+			if resp.StatusCode == http.StatusOK && legacyStoreMetadata(req) {
+				return patchStoreMetadata(resp, true)
 			}
 			if resp.StatusCode < 400 {
 				return nil

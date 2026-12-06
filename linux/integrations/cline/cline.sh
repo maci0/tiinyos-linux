@@ -5,7 +5,12 @@
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 CLINE_APP="$TIINY_INSTALL_DIR/app/usr/bin/cline-app"
 CLINE_CLI="$TIINY_INSTALL_DIR/app/usr/bin/cline-cli"
-CLINE_DESKTOP="${XDG_DATA_HOME:-$HOME/.local/share}/applications/tiiny-cline.desktop"
+
+cline_package() (
+  set -- "$1" cline cline-profile
+  if [ -f "$HERE/desktop-deb.sh" ]; then . "$HERE/desktop-deb.sh"
+  else . "$HERE/../common/desktop-deb.sh"; fi
+)
 
 node_action() { ELECTRON_RUN_AS_NODE=1 "$TIINY_NODE_EXECUTABLE" "$HERE/../runtime.cjs" "$@"; }
 frontend_action() { ELECTRON_RUN_AS_NODE=1 "$TIINY_NODE_EXECUTABLE" "$HERE/frontend.js" "$@"; }
@@ -16,9 +21,13 @@ cline_env() { env -u ELECTRON_RUN_AS_NODE -u TIINY_AUTH_KEY "$@"; }
 # stop_cline ends this install's app (matched by exact executable path,
 # never by name) and its hub daemon.
 stop_cline() {
-  for proc in /proc/[0-9]*; do
-    [ "$(readlink "$proc/exe" 2>/dev/null)" = "$CLINE_APP" ] && kill "${proc#/proc/}" 2>/dev/null
-  done
+  if [ -e "$CLINE_APP" ]; then
+    for proc in /proc/[0-9]*; do
+      if [ "$proc/exe" -ef "$CLINE_APP" ] && [ "$(readlink "$proc/exe" 2>/dev/null)" = "$CLINE_APP" ]; then
+        kill "${proc#/proc/}" 2>/dev/null || :
+      fi
+    done
+  fi
   if [ -x "$CLINE_CLI" ]; then cline_env "$CLINE_CLI" hub stop >/dev/null 2>&1 || true; fi
   return 0
 }

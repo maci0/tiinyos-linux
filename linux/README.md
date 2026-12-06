@@ -2,8 +2,8 @@
 
 `tiinyos.sh` installs or updates the official TiinyOS app and Electron
 with `fetch` (Go, in `../fetch/`; it unpacks Tiiny's installer with the
-`7zz` beside it), starts the Linux `pcsvr` twice (the PC service on
-60000 and the catalog on a free port), and runs Electron with
+`7zz` beside it), starts the Linux `pcsvr` on port 60000 for both
+the desktop API and catalog, and runs Electron with
 `main.js`. It also writes `~/.local/share/applications/tiinyos.desktop`
 (app menu, icon, and the `tiinyai://` link handler) and runs from the
 profile directory, whose `.env` is empty: the app loads `.env` from the
@@ -21,9 +21,9 @@ which covers a start made while the previous window was quitting.
 
 | Variable | Default (`dist/tiinyos`) | Meaning |
 |---|---|---|
-| `TIINY_DATA_DIR` | `~/.local/share/tiinyos/data` | Electron profile, `pcsvr.log`, `catalog.log`, `catalog.port`, `pcsvr.pids` |
+| `TIINY_DATA_DIR` | `~/.local/share/tiinyos/data` | Electron profile, `pcsvr.log`, `catalog.port`, `pcsvr.pids` |
 | `TIINY_APP_DIR` | `~/.local/share/tiinyos/app` | Downloaded TiinyOS versions, `current` link, Electron |
-| `TIINY_ELECTRON` | downloaded 40.10.6 | Electron binary to use instead |
+| `TIINY_ELECTRON` | downloaded 45.2.2 | Electron binary to use instead |
 | `TIINY_APP_UPDATE` | unset | `0` skips the update check when a version is installed |
 | `TIINY_SHM_DIR` | `$TIINY_DATA_DIR/shm` | `TMPDIR` for Chromium shared memory |
 | `TIINY_LAUNCH` | the executable | Command the desktop entry runs |
@@ -35,13 +35,29 @@ The window uses Wayland when `XDG_SESSION_TYPE` is `wayland` or
 
 | File | What it does |
 |---|---|
-| `main.js` | Electron entry. Maps every Tiiny name to the catalog port: `--host-rules` for Chromium, `dns.lookup` plus a `net.connect` port rewrite for every main-process client (fetch, WebSocket, the bundled undici, `ws`, `http`). Merges repeated `enable-features`/`disable-features` (the bundle's second call dropped `GlobalShortcutsPortal` on Wayland), turns off `WaylandWpColorManagerV1`, takes the app version from the asar, answers `app.getPath("exe")` with `TIINY_LAUNCH` (the Linux "Auto start" entry then starts the launcher), marks the app packaged, and loads `out/main/index.js`. |
+| `main.js` | Electron entry. Maps every Tiiny name to the catalog port: `--host-rules` for Chromium, `dns.lookup` plus a `net.connect` port rewrite for every main-process client (fetch, WebSocket, the bundled undici, `ws`, `http`). Merges repeated `enable-features`/`disable-features` (the bundle's second call dropped `GlobalShortcutsPortal` on Wayland), turns off `WaylandWpColorManagerV1`, takes the app version from the asar, answers `app.getPath("exe")` with `TIINY_LAUNCH` (the Linux "Auto start" entry then starts the launcher), marks the app packaged, and loads the bundle entry from `package.json`. |
+| `desktop-bin/xdg-open` | Opens browser agents and external links with the desktop user’s browser, profile, and download preferences. |
+| `local-log-files.js` | Linux implementation of the 1.1.2 state and log addon, loaded only for the matching module in the vendor bundle. |
 | `setup.html` | The setup prompt in two modes. `usb`: `main.js` polls `GET 127.0.0.1:60000/pcsvr/usb-link` and opens it once per attempt for a link in `needs_admin` (a new attempt starts when a link appears or loses its address); "Set up USB" calls `POST /pcsvr/usb-link/setup?name=<link>`. `api`: with a box connected and `GET /pcsvr/api-names` in `needs_admin` (mode `api`) or `needs_update` (mode `api-update`: the hosts block points at an address the box no longer has), it opens once per run; "Not now" skips that run (the API Key page offers it again), "Don't ask again" is remembered in `api-names-dismissed` in the profile (delete the file to be asked again). "Set up API names" calls `POST /pcsvr/api-names/setup`. Both raise the polkit password prompt (pkexec). |
 | `integrations/` | Linux scripts for Agent Store integrations that `main.js` puts into their bundles: `common/terminal.sh` (start a CLI in a terminal), `KiloCode-Tiiny/` (editor search with VSCodium, default model), `opencode/`, `pi/`, `Openclaw/` (`open` via `xdg-open`), `goose/` and `cline/` (unpack the `.deb`, menu entry; Cline also `frontend.js` for its WebKitGTK settings). |
 | `preload.js` | Makes Windows-only calls (powershell, reg, schtasks, and others) fail the way the bundle already handles. |
-| `pcsvr-api.yaml` | PC service: port 60000, DNS 60053, discovery, SSH forward 60022,, `USBLink` (gives the box's USB link its DHCP address: NetworkManager profile, else `pkexec pcsvr -usb-dhcp <link>`) and `APINames` (keeps the `/etc/hosts` block for the API names pointed at the box: `pkexec pcsvr -api-names <address>`). |
-| `compat.yaml` | Catalog: port 0 (free port), discovery on, no DNS or SSH. |
+| `pcsvr-api.yaml` | PC service: API 60000, Control Center 60001, DNS 60053, discovery, SSH forward 60022, `USBLink` (gives the box's USB link its DHCP address: NetworkManager profile, else `pkexec pcsvr -usb-dhcp <link>`) and `APINames` (keeps the `/etc/hosts` block for the API names pointed at the box: `pkexec pcsvr -api-names <address>`). |
+| `compat.yaml` | Standalone catalog configuration: port 0 (free port), discovery on, no DNS or SSH. |
 | `tiiny-usb.network` | systemd-networkd DHCP config for that link (`Property=ID_VENDOR=Tiiny`), for hosts without NetworkManager. |
+
+## Control Center
+
+Open the [PC Service Control Center](http://127.0.0.1:60001/) to inspect
+devices, network status and logs. It runs on loopback while the desktop
+app is running. The API port also serves the [control center](http://127.0.0.1:60000/webui).
+
+## API documentation
+
+Open [the local API browser](http://127.0.0.1:60000/docs) with TiinyOS
+1.1.2 running. The selector switches between the PC service and device
+contracts. A fresh install includes both. On an existing install the
+first visit downloads the recorded desktop package once, verifies its
+SHA-256 and caches the contracts.
 
 ## Testing without the box
 

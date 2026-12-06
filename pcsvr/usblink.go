@@ -23,6 +23,7 @@ import (
 	"os/exec"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -180,16 +181,82 @@ func tiinyLinks() []net.Interface {
 	}
 	var out []net.Interface
 	for _, iface := range ifaces {
-		dev, err := filepath.EvalSymlinks(filepath.Join("/sys/class/net", iface.Name, "device"))
-		if err != nil {
-			continue
-		}
-		// device is the USB interface; its parent is the USB device.
-		raw, err := os.ReadFile(filepath.Join(filepath.Dir(dev), "manufacturer"))
-		if err == nil && strings.TrimSpace(string(raw)) == tiinyManufacturer {
+		if isTiinyLink(iface.Name) {
 			out = append(out, iface)
 		}
 	}
+	return out
+}
+
+func isTiinyLink(name string) bool {
+	dev, err := filepath.EvalSymlinks(filepath.Join("/sys/class/net", name, "device"))
+	if err != nil {
+		return false
+	}
+	// device is the USB interface; its parent is the USB device.
+	raw, err := os.ReadFile(filepath.Join(filepath.Dir(dev), "manufacturer"))
+	return err == nil && strings.TrimSpace(string(raw)) == tiinyManufacturer
+}
+
+type usbNetworkStatus struct {
+	Name        string   `json:"name"`
+	Index       int      `json:"index"`
+	Up          bool     `json:"up"`
+	DeviceCount int      `json:"device_count"`
+	Addresses   []string `json:"addresses"`
+}
+
+type discoveryInterface struct {
+	InterfaceUp    bool `json:"interface_up"`
+	AddressPresent bool `json:"address_present"`
+}
+
+func discoveryViews(devices []published) []published {
+	views := slices.Clone(devices)
+	for i := range views {
+		views[i].Interface = ""
+		views[i].discoveryInterface = &discoveryInterface{}
+	}
+	return views
+}
+
+func (list deviceList) withHostInterfaces() deviceList {
+	list.Devices = discoveryViews(list.Devices)
+	list.LocalDevices = discoveryViews(list.LocalDevices)
+	if len(list.LocalDevices) > 0 {
+		usbNetworkStatuses(tiinyLinks(), list.LocalDevices, (*net.Interface).Addrs)
+	}
+	return list
+}
+
+// Count USB peers and annotate discovery response rows with their host interface.
+func usbNetworkStatuses(links []net.Interface, localDevices []published, addresses func(*net.Interface) ([]net.Addr, error)) []usbNetworkStatus {
+	out := make([]usbNetworkStatus, 0, len(links))
+	for _, link := range links {
+		row := usbNetworkStatus{Name: link.Name, Index: link.Index, Up: link.Flags&net.FlagUp != 0}
+		addrs, _ := addresses(&link)
+		for _, addr := range addrs {
+			row.Addresses = append(row.Addresses, addr.String())
+		}
+		// Discovery names the box-side interface. Match the peer to the PC's network.
+		for i := range localDevices {
+			device := &localDevices[i]
+			ip := net.ParseIP(device.DeviceIP)
+			if slices.ContainsFunc(addrs, func(addr net.Addr) bool {
+				network, ok := addr.(*net.IPNet)
+				return ok && network.Contains(ip)
+			}) {
+				row.DeviceCount++
+				if device.discoveryInterface != nil && !device.AddressPresent {
+					device.Interface = link.Name
+					device.InterfaceUp = row.Up
+					device.AddressPresent = true
+				}
+			}
+		}
+		out = append(out, row)
+	}
+	slices.SortFunc(out, func(a, b usbNetworkStatus) int { return a.Index - b.Index })
 	return out
 }
 

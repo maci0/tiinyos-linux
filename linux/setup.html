@@ -19,7 +19,8 @@
   body { display: flex; flex-direction: column; user-select: none; }
   .photo { height: 168px; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #f4f6f9 0%, #e3e9f0 100%) center 38% / cover no-repeat; color: #1d1d1f; }
   .photo svg { width: 72px; height: 72px; padding: 22px; border-radius: 28px; background: #fff; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08); fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .photo.image svg { display: none; }
+  .photo img { width: 100%; height: 100%; object-fit: cover; object-position: center 38%; }
+  .photo:has(img) svg { display: none; }
   main { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 24px 32px 28px; text-align: center; }
   h1 { margin: 0 0 8px; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
   p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); max-width: 380px; }
@@ -81,8 +82,10 @@
   };
   const photo = document.getElementById("photo");
   if (params.get("image")) {
-    photo.style.backgroundImage = `url("${params.get("image")}")`;
-    photo.classList.add("image");
+    const image = new Image();
+    image.alt = "";
+    image.onload = () => photo.appendChild(image);
+    image.src = params.get("image");
   }
   for (const d of ICONS[params.get("mode") === "usb" ? "usb" : "api"]) {
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");

@@ -5,7 +5,6 @@ import (
 	"encoding/binary"
 	"log"
 	"net"
-	"strconv"
 	"strings"
 )
 
@@ -15,16 +14,22 @@ import (
 // the launcher) or those names never reach the device.
 func serveDNS(ctx context.Context, cfg config, s *state) {
 	pc, err := listenRetry(func() (net.PacketConn, error) {
-		return net.ListenPacket("udp4", net.JoinHostPort(cfg.Host, itoa(cfg.DNSPort)))
+		return net.ListenPacket("udp4", cfg.dnsAddress())
 	})
 	if err != nil {
 		log.Printf("dns listener: %v", err)
 		return
 	}
-	defer pc.Close()
-	go func() {
-		<-ctx.Done()
-		_ = pc.Close()
+	s.mu.Lock()
+	s.dnsListenAddr = pc.LocalAddr().String()
+	s.mu.Unlock()
+	stop := context.AfterFunc(ctx, func() { pc.Close() })
+	defer func() {
+		stop()
+		pc.Close()
+		s.mu.Lock()
+		s.dnsListenAddr = ""
+		s.mu.Unlock()
 	}()
 	log.Printf("dns on %s for *.%s", pc.LocalAddr(), cfg.Domain)
 	buf := make([]byte, 1500)
@@ -36,7 +41,7 @@ func serveDNS(ctx context.Context, cfg config, s *state) {
 			}
 			continue
 		}
-		reply := answerDNS(append([]byte(nil), buf[:n]...), cfg.Domain, s.targetIP())
+		reply := answerDNS(buf[:n], cfg.Domain, cfg.DNSRecordTTL, s.dnsIPv4)
 		if reply == nil {
 			continue
 		}
@@ -44,11 +49,19 @@ func serveDNS(ctx context.Context, cfg config, s *state) {
 	}
 }
 
-func itoa(n int) string {
-	return strconv.Itoa(n)
+func (s *state) dnsIPv4(name string) string {
+	svc := s.service()
+	svc.mu.Lock()
+	if i := svc.recordIndex(name); i >= 0 {
+		ip := svc.records[i]["ipv4"].(string)
+		svc.mu.Unlock()
+		return ip
+	}
+	svc.mu.Unlock()
+	return s.targetIP()
 }
 
-func answerDNS(req []byte, domain, ip string) []byte {
+func answerDNS(req []byte, domain string, ttlSeconds uint32, address func(string) string) []byte {
 	if len(req) < 12 {
 		return nil
 	}
@@ -72,10 +85,11 @@ func answerDNS(req []byte, domain, ip string) []byte {
 	if qtype != 1 && qtype != 255 {
 		return dnsHeader(id, 0x8400, req[:off+4])
 	}
-	if !nameInZone(name, domain) && name != "tiiny" && !strings.HasSuffix(name, ".tiiny") {
+	name = strings.ToLower(name)
+	if !nameInZone(name, domain) && !nameInZone(name, "tiiny") {
 		return dnsHeader(id, 0x8403, req[:off+4]) // NXDOMAIN
 	}
-	parsed := net.ParseIP(ip).To4()
+	parsed := net.ParseIP(address(name)).To4()
 	if parsed == nil {
 		return dnsHeader(id, 0x8403, req[:off+4])
 	}
@@ -86,7 +100,7 @@ func answerDNS(req []byte, domain, ip string) []byte {
 	out = append(out, 0, 1)       // A
 	out = append(out, 0, 1)       // IN
 	ttl := make([]byte, 4)
-	binary.BigEndian.PutUint32(ttl, dnsTTL)
+	binary.BigEndian.PutUint32(ttl, ttlSeconds)
 	out = append(out, ttl...)
 	out = append(out, 0, 4)
 	out = append(out, parsed...)

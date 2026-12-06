@@ -11,6 +11,10 @@
 set -eu
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+if [ "${1:-}" = agents ]; then
+  shift
+  exec sh "$ROOT/agents.sh" "$@"
+fi
 # Both are made absolute: the launcher later runs from the profile.
 mkdir -p "${TIINY_DATA_DIR:-$ROOT/data}" "${TIINY_APP_DIR:-$ROOT/app}"
 TIINY_DATA_DIR=$(CDPATH='' cd -- "${TIINY_DATA_DIR:-$ROOT/data}" && pwd)
@@ -31,6 +35,7 @@ if [ ! -x "$ELECTRON" ]; then
   echo "tiinyos: electron not found at $ELECTRON" >&2
   exit 1
 fi
+export TIINY_ELECTRON="$ELECTRON"
 
 # Desktop entry: app menu, icon, Wayland app id (CHROME_DESKTOP), and
 # the tiinyai:// links the app handles (adding a model provider from a
@@ -42,6 +47,9 @@ export TIINY_LAUNCH="$LAUNCH"
 APPLICATIONS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
 DESKTOP_ID=tiinyos.desktop
 export TIINY_PROTOCOL_REGISTERED=0
+export TIINY_USER_CHROME_DESKTOP="${CHROME_DESKTOP-}"
+export TIINY_USER_TMPDIR="${TMPDIR-}"
+export TIINY_USER_ELECTRON_OZONE_PLATFORM_HINT="${ELECTRON_OZONE_PLATFORM_HINT-}"
 case "$LAUNCH$TIINY_APP_DIR" in
   *[\"\`\$\\]*)
     echo "tiinyos: path has a character a desktop entry cannot quote; no desktop entry" >&2
@@ -86,10 +94,10 @@ mkdir -p "$TIINY_DATA_DIR/config" "$TIINY_DATA_DIR/share" "$TIINY_DATA_DIR/state
 # for at least one directory (tiiny-ai under XDG_CONFIG_HOME).
 # The user's own values stay in TIINY_USER_XDG_*: main.js gives them
 # back to Agent Store integration scripts and the tools they start.
-if [ -n "${XDG_CONFIG_HOME-}" ]; then export TIINY_USER_XDG_CONFIG_HOME="$XDG_CONFIG_HOME"; fi
-if [ -n "${XDG_DATA_HOME-}" ]; then export TIINY_USER_XDG_DATA_HOME="$XDG_DATA_HOME"; fi
-if [ -n "${XDG_STATE_HOME-}" ]; then export TIINY_USER_XDG_STATE_HOME="$XDG_STATE_HOME"; fi
-if [ -n "${XDG_CACHE_HOME-}" ]; then export TIINY_USER_XDG_CACHE_HOME="$XDG_CACHE_HOME"; fi
+export TIINY_USER_XDG_CONFIG_HOME="${XDG_CONFIG_HOME-}"
+export TIINY_USER_XDG_DATA_HOME="${XDG_DATA_HOME-}"
+export TIINY_USER_XDG_STATE_HOME="${XDG_STATE_HOME-}"
+export TIINY_USER_XDG_CACHE_HOME="${XDG_CACHE_HOME-}"
 export XDG_CONFIG_HOME="$TIINY_DATA_DIR/config"
 export XDG_DATA_HOME="$TIINY_DATA_DIR/share"
 export XDG_STATE_HOME="$TIINY_DATA_DIR/state"
@@ -110,6 +118,7 @@ mkdir -p "$SHM"
 chmod 1777 "$SHM" 2>/dev/null || true
 export TMPDIR="$SHM"
 
+export TIINY_DESKTOP_PATH="$PATH"
 ELECTRON_FLAGS="--ozone-platform=$OZONE --no-sandbox --disable-dev-shm-usage --disable-gpu-sandbox"
 PIDFILE=$TIINY_DATA_DIR/pcsvr.pids
 PORTFILE=$TIINY_DATA_DIR/catalog.port
@@ -121,10 +130,10 @@ API_PORTFILE=$TIINY_DATA_DIR/pcsvr.port
 # fd is closed for every child, so only this shell holds it.
 exec 9>"$TIINY_DATA_DIR/launcher.lock"
 if ! flock -n 9; then
-  TIINY_CATALOG_PORT=$(cat "$PORTFILE")
+  TIINY_CATALOG_PORT=$(cat "$PORTFILE" 2>/dev/null) || TIINY_CATALOG_PORT=60000
   export TIINY_CATALOG_PORT
   # shellcheck disable=SC2086 # ELECTRON_FLAGS is a fixed word list.
-  exec "$ELECTRON" "$ROOT/main.js" $ELECTRON_FLAGS "$@" 9>&-
+  PATH="$ROOT/desktop-bin:$PATH" exec "$ELECTRON" "$ROOT/main.js" $ELECTRON_FLAGS "$@" 9>&-
 fi
 
 
@@ -149,23 +158,16 @@ fi
 # setsid: a terminal's Ctrl+C or hang-up goes to its process group.
 # Electron may stay open in the tray after one; pcsvr must not die
 # under it. The services stop when Electron exits.
-rm -f "$API_PORTFILE"
+rm -f "$API_PORTFILE" "$PORTFILE"
 setsid "$PCSVR" -f "$ROOT/pcsvr-api.yaml" -port-file "$API_PORTFILE" >"$TIINY_DATA_DIR/pcsvr.log" 2>&1 9>&- &
 API_PID=$!
-# Every Tiiny name goes to the catalog listener, which forwards it to
-# the box (USB or Wi-Fi, whichever discovery found) and answers locally
-# only where the box has no route. Port 80 needs privilege, so the
-# catalog binds a free port and writes it to catalog.port; main.js maps
-# the names onto it.
-rm -f "$PORTFILE"
-setsid "$PCSVR" -f "$ROOT/compat.yaml" -port-file "$PORTFILE" >"$TIINY_DATA_DIR/catalog.log" 2>&1 9>&- &
-CATALOG_PID=$!
-printf '%s\n%s\n' "$API_PID" "$CATALOG_PID" >"$PIDFILE"
+# The legacy Tiiny hostnames and the desktop API share the selected device.
+printf '%s\n' "$API_PID" >"$PIDFILE"
 stop_services() {
-  stop_pids "$API_PID" "$CATALOG_PID"
+  stop_pids "$API_PID"
   rm -f "$PIDFILE"
 }
-# Electron starts once both are listening, so the app's first PC
+# Electron starts once the listener is ready, so the app's first PC
 # service check finds 60000 answering. 60000 can be held for up to a
 # minute (TIME_WAIT of a connection that used it as its local port);
 # pcsvr retries for 65 s and exits if it still cannot bind.
@@ -185,8 +187,8 @@ wait_port() { # portfile pid log name
   done
 }
 wait_port "$API_PORTFILE" "$API_PID" "$TIINY_DATA_DIR/pcsvr.log" "the PC service on 60000"
-wait_port "$PORTFILE" "$CATALOG_PID" "$TIINY_DATA_DIR/catalog.log" "the catalog"
-TIINY_CATALOG_PORT=$(cat "$PORTFILE")
+TIINY_CATALOG_PORT=$(cat "$API_PORTFILE")
+printf '%s\n' "$TIINY_CATALOG_PORT" >"$PORTFILE"
 export TIINY_CATALOG_PORT
 
 # Electron's sandbox helper needs setuid root, which a user download
@@ -194,7 +196,7 @@ export TIINY_CATALOG_PORT
 # from main.js it is too late. The script path has to be the first
 # argument: Electron treats argv[1] as the app.
 # shellcheck disable=SC2086 # ELECTRON_FLAGS is a fixed word list.
-"$ELECTRON" "$ROOT/main.js" $ELECTRON_FLAGS "$@" 9>&- &
+PATH="$ROOT/desktop-bin:$PATH" "$ELECTRON" "$ROOT/main.js" $ELECTRON_FLAGS "$@" 9>&- &
 ELECTRON_PID=$!
 # Ctrl+C, a hang-up, or a TERM to this shell asks Electron to quit;
 # the services stop once it has.
@@ -209,9 +211,14 @@ done
 # services stay up while any Electron holds it, polled every second,
 # with a short grace for a successor still starting.
 singleton_alive() {
-  pid=$(readlink "$TIINY_DATA_DIR/SingletonLock" 2>/dev/null) || return 1
-  pid=${pid##*-}
-  [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$(readlink -f "$ELECTRON")" ]
+  for profile in "$TIINY_DATA_DIR/config/TiinyOS Next" "$TIINY_DATA_DIR"; do
+    pid=$(readlink "$profile/SingletonLock" 2>/dev/null) || continue
+    pid=${pid##*-}
+    if [ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$(readlink -f "$ELECTRON")" ]; then
+      return 0
+    fi
+  done
+  return 1
 }
 grace=3
 while singleton_alive || [ "$grace" -gt 0 ]; do

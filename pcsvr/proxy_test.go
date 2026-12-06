@@ -2,6 +2,7 @@ package main
 
 import (
 	"bufio"
+	"compress/gzip"
 	"context"
 	"io"
 	"net"
@@ -12,6 +13,37 @@ import (
 	"testing"
 	"time"
 )
+
+func TestLegacyStoreWithBrowserCompression(t *testing.T) {
+	for _, useAlias := range []bool{false, true} {
+		box := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if useAlias && r.URL.Path == storeMetadataPath {
+				http.NotFound(w, r)
+				return
+			}
+			if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+				w.Header().Set("Content-Encoding", "gzip")
+				z := gzip.NewWriter(w)
+				_, _ = io.WriteString(z, storeDoc)
+				_ = z.Close()
+				return
+			}
+			_, _ = io.WriteString(w, storeDoc)
+		}))
+		local := http.NewServeMux()
+		proxy := proxyOrLocal(local, local, func() deviceRoute {
+			return deviceRoute{address: strings.TrimPrefix(box.URL, "http://")}
+		}, http.DefaultTransport)
+		req := httptest.NewRequest(http.MethodGet, "http://"+storeMetadataHost+storeMetadataPath, nil)
+		req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+		out := httptest.NewRecorder()
+		proxy.ServeHTTP(out, req)
+		box.Close()
+		if out.Code != http.StatusOK || !strings.Contains(out.Body.String(), linuxArtifacts[0].sha256) {
+			t.Errorf("missing Linux package for compressed catalog, alias=%t, status=%d", useAlias, out.Code)
+		}
+	}
+}
 
 func TestProxyRouting(t *testing.T) {
 	release := make(chan struct{})
@@ -47,7 +79,7 @@ func TestProxyRouting(t *testing.T) {
 		_, _ = io.WriteString(w, "local version")
 	})
 	device := addr
-	srv := httptest.NewServer(proxyOrLocal(local, func() string { return device }))
+	srv := httptest.NewServer(proxyOrLocal(local, local, func() deviceRoute { return deviceRoute{address: device} }, http.DefaultTransport))
 	defer srv.Close()
 	get := func(method, host, path, body string) (int, string) {
 		t.Helper()
@@ -106,6 +138,14 @@ func TestProxyRouting(t *testing.T) {
 		}
 	}
 
+	large := strings.Repeat("x", maxBody+1)
+	if code, got := get(http.MethodPost, "api.tiiny", "/api/v1/file/upload_file", large); code != 200 || got != "box api.tiiny /api/v1/file/upload_file "+large {
+		t.Fatalf("file upload returned %d, response bytes %d", code, len(got))
+	}
+	if code, _ := get(http.MethodPost, "api.tiiny", "/missing", large); code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("oversize replay returned %d", code)
+	}
+
 	// No box: catalog names are served locally, box-only names are 502.
 	device = ""
 	if code, got := get(http.MethodGet, "agent-services.api.tiiny:1", "/missing", ""); code != 200 || got != "local " {
@@ -144,7 +184,7 @@ func TestSlowBoxAnswerIsCached(t *testing.T) {
 	}))
 	defer box.Close()
 	addr := strings.TrimPrefix(box.URL, "http://")
-	srv := httptest.NewServer(proxyOrLocal(http.NewServeMux(), func() string { return addr }))
+	srv := httptest.NewServer(proxyOrLocal(http.NewServeMux(), http.NewServeMux(), func() deviceRoute { return deviceRoute{address: addr} }, http.DefaultTransport))
 	defer srv.Close()
 	post := func(timeout time.Duration) (string, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), timeout)
@@ -171,5 +211,67 @@ func TestSlowBoxAnswerIsCached(t *testing.T) {
 	}
 	if hits.Load() != 1 {
 		t.Fatalf("box asked %d times, want 1", hits.Load())
+	}
+}
+
+func TestUpgradeCheckCacheIsScopedToRequestAndDevice(t *testing.T) {
+	var fetches atomic.Int32
+	box := func(label string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fetches.Add(1)
+			_, _ = io.WriteString(w, label)
+			_, _ = io.Copy(w, r.Body)
+		}))
+	}
+	first, second := box("first:"), box("second:")
+	defer first.Close()
+	defer second.Close()
+	address := first.Listener.Addr().String()
+	id := "one"
+	handler := proxyOrLocal(http.NewServeMux(), http.NewServeMux(), func() deviceRoute { return deviceRoute{id: id, address: address} }, http.DefaultTransport)
+	check := func(body, want string) {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodPost, "http://hardware-upgrade.api.tiiny/api/upgrade/check", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code != 200 || rec.Body.String() != want {
+			t.Fatalf("upgrade check returned %d %q, want %q", rec.Code, rec.Body, want)
+		}
+	}
+	check("A", "first:A")
+	check("B", "first:B")
+	address = second.Listener.Addr().String()
+	check("A", "second:A")
+	id = "two"
+	check("A", "second:A")
+	check("A", "second:A")
+	if fetches.Load() != 4 {
+		t.Fatal("cache reused an answer across device IDs or missed a repeated lookup")
+	}
+}
+
+func TestLocalServiceAccess(t *testing.T) {
+	for _, tc := range []struct {
+		host, origin string
+		allowed      bool
+	}{
+		{"localhost:60000", "", true},
+		{"[::1]:60000", "https://localhost:60001", true},
+		{"example.com", "", false},
+		{"localhost", "null", false},
+		{"localhost", "https://example.com", false},
+		{"localhost", "http://localhost/path", false},
+		{"localhost", "http://user@localhost", false},
+	} {
+		req := httptest.NewRequest("GET", "http://localhost/version", nil)
+		req.RemoteAddr = "127.0.0.1:1234"
+		req.Host = tc.host
+		if tc.origin != "" {
+			req.Header.Set("Origin", tc.origin)
+		}
+		w := httptest.NewRecorder()
+		if localServiceAccess(w, req) != tc.allowed || tc.allowed && w.Header().Get("Access-Control-Allow-Origin") != tc.origin || !tc.allowed && w.Code != 403 {
+			t.Errorf("host=%q origin=%q: %d %v", tc.host, tc.origin, w.Code, w.Header())
+		}
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"reflect"
 	"testing"
 	"time"
 )
@@ -41,5 +42,37 @@ func TestDevicesWSClosesOnClientClose(t *testing.T) {
 			t.Fatal("server kept the connection open after the close handshake")
 		}
 		t.Fatalf("after close: %v", err)
+	}
+}
+
+func TestDiscoveryClientContract(t *testing.T) {
+	srv := newTestServer(t)
+	defer srv.Close()
+	ws := dialWS(t, srv, "/devices_list/ws")
+	defer ws.Close()
+	snapshot := readWSJSON(t, ws)
+	_, list := call(t, srv, "GET", "/devices_list", "")
+	if !reflect.DeepEqual(snapshot["data"], list) {
+		t.Fatalf("initial event differs from the device list: %+v", snapshot)
+	}
+	writeFrame := func(op byte, payload string) {
+		t.Helper()
+		frame := append([]byte{op, byte(0x80 | len(payload))}, maskKey[:]...)
+		if _, err := ws.Write(append(frame, maskWS([]byte(payload), maskKey)...)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFrame(0x81, `{"event":"heartbeat"}`)
+	for _, want := range []string{"heartbeat", "pong"} {
+		reply := readWSJSON(t, ws)
+		data, _ := reply["data"].(map[string]any)
+		stamp, _ := data["timestamp"].(string)
+		if _, err := time.Parse(time.RFC3339, stamp); err != nil || reply["event"] != want || data["status"] != "ok" {
+			t.Fatalf("unexpected reply: %+v", reply)
+		}
+		if want == "heartbeat" {
+			writeFrame(0x01, `{"event":`)
+			writeFrame(0x80, `"ping"}`)
+		}
 	}
 }

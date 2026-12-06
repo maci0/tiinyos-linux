@@ -1,0 +1,153 @@
+{
+  "tiiny-studio": {
+    "version": "0.7.3",
+    "source": "https://github.com/thezolon/tiiny-studio/releases/tag/v0.7.3",
+    "type": "Creative",
+    "description": "Use your Tiiny Pocket to generate images, transcribe audio, make music, extract text from documents, and chat. Open the Models panel to choose and load the models for each workspace.",
+    "modelTypes": [],
+    "previews": ["tiiny-studio-1"],
+    "platform": {
+      "license": "Apache-2.0",
+      "updatedAtSeconds": 1796071978,
+      "releaseNotes": "Restores free-space reporting, power controls, and Parakeet transcription on TiinyOS 0.1.60.",
+      "downloadBytes": 156711416
+    }
+  },
+  "oh-my-pi": {
+    "version": "19.4.5",
+    "source": "https://github.com/can1357/oh-my-pi/releases/tag/v19.4.5",
+    "type": "Developer",
+    "description": "Code from the terminal with an agent that can inspect a repository, edit files, and run tools. Use the integrated debugger and language-server tools to investigate changes.",
+    "previews": [
+      "oh-my-pi-1"
+    ],
+    "platform": {
+      "license": "MIT",
+      "updatedAtSeconds": 1796501348,
+      "releaseNotes": "The resume picker groups rewinds, edits, and retries into one conversation. Provider usage polling can now be configured or turned off.",
+      "downloadBytes": 316803248
+    }
+  },
+  "tradingagents": {
+    "version": "1.0.2",
+    "source": "https://github.com/TauricResearch/TradingAgents/releases/tag/v1.0.2",
+    "type": "Research",
+    "description": "Coordinate specialist agents to research markets, review news, and debate trading decisions. The lead agent brings their reports together for review.",
+    "previews": [
+      "tradingagents-1"
+    ],
+    "platform": {
+      "license": "Apache-2.0",
+      "updatedAtSeconds": 1796411045,
+      "releaseNotes": "Research now produces a partial answer when a limit is reached. Interrupted replies from OpenAI-compatible servers are retried.",
+      "downloadBytes": 114075824
+    }
+  },
+  "zcode": {
+    "version": "4.1.2",
+    "source": "https://zcode.z.ai/en/changelog",
+    "type": "Developer",
+    "description": "Work with coding agents across local and remote projects. Manage worktrees, search project files, and preview attachments alongside a conversation.",
+    "previews": [
+      "zcode-1"
+    ],
+    "platform": {
+      "license": "Publisher terms",
+      "updatedAtSeconds": 1796083200,
+      "releaseNotes": "Remote projects now support worktrees. The side panel adds search, browser access, and previews for documents and media.",
+      "downloadBytes": 265279987
+    }
+  },
+  "craft-anything": {
+    "version": "0.6.1",
+    "source": "https://github.com/storytold/craft-anything/releases/tag/v0.6.1",
+    "type": "Design",
+    "description": "Build projects in a desktop workbench for creative tools. Work on websites, games, and media projects in the same environment.",
+    "previews": [
+      "craft-anything-1"
+    ],
+    "platform": {
+      "license": "MIT OR Apache-2.0",
+      "updatedAtSeconds": 1794447682,
+      "releaseNotes": "Improves handling of Mach-O sections, SQLite column defaults, and Rust dependency version detection.",
+      "downloadBytes": 66660856
+    }
+  },
+  "learnharness": {
+    "version": "0.8.0",
+    "source": "https://github.com/amosblomqvist/learnharness/releases/tag/v0.8.0",
+    "type": "Education",
+    "description": "Learn through adaptive lessons and practice. A knowledge graph tracks what you understand across sessions.",
+    "previews": [
+      "teaching-session",
+      "knowledge-graph"
+    ],
+    "platform": {
+      "license": "AGPL-3.0",
+      "updatedAtSeconds": 1796469326,
+      "releaseNotes": "Browse community plugins in Settings, review their documentation, and choose which plugins to enable.",
+      "downloadBytes": 196619547
+    }
+  },
+  "genoffice": {
+    "version": "0.14.96",
+    "source": "https://github.com/genspark-ai/genoffice/releases/tag/v0.14.96",
+    "type": "Productivity",
+    "description": "Create and edit documents, spreadsheets, and slide decks in a desktop office suite. Use its slide editor for charts, equations, and presentation layouts.",
+    "previews": [
+      "genoffice-1"
+    ],
+    "platform": {
+      "license": "Apache-2.0",
+      "updatedAtSeconds": 1796219663,
+      "releaseNotes": "Slides adds PowerPoint-style menus and ribbon controls, with improvements to SmartArt, equations, transitions, and charts.",
+      "downloadBytes": 202103954
+    }
+  },
+  "coopanion": {
+    "version": "0.2.28",
+    "source": "https://github.com/Pal-AI-Lab/Coopanion/releases/tag/v0.2.28",
+    "type": "Assistants",
+    "description": "Keep a companion on your desktop, customize its appearance, and organize activities into separate worlds. Review how each world uses your model budget.",
+    "previews": [
+      "coopanion-1",
+      "coopanion-2"
+    ],
+    "platform": {
+      "license": "AGPL-3.0",
+      "updatedAtSeconds": 1796342987,
+      "releaseNotes": "The usage and cost chart now breaks down spending by world. This release also updates the built-in characters and adjusts their hover controls.",
+      "downloadBytes": 198056598
+    }
+  },
+  "hermes": {
+    "modelTypes": ["Text Generation", "Image-Text-to-Text"],
+    "version": "0.23.6",
+    "source": "https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6",
+    "type": "Assistants",
+    "description": "Give a personal agent tasks across sessions. Hermes keeps memory, builds reusable skills, and can work with messaging services and local tools.",
+    "previews": [
+      "hermes-1"
+    ],
+    "platform": {
+      "license": "MIT",
+      "updatedAtSeconds": 1796189759,
+      "releaseNotes": "Version 0.23.6 collects fixes and updates for the CLI, desktop installers, and container distribution."
+    }
+  },
+  "memmy": {
+    "version": "1.2.8",
+    "source": "https://github.com/MemTensor/memmy-agent/releases/tag/v1.2.8",
+    "type": "Assistants",
+    "description": "Connect agents to a shared memory hub. Search conversation history, recall project context, and resume work from the terminal.",
+    "previews": [
+      "memmy-1"
+    ],
+    "platform": {
+      "license": "MIT",
+      "updatedAtSeconds": 1796031205,
+      "releaseNotes": "Adds Antigravity integration, real-time voice input, and on-demand tool discovery. Memory recall filtering has also been improved.",
+      "downloadBytes": 23526253
+    }
+  }
+}

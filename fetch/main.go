@@ -5,7 +5,8 @@
 //	fetch electron <dir>  pinned Electron runtime; prints the binary path
 //
 // app asks the endpoint the TiinyOS updater itself asks
-// (/update/check_update) for the newest Windows x64 build, downloads it
+// (/update/check_update) for the newest Windows x64 build, compares it
+// with the version published on Tiiny Help, downloads the newer build
 // from Tiiny's CDN when it is newer than the installed one, and extracts
 // app.asar and app.asar.unpacked into <dir>/<version> with the 7zz next
 // to this executable. <dir>/current points at the version in use; the
@@ -15,8 +16,7 @@
 // older version. Nothing from the package is redistributed: every user
 // fetches it from Tiiny.
 //
-// The Windows x64 build is used: the macOS package exists only for arm64.
-// Neither ships a Linux sharp addon. The native one from npm segfaults
+// Older Windows builds ship sharp without a Linux addon. The native one from npm segfaults
 // under Electron (its bundled GLib clashes with the GLib Electron links),
 // so app adds sharp's WebAssembly build instead: @img/sharp-wasm32 at the
 // asar's sharp version and its @emnapi/runtime, from the npm registry,
@@ -61,8 +61,8 @@ const (
 	noVersion    = "0.0.0"
 	httpTimeout  = 60 * time.Second
 	keepVersions = 2
-	// The app was built with Electron 37 and is checked on this release.
-	electronVersion = "40.10.6"
+	// Match the Electron release used by the TiinyOS 1.1.2 bundle.
+	electronVersion = "45.2.2"
 	sharpWasm       = "@img/sharp-wasm32"
 	emnapi          = "@emnapi/runtime"
 	iconInAsar      = "out/main/tiiny-logo.png"
@@ -76,6 +76,13 @@ var (
 	checkURL     = "https://service.online.tiiny-svr.com/update/check_update"
 	electronBase = "https://github.com/electron/electron/releases/download/v" + electronVersion
 	npmRegistry  = "https://registry.npmjs.org"
+	// shortcut: Tiiny's update endpoint offers 1.1.0; refresh this floor when Tiiny Help publishes a newer supported build.
+	publishedRelease = release{
+		version: "1.1.2",
+		url:     "https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-windows-amd64.exe",
+		size:    135407784,
+		sha256:  "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+	}
 	// No overall timeout (the installer is large); a server that does not
 	// start answering within httpTimeout fails.
 	client = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: httpTimeout}}
@@ -163,6 +170,7 @@ func getJSON(url string, body []byte, into any) error {
 type release struct {
 	version, url string
 	size         int64
+	sha256       string
 }
 
 // latest is the newer package the update service offers, or nil.
@@ -189,7 +197,7 @@ func latest(installed string) (*release, error) {
 	if _, err := versionKey(doc.NewestVersion); err != nil || strings.ContainsAny(doc.NewestVersion, "/\\") || strings.HasPrefix(doc.NewestVersion, ".") {
 		return nil, fmt.Errorf("update check: bad version %q", doc.NewestVersion)
 	}
-	return &release{doc.NewestVersion, doc.DownloadsURL, doc.TotalBytes}, nil
+	return &release{version: doc.NewestVersion, url: doc.DownloadsURL, size: doc.TotalBytes}, nil
 }
 
 // download writes url to dest via dest.part; size < 0 skips the check.
@@ -428,13 +436,21 @@ func addSharpWasm(versionDir string) error {
 func addExtras(versionDir string) {
 	icon := filepath.Join(versionDir, "icon.png")
 	if _, err := os.Stat(icon); err != nil {
-		data, err := asarFile(filepath.Join(versionDir, "app.asar"), iconInAsar)
+		asar := filepath.Join(versionDir, "app.asar")
+		data, err := asarFile(asar, "dist/main/product-icon.png")
+		if errors.Is(err, fs.ErrNotExist) {
+			data, err = asarFile(asar, iconInAsar)
+		}
 		if err == nil {
 			err = os.WriteFile(icon, data, 0o644)
 		}
 		if err != nil {
 			logf("no icon: %v", err)
 		}
+	}
+	// The new bundle no longer includes sharp.
+	if _, err := asarFile(filepath.Join(versionDir, "app.asar"), "dist/main/index.js"); err == nil {
+		return
 	}
 	if _, err := os.Stat(filepath.Join(versionDir, "node_modules", filepath.FromSlash(sharpWasm))); err != nil {
 		if err := addSharpWasm(versionDir); err != nil {
@@ -465,6 +481,16 @@ func install(root string, rel *release) error {
 			return err
 		}
 	}
+	if rel.sha256 != "" {
+		got, _, err := sha256File(pkg)
+		if err != nil {
+			return err
+		}
+		if got != rel.sha256 {
+			os.Remove(pkg)
+			return fmt.Errorf("%s: SHA-256 mismatch", pkg)
+		}
+	}
 	stage := filepath.Join(root, "."+rel.version+".tmp")
 	os.RemoveAll(stage)
 	manifest, err := extractPackage(pkg, stage)
@@ -472,9 +498,14 @@ func install(root string, rel *release) error {
 		os.RemoveAll(stage)
 		return err
 	}
-	if _, err := asarFile(filepath.Join(stage, "app.asar"), "out/main/index.js"); err != nil {
+	asar := filepath.Join(stage, "app.asar")
+	_, err = asarFile(asar, "dist/main/index.js")
+	if errors.Is(err, fs.ErrNotExist) {
+		_, err = asarFile(asar, "out/main/index.js")
+	}
+	if err != nil {
 		os.RemoveAll(stage)
-		return fmt.Errorf("app.asar has no out/main/index.js: %w", err)
+		return fmt.Errorf("app.asar main entry: %w", err)
 	}
 	manifest["version"], manifest["url"] = rel.version, rel.url
 	doc, _ := json.MarshalIndent(manifest, "", "  ")
@@ -539,6 +570,10 @@ func app(root string) (string, error) {
 				from = noVersion
 			}
 			rel, err := latest(from)
+			if publishedRelease.version != "" && newer(publishedRelease.version, from) &&
+				(rel == nil || !newer(rel.version, publishedRelease.version)) {
+				rel, err = &publishedRelease, nil
+			}
 			if err != nil || rel == nil || have != "" && !newer(rel.version, have) {
 				return err
 			}
@@ -740,6 +775,12 @@ func extractWindows(pkg, stage string) (map[string]any, error) {
 		}
 		manifest["app.asar.unpacked"], _ = filepath.Rel(appRoot, unpacked[0])
 	}
+	installer := filepath.Join(appRoot, nestedService)
+	if _, err := os.Stat(installer); err == nil {
+		if err := unpackServiceDocs(installer, work, filepath.Join(stage, "service-docs")); err != nil {
+			logf("service docs unavailable: %v", err)
+		}
+	}
 	var errs []error
 	manifest["asar_sha256"], manifest["asar_bytes"], err = sha256File(asars[0])
 	errs = append(errs, err)
@@ -792,16 +833,21 @@ func copyTree(src, dst string) error {
 }
 
 func main() {
-	if len(os.Args) != 3 || (os.Args[1] != "app" && os.Args[1] != "electron") {
-		fmt.Fprintln(os.Stderr, "usage: fetch app|electron <dir>")
+	if len(os.Args) != 3 || (os.Args[1] != "app" && os.Args[1] != "electron" && os.Args[1] != "docs") {
+		fmt.Fprintln(os.Stderr, "usage: fetch app|electron <install-root> or fetch docs <installed-version-dir>")
 		os.Exit(2)
 	}
 	root, err := filepath.Abs(os.Args[2])
 	if err == nil {
 		var out string
-		if os.Args[1] == "app" {
+		switch os.Args[1] {
+		case "app":
 			out, err = app(root)
-		} else {
+		case "docs":
+			client.Timeout = 3 * time.Minute
+			err = restoreServiceDocs(root)
+			out = filepath.Join(root, "service-docs")
+		default:
 			out, err = electron(root)
 		}
 		if err == nil {

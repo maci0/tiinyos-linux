@@ -1,12 +1,8 @@
 # Shared by the Goose integration's Linux scripts.
 GOOSE_BINARY="$TIINY_INSTALL_DIR/app/usr/lib/goose/Goose"
-GOOSE_DESKTOP="${XDG_DATA_HOME:-$HOME/.local/share}/applications/tiiny-goose.desktop"
-
-# stop_goose ends this install's Goose processes, matched by exact
-# executable path, never by name.
-stop_goose() {
-  for proc in /proc/[0-9]*; do
-    [ "$(readlink "$proc/exe" 2>/dev/null)" = "$GOOSE_BINARY" ] && kill "${proc#/proc/}" 2>/dev/null
-  done
-  return 0
+# TiinyOS 1.0.x stages common scripts alongside the integration scripts.
+goose_package() {
+  helper="$(dirname "$0")/desktop-deb.sh"
+  if [ ! -f "$helper" ]; then helper="$(dirname "$0")/../common/desktop-deb.sh"; fi
+  sh "$helper" "$1" goose
 }

@@ -9,6 +9,63 @@ project's files only; each user's launcher downloads the official
 TiinyOS installer from Tiiny. The connect stub returns a local user with an
 empty email. Tests use the placeholder device id `TNYM000000000000000`.
 
+## Agent Store fallback catalog
+
+The Linux PC service includes public listing and integration metadata from
+the November 9, 2026 device catalog. The packaged copy omits a private-network
+carousel image and an internal community URL. It supplies the first-run store
+during upstream catalog failures. The device's successful response takes
+precedence, followed by the profile's saved catalog when present. Publishers
+and Tiiny host the packages referenced by these records.
+
+The Craft Anything listing uses the unmodified 128-pixel Linux application
+icon for its upstream release. The raven artwork belongs to the ArtCraft
+team. [Upstream icon and attribution](https://github.com/storytold/craft-anything/tree/v0.6.1/assets/app-icon)
+
+OpenCode and Pi use Tiiny's catalog icons. The Pi image was recovered from
+the desktop's artwork cache using its catalog URL. [OpenCode](https://files.tiinycdn.com/aibox-app/blobs/agent_store/opencode.png), [Pi](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Pi.png).
+
+TradingAgents, Goose and Cline use Tiiny's published square artwork.
+[TradingAgents](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/TradingAgents.png),
+[Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
+[Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
+
+## 2026-12-06 (connection warnings)
+
+The 1.1.2 Apple Silicon installer has SHA-256
+`eee7b5214134010d7cd118513617a29751587a9371195fbe3ae81302c0021c77`.
+Its desktop JavaScript lives under `Contents/Resources/app/dist`. Both
+the macOS and Windows builds enable the network observer on Linux. The
+macOS helper reports system VPN status and manual HTTP, HTTPS or SOCKS
+proxy settings over a local pipe. The desktop confirms the findings
+again before showing its notice. [macOS installer](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
+
+The Linux helper speaks protocol 1, reads NetworkManager connection
+types and kernel WireGuard link state, and checks the current KDE Plasma
+or GNOME proxy settings. Unavailable sources report an unknown state.
+The desktop receives fingerprints for matching settings. In isolated
+profiles, the real KDE and GNOME tools reported manual, automatic and
+disabled settings as expected. The shipped desktop controller accepted
+a simulated VPN and proxy change, confirmed it and issued its combined
+notice. The global text-selection hook in 1.0.3 was absent from the
+1.1.2 desktop packages inspected here.
+
+## 2026-12-05 (TiinyOS 1.1.2 desktop update)
+
+Tiiny Help published the Windows x64 installer for 1.1.2 while the
+Windows update endpoint still offered 1.1.0. The launcher downloads
+the published installer and checks its SHA-256. Version 1.1.2 uses
+`dist/main/index.js` and Electron 45.2.2. The shipped Windows
+`local-log-files.node` prevented startup on Linux. The launcher
+supplies a Linux implementation for the state and log ABI while
+keeping the existing Linux PC service.
+
+The app loaded its desktop renderer under Xvfb and KDE Wayland and
+received its device list through the local PC service. No box was
+visible to the service during these checks. The new desktop stores its
+profile under `data/config/TiinyOS Next`. The previous app and profile
+were kept. Account and application data migration was not verified.
+
 ## 2026-11-10 (websocket leak on /devices_list/ws)
 
 The owner reported TiinyOS's Electron main process (pid 444676) holding

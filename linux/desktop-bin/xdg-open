@@ -1,0 +1,16 @@
+#!/bin/sh
+# Electron invokes xdg-open with TiinyOS's private profile. Hand off to the desktop.
+set -eu
+restore() {
+  if [ -n "$2" ]; then export "$1=$2"; else unset "$1"; fi
+}
+restore XDG_CONFIG_HOME "${TIINY_USER_XDG_CONFIG_HOME-}"
+restore XDG_DATA_HOME "${TIINY_USER_XDG_DATA_HOME-}"
+restore XDG_STATE_HOME "${TIINY_USER_XDG_STATE_HOME-}"
+restore XDG_CACHE_HOME "${TIINY_USER_XDG_CACHE_HOME-}"
+restore TMPDIR "${TIINY_USER_TMPDIR-}"
+restore CHROME_DESKTOP "${TIINY_USER_CHROME_DESKTOP-}"
+restore ELECTRON_OZONE_PLATFORM_HINT "${TIINY_USER_ELECTRON_OZONE_PLATFORM_HINT-}"
+export PATH="$TIINY_DESKTOP_PATH"
+unset TIINY_DESKTOP_PATH
+exec xdg-open "$@"

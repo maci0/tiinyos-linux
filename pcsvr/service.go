@@ -16,11 +16,15 @@ import (
 	"fmt"
 	"io"
 	"math/big"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -39,7 +43,7 @@ const (
 	// and falls back to 300 seconds when that window is unset.
 	debugNonceTTL = 300 * time.Second
 	requestLimit  = 100
-	eventLimit    = 100
+	eventLimit    = 500
 )
 
 // debugRootPEM is the single PEM embedded in the Apple tiiny_svr.
@@ -122,7 +126,7 @@ func registerService(mux *http.ServeMux, s *state) {
 	})
 	mux.HandleFunc("GET /status/stream", s.statusStream)
 	mux.HandleFunc("GET /devices_list", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, s.devicesList())
+		writeJSON(w, s.current().Data.withHostInterfaces())
 	})
 	mux.HandleFunc("GET /dns/records", s.listDNS)
 	mux.HandleFunc("POST /dns/resolve", s.resolveDNS)
@@ -155,32 +159,19 @@ func registerService(mux *http.ServeMux, s *state) {
 	mux.HandleFunc("GET /debug/guard/probe", s.guardStatus)
 	mux.HandleFunc("POST /debug/guard/probe", s.guardStatus)
 	mux.HandleFunc("POST /debug/guard/standdown", s.guardStandDown)
-	mux.HandleFunc("GET /docs/swagger", s.swagger)
-	// The docs registration also stores GET /docs on the same handler.
-	mux.HandleFunc("GET /docs", s.swagger)
+	exe, _ := os.Executable()
+	registerServicePages(mux, os.Getenv("TIINY_ASAR"), filepath.Dir(exe), s)
 	mux.HandleFunc("POST /usb-storage", s.usbStorage)
 	mux.HandleFunc("GET /usb-storage", s.usbStorageStatus)
-	mux.HandleFunc("GET /webui", s.webUI)
-	// The account table at file 0xea57c0 stores the pointer at file
-	// 0x10a04f0 (writer 0x6d4070) into the six OPTIONS handler slots
-	// +0x160 through +0x228. The five after /account/get_temporary_auth_key
-	// are +0x188 /account/temporary_auth_keys, +0x1b0
-	// /account/update_auth_key, +0x1d8 /account/auth_keys, +0x200
-	// /account/update_usb_auto_eject, and +0x228 /account/update_wireguard.
-	// The 28-route builder and RegisterHandlers store that same pointer
-	// on the debug, device, status, version, log, and DNS OPTIONS records.
-	// The writer sets the six CORS headers and returns 204.
 	for _, path := range []string{
 		"/account/get_temporary_auth_key",
 		"/account/temporary_auth_keys",
 		"/account/update_auth_key",
 		"/account/auth_keys",
 		"/account/update_usb_auto_eject",
-		"/account/update_wireguard",
 		"/debug/requests",
 		"/debug/requests/capture",
 		"/debug/unlock",
-		"/debug/pprof",
 		"/debug/guard/status",
 		"/debug/guard/standdown",
 		"/devices_list",
@@ -190,20 +181,32 @@ func registerService(mux *http.ServeMux, s *state) {
 		"/status/stream",
 		"/version",
 		"/log",
-		"/dns/update_record",
-		"/dns/records",
-		"/dns/resolve",
 	} {
+		mux.HandleFunc("OPTIONS "+path, corsOptions)
+	}
+	// Retained TiinyOS 1.0.3 routes use the older preflight response.
+	for _, path := range []string{"/account/update_wireguard", "/debug/pprof", "/dns/update_record", "/dns/records", "/dns/resolve"} {
 		mux.HandleFunc("OPTIONS "+path, pprofOptions)
 	}
 }
 
+func localAPIHeaders(h http.Header, path string) {
+	h.Set("Access-Control-Max-Age", "86400")
+	if strings.HasPrefix(path, "/file_bridge/") {
+		h.Set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+		h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-Request-Id, X-File-Bridge-Runtime-Id, X-File-Bridge-Pairing-Id")
+		h.Set("Access-Control-Expose-Headers", "Content-Length")
+		return
+	}
+	h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
+	h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With, X-Debug-Token, X-Device-Id, Last-Event-ID")
+	h.Set("Access-Control-Expose-Headers", "Content-Length, Content-Range, X-PC-Service-Error, X-PC-Service-Response-Source")
+}
+
 func pprofOptions(w http.ResponseWriter, r *http.Request) {
 	h := w.Header()
-	h.Set("Access-Control-Allow-Origin", "*")
 	h.Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 	h.Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Requested-With")
-	h.Set("Access-Control-Allow-Credentials", "true")
 	h.Set("Access-Control-Expose-Headers", "Content-Length")
 	h.Set("Access-Control-Max-Age", "86400")
 	w.WriteHeader(http.StatusNoContent)
@@ -225,12 +228,21 @@ func (s *state) statusSnapshot() map[string]any {
 	svc.mu.Unlock()
 	s.mu.Lock()
 	tracked := len(s.authKeys)
+	dnsAddr, sshAddr := s.dnsListenAddr, s.sshListenAddr
 	s.mu.Unlock()
+	dnsRunning, sshRunning := dnsAddr != "", sshAddr != ""
+	if !dnsRunning {
+		dnsAddr = s.cfg.dnsAddress()
+	}
+	if !sshRunning {
+		sshAddr = s.cfg.sshAddress()
+	}
 	records := len(s.dnsRecords())
-	// StatusSnapshotResp, in field order: updated_at, service_status,
-	// tracked_auth_devices, version, dns, ssh_proxy, usb_auto_eject,
-	// wireguard, usb_networks. The nested objects are the structs at
-	// 0x1058cd8, 0x1073c28, 0x1067570, 0x104be18, and 0x1067450.
+	devices := s.current().Data
+	target := ""
+	if devices.EffectiveDevice != nil {
+		target = devices.EffectiveDevice.DeviceIP
+	}
 	version := versionBody()
 	usbMsg := "Queried USB auto eject status"
 	if usbOn {
@@ -258,17 +270,21 @@ func (s *state) statusSnapshot() map[string]any {
 		wgMsg = ""
 	}
 	return map[string]any{
-		"updated_at":           time.Now().UTC().Format(time.RFC3339),
+		"service":    "pc-service",
+		"updated_at": time.Now().UTC().Format(time.RFC3339),
+		"api_capabilities": []string{"device-proxy-v1", "service-paths-v1", "device-target-guard-v1",
+			"presenton-v1", "title-model-v1", "http", "sse", "websocket", "streaming-upload", "agent-model-grants-v1"},
 		"service_status":       "running",
+		"file_bridge":          s.bridge.status(),
 		"tracked_auth_devices": tracked,
 		"version":              version,
 		"dns": map[string]any{
 			"status":                       "ok",
 			"error_code":                   0,
 			"enabled":                      dnsOn,
-			"running":                      dnsOn,
+			"running":                      dnsRunning,
 			"domain":                       s.cfg.Domain,
-			"listen_address":               "127.0.0.1:60053",
+			"listen_address":               dnsAddr,
 			"compatibility_listen_address": "",
 			"resolver_configured":          dnsOn,
 			"default_ipv4":                 "127.0.0.1",
@@ -279,10 +295,10 @@ func (s *state) statusSnapshot() map[string]any {
 			"status":         "ok",
 			"error_code":     0,
 			"enabled":        s.cfg.SSH,
-			"running":        s.cfg.SSH,
-			"listen_address": "127.0.0.1:60022",
-			"target_port":    22,
-			"command":        sshCommand(s.targetIP()),
+			"running":        sshRunning,
+			"listen_address": sshAddr,
+			"target_port":    s.cfg.SSHTargetPort,
+			"command":        sshCommand(target),
 			"msg":            "",
 		},
 		"usb_auto_eject": map[string]any{
@@ -302,7 +318,7 @@ func (s *state) statusSnapshot() map[string]any {
 			"wireguard_status": wgStatusText,
 			"msg":              wgMsg,
 		},
-		"usb_networks": []any{},
+		"usb_networks": usbNetworkStatuses(tiinyLinks(), devices.LocalDevices, (*net.Interface).Addrs),
 	}
 }
 
@@ -310,6 +326,28 @@ func (s *state) statusSnapshot() map[string]any {
 // "event: status". The first frame is that event plus the same snapshot
 // GET /status returns.
 func (s *state) statusStream(w http.ResponseWriter, r *http.Request) {
+	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-store")
+		ticker := time.NewTicker(2 * time.Second)
+		defer ticker.Stop()
+		for {
+			if _, err := fmt.Fprintf(w, "event: status\ndata: %s\n\n", mustJSON(s.statusSnapshot())); err != nil {
+				return
+			}
+			flusher.Flush()
+			select {
+			case <-ticker.C:
+			case <-r.Context().Done():
+				return
+			}
+		}
+	}
 	hj, ok := w.(http.Hijacker)
 	if !ok {
 		http.Error(w, "hijack unsupported", http.StatusInternalServerError)
@@ -340,8 +378,8 @@ func versionBody() map[string]string {
 		"version":    versionString(),
 		"build_time": "",
 		"git_commit": "linux-port",
-		"go_version": "go",
-		"platform":   "linux/amd64",
+		"go_version": runtime.Version(),
+		"platform":   runtime.GOOS + "/" + runtime.GOARCH,
 		"status":     "running",
 	}
 }
@@ -387,8 +425,12 @@ func (s *state) noteEvent(event string, data any) {
 	if event == "storage_inconsistency" {
 		level = "warn"
 	}
+	var id int64 = 1
+	if len(svc.events) > 0 {
+		id = svc.events[len(svc.events)-1].ID + 1
+	}
 	svc.events = append(svc.events, loggedEvent{
-		ID:        int64(len(svc.events) + 1),
+		ID:        id,
 		Timestamp: time.Now().UTC().Format(time.RFC3339),
 		Level:     level,
 		Category:  category,
@@ -466,6 +508,11 @@ func (s *state) resolveDNS(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"status": "ok", "error_code": 0, "records": matched})
 }
 
+// recordIndex reads the explicit records while the caller holds svc.mu.
+func (svc *serviceState) recordIndex(host string) int {
+	return slices.IndexFunc(svc.records, func(record map[string]any) bool { return record["fqdn"] == host })
+}
+
 func (s *state) updateDNS(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		Action string `json:"action"`
@@ -504,22 +551,24 @@ func (s *state) updateDNS(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, dnsUpdateBody(40011, "value is required for set action", action, 0, nil))
 		return
 	}
+	if action == "set" {
+		addr, err := netip.ParseAddr(strings.TrimSpace(body.IPv4))
+		if err != nil || !addr.Is4() {
+			writeJSON(w, dnsUpdateBody(50032, "Failed to update DNS record", action, 0, nil))
+			return
+		}
+		body.IPv4 = addr.String()
+	}
 	svc := s.service()
 	svc.mu.Lock()
+	index := svc.recordIndex(host)
 	if action == "delete" {
-		kept := svc.records[:0]
-		found := false
-		for _, existing := range svc.records {
-			if existing["fqdn"] == host {
-				found = true
-				continue
-			}
-			kept = append(kept, existing)
+		if index >= 0 {
+			svc.records = slices.Delete(svc.records, index, index+1)
 		}
-		svc.records = kept
 		count := len(svc.records)
 		svc.mu.Unlock()
-		if !found {
+		if index < 0 {
 			s.noteEvent("record_delete_noop", host)
 			writeJSON(w, dnsUpdateBody(0, "Delete DNS record skipped: host not present", action, count, nil))
 			return
@@ -528,15 +577,10 @@ func (s *state) updateDNS(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, dnsUpdateBody(0, "Deleted DNS record", action, count, nil))
 		return
 	}
-	rec := map[string]any{"fqdn": host, "ipv4": body.IPv4, "ttl": dnsTTL}
-	replaced := false
-	for i, existing := range svc.records {
-		if existing["fqdn"] == host {
-			svc.records[i] = rec
-			replaced = true
-		}
-	}
-	if !replaced {
+	rec := map[string]any{"fqdn": host, "ipv4": body.IPv4, "ttl": s.cfg.DNSRecordTTL}
+	if index >= 0 {
+		svc.records[index] = rec
+	} else {
 		svc.records = append(svc.records, rec)
 	}
 	count := len(svc.records)
@@ -742,6 +786,8 @@ func (s *state) deleteAuthKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "device_id is required"})
 		return
 	}
+	s.model.mu.Lock()
+	defer s.model.mu.Unlock()
 	svc := s.service()
 	svc.mu.Lock()
 	_, stored := svc.keys[body.DeviceID]
@@ -755,7 +801,12 @@ func (s *state) deleteAuthKey(w http.ResponseWriter, r *http.Request) {
 		delete(s.authKeys, body.DeviceID)
 	}
 	s.mu.Unlock()
+	s.bridge.accountChanged(body.DeviceID, "")
 	fileGone := removeAuthFile(body.DeviceID)
+	if err := s.model.retireDevice(body.DeviceID, ""); err != nil {
+		writeJSON(w, map[string]any{"status": "error", "error_code": 50011, "msg": "Failed to remove model grants"})
+		return
+	}
 	// The failure path at 0x6b92d8 stores status "error", error_code
 	// 50011, and the error text. The log line is the 25-byte
 	// "Failed to delete auth key", event "delete_auth_key_failed".
@@ -1044,26 +1095,16 @@ func (s *state) listEvents(w http.ResponseWriter, r *http.Request) {
 	level := r.URL.Query().Get("level")
 	name := r.URL.Query().Get("event")
 	limit := 100
-	if raw := r.URL.Query().Get("limit"); raw != "" {
-		n := 0
-		ok := true
-		for _, c := range raw {
-			if c < '0' || c > '9' {
-				ok = false
-				break
-			}
-			n = n*10 + int(c-'0')
+	if r.URL.Query().Has("limit") {
+		n, err := strconv.Atoi(r.URL.Query().Get("limit"))
+		if err != nil || n <= 0 {
+			writeJSON(w, map[string]any{"status": "error", "error_code": 40005, "msg": "invalid limit", "total": 0, "logs": []loggedEvent{}})
+			return
 		}
-		if ok && n > 0 {
-			limit = n
-		}
-	}
-	if limit > 500 {
-		limit = 500
+		limit = min(n, 500)
 	}
 	svc := s.service()
 	svc.mu.Lock()
-	defer svc.mu.Unlock()
 	var events []loggedEvent
 	for _, event := range svc.events {
 		if category != "" && event.Category != category {
@@ -1077,13 +1118,17 @@ func (s *state) listEvents(w http.ResponseWriter, r *http.Request) {
 		}
 		events = append(events, event)
 	}
+	svc.mu.Unlock()
 	if events == nil {
 		events = []loggedEvent{}
 	}
 	if len(events) > limit {
 		events = events[len(events)-limit:]
 	}
-	writeJSON(w, map[string]any{"status": "ok", "events": events})
+	body := map[string]any{"status": "ok", "error_code": 0, "logs": events, "total": len(events), "msg": ""}
+	// Older Linux clients read the events alias.
+	body["events"] = events
+	writeJSON(w, body)
 }
 
 func (s *state) listRequests(w http.ResponseWriter, r *http.Request) {

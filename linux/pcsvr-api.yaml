@@ -17,6 +17,10 @@ DNS:
   DefaultIPv4: 127.0.0.1
   TTLSeconds: 60
 
+WebUI:
+  Enabled: true
+  Port: 60001
+
 DeviceDiscovery:
   Enabled: true
   BroadcastIntervalSeconds: 1

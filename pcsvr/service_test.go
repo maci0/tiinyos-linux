@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bufio"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/hmac"
@@ -22,9 +24,112 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
+
+func TestStatusFollowsBoundListeners(t *testing.T) {
+	peer, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer peer.Close()
+	cfg := config{Host: defaultAPIHost, DNS: true, SSH: true, SSHTargetPort: peer.Addr().(*net.TCPAddr).Port, DeviceTTL: defaultDeviceTTL}
+	s := newState(cfg)
+	s.observe(&device{DeviceID: "fixture", IPv4Addresses: []ipOnIface{{Interface: "test0", Address: "127.0.0.1"}}})
+	ctx, cancel := context.WithCancel(t.Context())
+	var workers sync.WaitGroup
+	defer func() { cancel(); workers.Wait() }()
+	workers.Go(func() { serveDNS(ctx, cfg, s) })
+	workers.Go(func() { serveSSH(ctx, cfg, s) })
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		snapshot := s.statusSnapshot()
+		dns := snapshot["dns"].(map[string]any)
+		ssh := snapshot["ssh_proxy"].(map[string]any)
+		if dns["running"] == true && ssh["running"] == true {
+			if dns["listen_address"] == cfg.dnsAddress() || ssh["listen_address"] == cfg.sshAddress() {
+				t.Fatal("incorrect bound addresses", dns, ssh)
+			}
+			conn, err := net.DialTimeout("tcp", ssh["listen_address"].(string), time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer conn.Close()
+			conn.SetDeadline(deadline)
+			peer.(*net.TCPListener).SetDeadline(deadline)
+			target, err := peer.Accept()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer target.Close()
+			target.SetDeadline(deadline)
+			io.WriteString(conn, "request")
+			conn.(*net.TCPConn).CloseWrite()
+			request, err := io.ReadAll(target)
+			if err != nil || string(request) != "request" {
+				t.Fatal("proxy request", string(request), err)
+			}
+			io.WriteString(target, "reply")
+			target.(*net.TCPConn).CloseWrite()
+			reply, err := io.ReadAll(conn)
+			if err != nil || string(reply) != "reply" {
+				t.Fatal("proxy reply", string(reply), err)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("listeners did not start", dns, ssh)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	workers.Wait()
+	snapshot := s.statusSnapshot()
+	for _, key := range []string{"ssh_proxy", "dns"} {
+		status := snapshot[key].(map[string]any)
+		if status["running"] != false || status["enabled"] != true {
+			t.Fatalf("%s after shutdown: %+v", key, status)
+		}
+	}
+}
+
+func TestStatusSSE(t *testing.T) {
+	srv := newTestServer(t)
+	defer srv.Close()
+	client := &http.Client{Timeout: 6 * time.Second}
+	resp, err := client.Get(srv.URL + "/status/stream")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	if resp.Header.Get("Content-Type") != "text/event-stream" {
+		t.Fatalf("unexpected stream headers %v", resp.Header)
+	}
+	reader := bufio.NewReader(resp.Body)
+	var previous string
+	for range 2 {
+		event, err := reader.ReadString('\n')
+		if err != nil || event != "event: status\n" {
+			t.Fatalf("unexpected SSE event %q: %v", event, err)
+		}
+		data, err := reader.ReadString('\n')
+		var snapshot map[string]any
+		if err != nil || json.Unmarshal([]byte(strings.TrimPrefix(data, "data: ")), &snapshot) != nil ||
+			snapshot["service"] != "pc-service" || snapshot["service_status"] != "running" {
+			t.Fatal("invalid SSE status snapshot")
+		}
+		stamp := snapshot["updated_at"].(string)
+		if stamp == previous {
+			t.Fatal("snapshot did not refresh")
+		}
+		previous = stamp
+		if line, err := reader.ReadString('\n'); err != nil || line != "\n" {
+			t.Fatal("unterminated SSE event")
+		}
+	}
+}
 
 var maskKey = [4]byte{0x11, 0x22, 0x33, 0x44}
 
@@ -109,7 +214,7 @@ func readWSJSON(t *testing.T, conn net.Conn) map[string]any {
 
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
-	s := newState(config{DeviceTTL: defaultDeviceTTL, Domain: defaultDomain, DNS: true, SSH: true})
+	s := newState(config{Host: defaultAPIHost, DNSPort: defaultDNSPort, SSHPort: sshListenPort, SSHTargetPort: deviceSSHPort, DeviceTTL: defaultDeviceTTL, Domain: defaultDomain, DNS: true, SSH: true})
 	mux := http.NewServeMux()
 	register(mux, s)
 	return httptest.NewServer(mux)
@@ -624,7 +729,7 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 	if body["service_status"] != "running" || body["tracked_auth_devices"] != float64(1) || dnsBody["default_ipv4"] != "127.0.0.1" || version["platform"] != "linux/amd64" {
 		t.Fatalf("status fields %+v", body)
 	}
-	if sshBody["status"] != "ok" || sshBody["error_code"] != float64(0) || sshBody["enabled"] != true || sshBody["running"] != true || sshBody["listen_address"] != "127.0.0.1:60022" || sshBody["target_port"] != float64(22) || sshBody["msg"] != "" {
+	if sshBody["status"] != "ok" || sshBody["error_code"] != float64(0) || sshBody["enabled"] != true || sshBody["running"] != false || sshBody["listen_address"] != "127.0.0.1:60022" || sshBody["target_port"] != float64(22) || sshBody["msg"] != "" {
 		t.Fatalf("ssh snapshot %+v", sshBody)
 	}
 	_, pcsvrStatus := call(t, srv, http.MethodGet, "/pcsvr/status", "")
@@ -683,11 +788,11 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 		t.Fatalf("select json %+v", body)
 	}
 	_, body = call(t, srv, http.MethodPost, "/select_device", `{"device_id":"missing-device"}`)
-	if body["error_code"] != float64(40440) || body["msg"] != "local device not found for device_id: missing-device" {
+	if body["error_code"] != float64(40440) || body["msg"] != "device not found for device_id: missing-device" || body["local"] != false || body["auto_selected"] != false {
 		t.Fatalf("select missing %+v", body)
 	}
 	_, body = call(t, srv, http.MethodPost, "/select_device", `{"device_id":""}`)
-	if body["status"] != "ok" || body["msg"] != "cleared selected device and restored default page" {
+	if body["status"] != "ok" || body["msg"] != "cleared selected device" {
 		t.Fatalf("select clear %+v", body)
 	}
 	_, body = call(t, srv, http.MethodGet, "/dns/records", "")
@@ -947,5 +1052,25 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 	}
 	if _, ok := body["devices"].([]any); !ok {
 		t.Fatalf("devices list %+v", body)
+	}
+}
+
+func TestServiceLogContract(t *testing.T) {
+	s := newState(config{})
+	mux := http.NewServeMux()
+	registerService(mux, s)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	for i := 0; i < eventLimit+2; i++ {
+		s.noteEvent("test", "observed")
+	}
+	_, response := call(t, server, "GET", "/log?limit=2", "")
+	logs := response["logs"].([]any)
+	if response["total"] != float64(2) || len(logs) != 2 || logs[0].(map[string]any)["id"] != float64(eventLimit+1) || logs[1].(map[string]any)["id"] != float64(eventLimit+2) {
+		t.Fatalf("last events: %+v", response)
+	}
+	code, response := call(t, server, "GET", "/log?limit=-2", "")
+	if code != 200 || response["error_code"] != float64(40005) {
+		t.Fatalf("invalid limit: %+v", response)
 	}
 }

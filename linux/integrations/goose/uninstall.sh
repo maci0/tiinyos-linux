@@ -4,6 +4,6 @@
 set -eu
 here=$(dirname "$0")
 . "$here/goose.sh"
-stop_goose
-sh "$here/../rollback.sh" >/dev/null 2>&1 || true
-rm -rf "$TIINY_INSTALL_DIR/app" "$GOOSE_DESKTOP"
+goose_package stop
+sh "$here/../rollback.sh"
+goose_package remove

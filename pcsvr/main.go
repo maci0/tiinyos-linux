@@ -10,7 +10,9 @@
 package main
 
 import (
+	"cmp"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"flag"
@@ -28,6 +30,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 const (
@@ -55,9 +59,20 @@ const (
 func main() {
 	configPath := flag.String("f", "pcsvr-api.yaml", "service config (port and discovery settings are read)")
 	portFile := flag.String("port-file", "", "write the bound HTTP port here (for Port: 0, a free port)")
+	printCatalog := flag.Bool("print-store-catalog", false, "print the packaged Linux Agent Store catalog and exit")
 	usbDHCP := flag.String("usb-dhcp", "", "as root (pkexec): bring up this Tiiny USB link and take its DHCP lease, then exit")
 	apiNamesSetup := flag.String("api-names", "", "as root (pkexec): point the API names in /etc/hosts at this box address, then exit")
 	flag.Parse()
+	if *printCatalog {
+		catalog, _, err := withLinuxIntegrations(packagedStoreCatalog, false)
+		if err != nil {
+			log.Fatal(err)
+		}
+		if _, err := os.Stdout.Write(catalog); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if *usbDHCP != "" {
 		if err := configureUSBLink(*usbDHCP); err != nil {
 			log.Fatal(err)
@@ -90,7 +105,23 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
+	cfg.Port = port
+	var ui net.Listener
+	if cfg.WebUI {
+		ui, err = net.Listen("tcp4", net.JoinHostPort(defaultAPIHost, strconv.Itoa(cfg.WebUIPort)))
+		if err != nil {
+			log.Printf("control center listener unavailable: %v; serving /webui on the API port", err)
+			cfg.WebUI = false
+		} else {
+			cfg.WebUIPort = ui.Addr().(*net.TCPAddr).Port
+		}
+	}
 	state := newState(cfg)
+	go state.bridge.audit.maintain(ctx)
+	state.publisher = &publisherCatalog{url: publicCatalogURL}
+	if err := state.bridge.prepareIdentity(); err != nil {
+		log.Printf("File Bridge: %v", err)
+	}
 	if cfg.Discover {
 		go state.discoverLoop(ctx)
 	}
@@ -107,15 +138,22 @@ func main() {
 		go state.usb.watch(ctx)
 	}
 
-	mux := http.NewServeMux()
-	register(mux, state)
-	handler := proxyOrLocal(mux, func() string {
-		ip := state.targetIP()
-		if ip == "" {
-			return ""
-		}
-		return net.JoinHostPort(ip, strconv.Itoa(deviceHTTPPort))
-	})
+	transport := newDeviceTransport(state, deviceHTTPPort)
+	mux := serviceMuxWithTransport(state, transport)
+	if ui != nil {
+		uiServer := &http.Server{Handler: controlCenterMux(mux), ReadHeaderTimeout: 5 * time.Second}
+		defer uiServer.Close()
+		go func() {
+			if err := uiServer.Serve(ui); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("control center: %v", err)
+			}
+		}()
+	}
+	catalog := http.NewServeMux()
+	registerCompat(catalog)
+	handler := proxyOrLocal(mux, catalog, func() deviceRoute {
+		return state.current().Data.route(deviceHTTPPort)
+	}, transport)
 	server := &http.Server{
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
@@ -133,36 +171,55 @@ func main() {
 }
 
 type config struct {
-	Host         string
-	Port         int
-	DNSPort      int
-	DiscoverUDP  int
-	DiscoverHTTP int
-	DevicePath   string
-	Token        string
-	Domain       string
-	DeviceTTL    time.Duration
-	Discover     bool
-	DNS          bool
-	SSH          bool
-	USBLink      bool
-	APINames     bool
+	Host          string
+	Port          int
+	DNSHost       string
+	DNSPort       int
+	DNSRecordTTL  uint32
+	SSHHost       string
+	SSHPort       int
+	SSHTargetPort int
+	WebUI         bool
+	WebUIPort     int
+	DiscoverUDP   int
+	DiscoverHTTP  int
+	DevicePath    string
+	Token         string
+	Domain        string
+	DeviceTTL     time.Duration
+	Discover      bool
+	DNS           bool
+	SSH           bool
+	USBLink       bool
+	APINames      bool
+}
+
+func (cfg config) dnsAddress() string {
+	return net.JoinHostPort(cmp.Or(cfg.DNSHost, cfg.Host), strconv.Itoa(cfg.DNSPort))
+}
+
+func (cfg config) sshAddress() string {
+	return net.JoinHostPort(cmp.Or(cfg.SSHHost, cfg.Host), strconv.Itoa(cfg.SSHPort))
 }
 
 func loadConfig(path string) config {
 	cfg := config{
-		Host:         defaultAPIHost,
-		Port:         defaultAPIPort,
-		DNSPort:      defaultDNSPort,
-		DiscoverUDP:  defaultDiscoverUDP,
-		DiscoverHTTP: defaultDiscoverHTTP,
-		DevicePath:   defaultDevicePath,
-		Token:        defaultToken,
-		Domain:       defaultDomain,
-		DeviceTTL:    defaultDeviceTTL,
-		Discover:     true,
-		DNS:          true,
-		SSH:          true,
+		Host:          defaultAPIHost,
+		Port:          defaultAPIPort,
+		DNSPort:       defaultDNSPort,
+		DNSRecordTTL:  dnsTTL,
+		SSHPort:       sshListenPort,
+		SSHTargetPort: deviceSSHPort,
+		WebUIPort:     60001,
+		DiscoverUDP:   defaultDiscoverUDP,
+		DiscoverHTTP:  defaultDiscoverHTTP,
+		DevicePath:    defaultDevicePath,
+		Token:         defaultToken,
+		Domain:        defaultDomain,
+		DeviceTTL:     defaultDeviceTTL,
+		Discover:      true,
+		DNS:           true,
+		SSH:           true,
 	}
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -177,9 +234,12 @@ func loadConfig(path string) config {
 		if trim == "" || strings.HasPrefix(trim, "#") {
 			continue
 		}
-		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") && strings.HasSuffix(trim, ":") && !strings.Contains(trim, " ") {
-			section = strings.TrimSuffix(trim, ":")
-			continue
+		if !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
+			section = ""
+			if strings.HasSuffix(trim, ":") && !strings.Contains(trim, " ") {
+				section = strings.TrimSuffix(trim, ":")
+				continue
+			}
 		}
 		key, val, ok := strings.Cut(trim, ":")
 		if !ok {
@@ -192,8 +252,18 @@ func loadConfig(path string) config {
 			cfg.Host = val
 		case ".Port":
 			cfg.Port = atoi(val, cfg.Port)
+		case "WebUI.Enabled":
+			cfg.WebUI = val == "true"
+		case "WebUI.Port":
+			cfg.WebUIPort = atoi(val, cfg.WebUIPort)
 		case "DNS.ListenPort":
 			cfg.DNSPort = atoi(val, cfg.DNSPort)
+		case "DNS.ListenHost":
+			cfg.DNSHost = val
+		case "DNS.TTLSeconds":
+			if ttl, err := strconv.ParseUint(val, 10, 31); err == nil {
+				cfg.DNSRecordTTL = uint32(ttl)
+			}
 		case "DNS.Domain":
 			cfg.Domain = strings.TrimSuffix(val, ".")
 		case "DeviceDiscovery.UDPPort":
@@ -212,6 +282,12 @@ func loadConfig(path string) config {
 			cfg.DNS = val != "false"
 		case "SSHProxy.Enabled":
 			cfg.SSH = val != "false"
+		case "SSHProxy.Host":
+			cfg.SSHHost = val
+		case "SSHProxy.Port":
+			cfg.SSHPort = atoi(val, cfg.SSHPort)
+		case "SSHProxy.TargetPort":
+			cfg.SSHTargetPort = atoi(val, cfg.SSHTargetPort)
 		case "APINames.Enabled":
 			cfg.APINames = val == "true"
 		case "USBLink.Enabled":
@@ -235,17 +311,22 @@ func versionString() string {
 
 // device is one Tiiny box, possibly reachable on USB and on the LAN.
 type device struct {
-	SchemaVersion  string      `json:"schema_version,omitempty"`
-	DeviceName     string      `json:"device_name"`
-	DeviceID       string      `json:"device_id"`
-	SerialNumber   string      `json:"serial_number,omitempty"`
-	Hostname       string      `json:"hostname,omitempty"`
-	DiscoveryToken string      `json:"discovery_token,omitempty"`
-	IPv4Addresses  []ipOnIface `json:"ipv4_addresses,omitempty"`
-	USB            *usbLink    `json:"usb,omitempty"`
-	Service        *gadgetSvc  `json:"service,omitempty"`
+	SchemaVersion  string              `json:"schema_version,omitempty"`
+	DeviceName     string              `json:"device_name"`
+	DeviceID       string              `json:"device_id"`
+	SerialNumber   string              `json:"serial_number,omitempty"`
+	Hostname       string              `json:"hostname,omitempty"`
+	DiscoveryToken string              `json:"discovery_token,omitempty"`
+	IPv4Addresses  []ipOnIface         `json:"ipv4_addresses,omitempty"`
+	IPv6Addresses  advertisedEndpoints `json:"ipv6_addresses,omitempty"`
+	Preferred      advertisedEndpoints `json:"preferred_endpoints,omitempty"`
+	USB            *usbLink            `json:"usb,omitempty"`
+	Service        *gadgetSvc          `json:"service,omitempty"`
 	seen           time.Time
-	source         string
+	probedIP       string
+	lanPeer        string
+	lanExpires     time.Time
+	endpoints      []deviceEndpoint
 }
 
 type ipOnIface struct {
@@ -268,26 +349,36 @@ type gadgetSvc struct {
 
 // published is the shape TiinyOS reads off the devices_list socket.
 type published struct {
-	DeviceID     string   `json:"device_id"`
-	DeviceName   string   `json:"device_name,omitempty"`
-	DeviceIP     string   `json:"device_ip"`
-	Local        bool     `json:"local"`
-	USB          bool     `json:"usb"`
-	Reachable    bool     `json:"reachable"`
-	Interface    string   `json:"interface,omitempty"`
-	SerialNumber string   `json:"serial_number,omitempty"`
-	IPv4         []string `json:"-"`
-	MetadataURL  string   `json:"-"`
+	*discoveryInterface
+	DeviceID     string           `json:"device_id"`
+	DeviceName   string           `json:"device_name,omitempty"`
+	DeviceIP     string           `json:"device_ip"`
+	Local        bool             `json:"local"`
+	USB          bool             `json:"usb"`
+	Reachable    bool             `json:"reachable"`
+	Interface    string           `json:"interface,omitempty"`
+	SerialNumber string           `json:"serial_number,omitempty"`
+	IPv4         []string         `json:"ipv4,omitempty"`
+	MetadataURL  string           `json:"metadata_url,omitempty"`
+	LastSeenAt   string           `json:"last_seen_at,omitempty"`
+	Endpoints    []deviceEndpoint `json:"endpoints,omitempty"`
+}
+
+type deviceList struct {
+	Status          string      `json:"status"`
+	ErrorCode       int         `json:"error_code"`
+	DeviceCount     int         `json:"device_count"`
+	Devices         []published `json:"devices"`
+	LocalDevices    []published `json:"local_devices"`
+	SelectedDevice  *published  `json:"selected_device"`
+	EffectiveDevice *published  `json:"effective_device"`
+	UserInfo        any         `json:"user_info"`
+	Msg             string      `json:"msg"`
 }
 
 type snapshot struct {
-	Event string `json:"event"`
-	Data  struct {
-		Status         string      `json:"status"`
-		Devices        []published `json:"devices"`
-		LocalDevices   []published `json:"local_devices"`
-		SelectedDevice *published  `json:"selected_device"`
-	} `json:"data"`
+	Event string     `json:"event"`
+	Data  deviceList `json:"data"`
 }
 
 // wsEvent is the two-field envelope writeDevicesListWSEvent builds.
@@ -302,20 +393,21 @@ type wsEvent struct {
 // Fields the Linux publisher does not have stay empty. omitempty
 // matches the recovered tags on the last four fields.
 type deviceEvent struct {
-	DeviceID               string   `json:"device_id"`
-	DeviceIP               string   `json:"device_ip"`
-	IPv4                   []string `json:"ipv4"`
-	DeviceName             string   `json:"device_name"`
-	MetadataURL            string   `json:"metadata_url"`
-	LastSeenAt             string   `json:"last_seen_at"`
-	Reachable              bool     `json:"reachable"`
-	USB                    bool     `json:"usb"`
-	Local                  bool     `json:"local"`
-	ConnectionType         string   `json:"connection_type"`
-	OSUSBEventAt           string   `json:"os_usb_event_at,omitempty"`
-	USBAppearanceLatencyMS int64    `json:"usb_appearance_latency_ms,omitempty"`
-	ChangedFields          []string `json:"changed_fields,omitempty"`
-	Previous               any      `json:"previous,omitempty"`
+	DeviceID               string           `json:"device_id"`
+	DeviceIP               string           `json:"device_ip"`
+	IPv4                   []string         `json:"ipv4"`
+	DeviceName             string           `json:"device_name"`
+	MetadataURL            string           `json:"metadata_url"`
+	LastSeenAt             string           `json:"last_seen_at"`
+	Reachable              bool             `json:"reachable"`
+	USB                    bool             `json:"usb"`
+	Local                  bool             `json:"local"`
+	ConnectionType         string           `json:"connection_type"`
+	Endpoints              []deviceEndpoint `json:"endpoints,omitempty"`
+	OSUSBEventAt           string           `json:"os_usb_event_at,omitempty"`
+	USBAppearanceLatencyMS int64            `json:"usb_appearance_latency_ms,omitempty"`
+	ChangedFields          []string         `json:"changed_fields,omitempty"`
+	Previous               any              `json:"previous,omitempty"`
 }
 
 // selectedEvent is the 64-byte device_selected value. selectedDevicesEqual
@@ -330,43 +422,35 @@ type selectedEvent struct {
 }
 
 type state struct {
-	cfg      config
-	mu       sync.Mutex
-	found    map[string]*device
-	selected string
-	authKeys map[string]string
-	clients  map[chan []wsEvent]struct{}
-	wsPrev   snapshot
-	svc      *serviceState
-	usb      *usbLinkWatch
-	apiNames *apiNamesState
+	cfg           config
+	mu            sync.Mutex
+	found         map[string]*device
+	selected      string
+	autoSelect    bool
+	selectedLocal *bool
+	dnsListenAddr string
+	sshListenAddr string
+	authKeys      map[string]string
+	clients       map[chan []wsEvent]struct{}
+	wsPrev        snapshot
+	svc           *serviceState
+	publisher     *publisherCatalog
+	bridge        fileBridgeState
+	model         modelGrants
+	usb           *usbLinkWatch
+	apiNames      *apiNamesState
 }
 
 func newState(cfg config) *state {
 	return &state{
-		cfg:      cfg,
-		found:    map[string]*device{},
-		authKeys: map[string]string{},
-		clients:  map[chan []wsEvent]struct{}{},
-		usb:      &usbLinkWatch{links: map[int]*usbLinkStatus{}},
-		apiNames: &apiNamesState{},
-	}
-}
-
-// devicesList is DevicesListResp. The fields are status, error_code,
-// device_count, selected_device, local_devices, devices, user_info,
-// and msg. The websocket frame is a different object: it keeps event.
-func (s *state) devicesList() map[string]any {
-	snap := s.current()
-	return map[string]any{
-		"status":          snap.Data.Status,
-		"error_code":      0,
-		"device_count":    len(snap.Data.Devices) + len(snap.Data.LocalDevices),
-		"selected_device": snap.Data.SelectedDevice,
-		"local_devices":   snap.Data.LocalDevices,
-		"devices":         snap.Data.Devices,
-		"user_info":       nil,
-		"msg":             "",
+		cfg:        cfg,
+		autoSelect: true,
+		bridge:     fileBridgeState{runtimeID: uuid.NewString()},
+		found:      map[string]*device{},
+		authKeys:   map[string]string{},
+		clients:    map[chan []wsEvent]struct{}{},
+		usb:        &usbLinkWatch{links: map[int]*usbLinkStatus{}},
+		apiNames:   &apiNamesState{},
 	}
 }
 
@@ -381,89 +465,130 @@ func (s *state) currentLocked() snapshot {
 	var snap snapshot
 	snap.Event = "connection"
 	snap.Data.Status = "ok"
-	var selected *published
+	var selected, preferred, alternate *published
+	deviceCount := 0
 	for id, dev := range s.found {
 		if now.Sub(dev.seen) > s.cfg.DeviceTTL {
 			delete(s.found, id)
 			continue
 		}
 		pub := publish(dev)
-		if pub.DeviceIP == "" {
+		if !pub.Reachable {
 			continue
 		}
+		deviceCount++
+		preferred = &pub
+		views := []published{pub}
 		if pub.Local {
-			snap.Data.LocalDevices = append(snap.Data.LocalDevices, pub)
-		} else {
-			snap.Data.Devices = append(snap.Data.Devices, pub)
+			network := false
+			lan := publishPath(dev, &network)
+			if lan.Reachable && lan.DeviceIP == dev.lanPeer && now.Before(dev.lanExpires) {
+				views = append(views, lan)
+			}
 		}
-		if id == s.selected {
-			copy := pub
-			selected = &copy
+		for _, view := range views {
+			if view.Local {
+				snap.Data.LocalDevices = append(snap.Data.LocalDevices, view)
+			} else {
+				snap.Data.Devices = append(snap.Data.Devices, view)
+			}
+			if id == s.selected && (s.selectedLocal != nil && view.Local == *s.selectedLocal ||
+				s.selectedLocal == nil && view.Local == pub.Local) {
+				selected = &view
+			} else if id == s.selected && s.selectedLocal != nil &&
+				(view.Local || dev.lanPeer == view.DeviceIP && now.Before(dev.lanExpires)) {
+				alternate = &view
+			}
 		}
 	}
-	if selected == nil && len(snap.Data.LocalDevices)+len(snap.Data.Devices) == 1 {
-		var only published
-		if len(snap.Data.LocalDevices) == 1 {
-			only = snap.Data.LocalDevices[0]
+	if selected == nil && s.autoSelect && deviceCount == 1 {
+		selected = preferred
+		s.selected = selected.DeviceID
+	}
+	effective := selected
+	if selected == nil && s.selectedLocal != nil && s.selected != "" {
+		effective = alternate
+		// Keep the user's chosen interface visible until it returns. Only
+		// a recently observed interface of that same device may take over.
+		last := s.wsPrev.Data.SelectedDevice
+		if alternate != nil && !*s.selectedLocal {
+			view := selectionView(s.found[s.selected], false)
+			selected = &view
+		} else if last != nil && last.DeviceID == s.selected && last.Local == *s.selectedLocal {
+			copy := *last
+			selected = &copy
+			selected.Reachable = false
 		} else {
-			only = snap.Data.Devices[0]
+			selected = &published{DeviceID: s.selected, Local: *s.selectedLocal, USB: *s.selectedLocal}
 		}
-		selected = &only
-		s.selected = only.DeviceID
+	}
+	for _, view := range []*published{selected, effective} {
+		if view != nil {
+			view.IPv4 = nil
+			view.MetadataURL = ""
+			view.LastSeenAt = ""
+			view.Endpoints = nil
+		}
 	}
 	snap.Data.SelectedDevice = selected
+	snap.Data.EffectiveDevice = effective
 	if snap.Data.Devices == nil {
 		snap.Data.Devices = []published{}
 	}
 	if snap.Data.LocalDevices == nil {
 		snap.Data.LocalDevices = []published{}
 	}
+	snap.Data.DeviceCount = len(snap.Data.Devices) + len(snap.Data.LocalDevices)
 	return snap
 }
 
 func publish(dev *device) published {
+	return publishPath(dev, nil)
+}
+
+func publishPath(dev *device, local *bool) published {
 	usbIP := ""
 	usbIface := ""
-	if dev.USB != nil && dev.USB.Active != 0 && dev.USB.DeviceIP != "" && hostHasIP(dev.USB.HostIP) {
+	if dev.USB != nil && dev.USB.Active != 0 && net.ParseIP(dev.USB.DeviceIP).To4() != nil &&
+		(dev.USB.DeviceIP == dev.probedIP || hostHasIP(dev.USB.HostIP)) {
 		usbIP = dev.USB.DeviceIP
 		usbIface = dev.USB.Interface
 	}
 	lanIP := ""
 	lanIface := ""
+	// DHCP can change before the device refreshes its advertised interface list.
+	if time.Now().Before(dev.lanExpires) && net.ParseIP(dev.lanPeer).To4() != nil && dev.lanPeer != dev.usbDeviceIP() {
+		lanIP = dev.lanPeer
+	}
 	for _, addr := range dev.IPv4Addresses {
-		if addr.Address == "" || addr.Address == dev.usbDeviceIP() {
+		if net.ParseIP(addr.Address).To4() == nil || addr.Address == dev.usbDeviceIP() {
 			continue
 		}
-		lanIP = addr.Address
-		lanIface = addr.Interface
-		break
+		if lanIP == "" || addr.Address == lanIP {
+			lanIP = addr.Address
+			lanIface = addr.Interface
+		}
 	}
 	useUSB := usbIP != ""
-	ip := usbIP
-	iface := usbIface
-	if !useUSB {
-		ip = lanIP
-		iface = lanIface
+	if local != nil {
+		useUSB = *local
 	}
-	if ip == "" && len(dev.IPv4Addresses) > 0 {
-		ip = dev.IPv4Addresses[0].Address
-		iface = dev.IPv4Addresses[0].Interface
+	ip, iface := lanIP, lanIface
+	if useUSB {
+		ip, iface = usbIP, usbIface
 	}
 	var ipv4 []string
-	if useUSB && usbIP != "" {
-		ipv4 = append(ipv4, usbIP)
+	if ip != "" {
+		ipv4 = append(ipv4, ip)
 	}
 	for _, addr := range dev.IPv4Addresses {
-		if addr.Address == "" {
+		if net.ParseIP(addr.Address).To4() == nil || (addr.Address == dev.usbDeviceIP() && usbIP == "") {
 			continue
 		}
 		seen := slices.Contains(ipv4, addr.Address)
 		if !seen {
 			ipv4 = append(ipv4, addr.Address)
 		}
-	}
-	if len(ipv4) == 0 && ip != "" {
-		ipv4 = []string{ip}
 	}
 	return published{
 		DeviceID:     dev.DeviceID,
@@ -476,6 +601,8 @@ func publish(dev *device) published {
 		SerialNumber: dev.SerialNumber,
 		IPv4:         ipv4,
 		MetadataURL:  metadataURL(ip),
+		LastSeenAt:   dev.seen.UTC().Format(time.RFC3339Nano),
+		Endpoints:    dev.endpoints,
 	}
 }
 
@@ -499,42 +626,31 @@ func hostHasIP(ip string) bool {
 	if ip == "" {
 		return false
 	}
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return false
-	}
-	for _, iface := range ifaces {
-		addrs, _ := iface.Addrs()
-		for _, addr := range addrs {
-			ipnet, ok := addr.(*net.IPNet)
-			if ok && ipnet.IP.String() == ip {
-				return true
-			}
+	addrs, _ := net.InterfaceAddrs()
+	for _, addr := range addrs {
+		ipnet, ok := addr.(*net.IPNet)
+		if ok && ipnet.IP.String() == ip {
+			return true
 		}
 	}
 	return false
 }
 
 func (s *state) targetIP() string {
-	snap := s.current()
-	if snap.Data.SelectedDevice != nil {
-		return snap.Data.SelectedDevice.DeviceIP
-	}
-	if len(snap.Data.LocalDevices) > 0 {
-		return snap.Data.LocalDevices[0].DeviceIP
-	}
-	if len(snap.Data.Devices) > 0 {
-		return snap.Data.Devices[0].DeviceIP
+	if device := s.current().Data.EffectiveDevice; device != nil {
+		return device.DeviceIP
 	}
 	return ""
 }
 
-func (s *state) subscribe() (chan []wsEvent, func()) {
+func (s *state) subscribe() (snapshot, chan []wsEvent, func()) {
 	ch := make(chan []wsEvent, 16)
 	s.mu.Lock()
+	first := s.currentLocked()
+	s.publishLocked(first)
 	s.clients[ch] = struct{}{}
 	s.mu.Unlock()
-	return ch, func() {
+	return first, ch, func() {
 		s.mu.Lock()
 		delete(s.clients, ch)
 		s.mu.Unlock()
@@ -544,43 +660,24 @@ func (s *state) subscribe() (chan []wsEvent, func()) {
 func (s *state) publishChange() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	for {
-		prev := s.wsPrev
-		next := s.currentLocked()
-		events := diffDeviceEvents(prev, next)
-		s.wsPrev = next
-		if len(events) == 0 {
-			return
-		}
-		for ch := range s.clients {
-			select {
-			case ch <- events:
-			default:
-			}
-		}
-		// currentLocked can record an auto-selected device while the
-		// snapshot is built. A second pass emits device_selected once
-		// that stored id is part of the baseline.
-		if selectedEqual(asSelected(prev.Data.SelectedDevice), asSelected(next.Data.SelectedDevice)) {
-			return
-		}
-	}
+	s.publishLocked(s.currentLocked())
 }
 
-func deviceChanged(old, next published) bool {
-	return old.DeviceIP != next.DeviceIP || old.Local != next.Local || old.DeviceName != next.DeviceName || old.Reachable != next.Reachable || old.MetadataURL != next.MetadataURL || !sameStrings(old.IPv4, next.IPv4)
-}
-
-func sameStrings(a, b []string) bool {
-	if len(a) != len(b) {
-		return false
+func (s *state) publishLocked(next snapshot) {
+	s.checkBridgeTargetLocked()
+	events := diffDeviceEvents(s.wsPrev, next)
+	s.wsPrev = next
+	if len(events) == 0 {
+		return
 	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
+	for ch := range s.clients {
+		select {
+		case ch <- events:
+		default:
+			delete(s.clients, ch)
+			close(ch)
 		}
 	}
-	return true
 }
 
 func deviceItems(snap snapshot) []published {
@@ -602,15 +699,18 @@ func asDeviceEvent(p published) deviceEvent {
 		IPv4:           ipv4,
 		DeviceName:     p.DeviceName,
 		MetadataURL:    p.MetadataURL,
-		LastSeenAt:     "",
+		LastSeenAt:     p.LastSeenAt,
 		Reachable:      p.Reachable,
 		USB:            p.USB,
 		Local:          p.Local,
 		ConnectionType: kind,
+		Endpoints:      p.Endpoints,
 	}
 }
 
-func asSelected(p *published) *selectedEvent {
+func asSelected(list deviceList) *selectedEvent {
+	// The desktop resolves its initial selection to the effective route when available.
+	p := cmp.Or(list.EffectiveDevice, list.SelectedDevice)
 	if p == nil {
 		return nil
 	}
@@ -632,38 +732,33 @@ func selectedEqual(a, b *selectedEvent) bool {
 	return a.DeviceID == b.DeviceID && a.Local == b.Local
 }
 
-// diffDeviceEvents is the three slices the devices websocket walks.
-// A device id that is new is device_added. An id that is gone is
-// device_unreachable. An id whose local byte changed is
-// device_updated. A selected device that fails selectedDevicesEqual
-// is device_selected.
+// USB and LAN observations of one box have independent lifetimes.
 func diffDeviceEvents(prev, next snapshot) []wsEvent {
-	before := map[string]published{}
-	for _, item := range deviceItems(prev) {
-		before[item.DeviceID] = item
+	type route struct {
+		id    string
+		local bool
 	}
-	after := map[string]published{}
+	before := map[route]published{}
+	for _, item := range deviceItems(prev) {
+		before[route{item.DeviceID, item.Local}] = item
+	}
+	after := map[route]published{}
 	for _, item := range deviceItems(next) {
-		after[item.DeviceID] = item
+		after[route{item.DeviceID, item.Local}] = item
 	}
 	var added, updated, gone []published
-	changed := map[string][]string{}
+	changed := map[route][]string{}
 	for _, item := range deviceItems(next) {
-		old, ok := before[item.DeviceID]
+		old, ok := before[route{item.DeviceID, item.Local}]
 		if !ok {
 			added = append(added, item)
 			continue
 		}
-		// devicesListDeviceChangedFields compares device_ip, ipv4,
-		// device_name, metadata_url, and reachable. ipv4 and
-		// metadata_url are empty on this publisher, so a change is
-		// one of the three fields it fills. local is what moves a
-		// device between the two lists, and that is device_updated.
 		var fields []string
 		if old.DeviceIP != item.DeviceIP {
 			fields = append(fields, "device_ip")
 		}
-		if !sameStrings(old.IPv4, item.IPv4) {
+		if !slices.Equal(old.IPv4, item.IPv4) {
 			fields = append(fields, "ipv4")
 		}
 		if old.DeviceName != item.DeviceName {
@@ -675,13 +770,16 @@ func diffDeviceEvents(prev, next snapshot) []wsEvent {
 		if old.Reachable != item.Reachable {
 			fields = append(fields, "reachable")
 		}
-		if old.Local != item.Local || len(fields) > 0 {
+		if !slices.Equal(old.Endpoints, item.Endpoints) {
+			fields = append(fields, "endpoints")
+		}
+		if len(fields) > 0 {
 			updated = append(updated, item)
-			changed[item.DeviceID] = fields
+			changed[route{item.DeviceID, item.Local}] = fields
 		}
 	}
 	for _, item := range deviceItems(prev) {
-		if _, ok := after[item.DeviceID]; !ok {
+		if _, ok := after[route{item.DeviceID, item.Local}]; !ok {
 			gone = append(gone, item)
 		}
 	}
@@ -691,15 +789,23 @@ func diffDeviceEvents(prev, next snapshot) []wsEvent {
 	}
 	for _, item := range updated {
 		ev := asDeviceEvent(item)
-		ev.ChangedFields = changed[item.DeviceID]
+		ev.ChangedFields = changed[route{item.DeviceID, item.Local}]
+		ev.Previous = asDeviceEvent(before[route{item.DeviceID, item.Local}])
 		out = append(out, wsEvent{Event: "device_updated", Data: ev})
 	}
+	beforeRemovals := len(out)
 	for _, item := range gone {
+		item.Reachable = false
 		out = append(out, wsEvent{Event: "device_unreachable", Data: asDeviceEvent(item)})
 	}
-	sel := asSelected(next.Data.SelectedDevice)
-	if !selectedEqual(asSelected(prev.Data.SelectedDevice), sel) && sel != nil {
-		out = append(out, wsEvent{Event: "device_selected", Data: sel})
+	sel := asSelected(next.Data)
+	if !selectedEqual(asSelected(prev.Data), sel) {
+		position := len(out)
+		if next.Data.EffectiveDevice != nil {
+			// Select the available path before the desktop sees the old one disappear.
+			position = beforeRemovals
+		}
+		out = slices.Insert(out, position, wsEvent{Event: "device_selected", Data: sel})
 	}
 	return out
 }
@@ -709,15 +815,21 @@ func (s *state) observe(dev *device) {
 		return
 	}
 	dev.seen = time.Now()
+	links := endpointHostLinks()
 	s.mu.Lock()
 	prev := s.found[dev.DeviceID]
-	s.found[dev.DeviceID] = dev
-	changed := prev == nil || deviceChanged(publish(prev), publish(dev))
-	s.mu.Unlock()
-	if changed {
-		log.Printf("device %s (%s) at usb=%v", dev.DeviceID, dev.DeviceName, dev.USB != nil && dev.USB.DeviceIP != "")
-		s.publishChange()
+	if dev.lanPeer != "" {
+		dev.lanExpires = dev.seen.Add(s.cfg.DeviceTTL)
+	} else if prev != nil && dev.seen.Before(prev.lanExpires) {
+		dev.lanPeer, dev.lanExpires = prev.lanPeer, prev.lanExpires
 	}
+	dev.endpoints = dev.directEndpoints(links)
+	s.found[dev.DeviceID] = dev
+	s.mu.Unlock()
+	if prev == nil {
+		log.Printf("device %s (%s) at usb=%v", dev.DeviceID, dev.DeviceName, dev.USB != nil && dev.USB.DeviceIP != "")
+	}
+	s.publishChange()
 }
 
 func (s *state) discoverLoop(ctx context.Context) {
@@ -737,6 +849,7 @@ func (s *state) discoverLoop(ctx context.Context) {
 func (s *state) probe(ctx context.Context) {
 	s.probeUDP(ctx)
 	s.probeUSBHTTP(ctx)
+	s.publishChange() // Expired devices must also notify subscribers when discovery is silent.
 }
 
 func (s *state) probeUDP(ctx context.Context) {
@@ -780,13 +893,15 @@ func (s *state) probeUDP(ctx context.Context) {
 	deadline := time.Now().Add(responseWindow)
 	for time.Now().Before(deadline) {
 		_ = conn.SetReadDeadline(deadline)
-		n, _, err := conn.ReadFromUDP(buf)
+		n, peer, err := conn.ReadFromUDP(buf)
 		if err != nil {
 			return
 		}
 		dev, ok := parseDevice(buf[:n])
 		if ok {
-			dev.source = "udp"
+			if peer.IP.String() != dev.usbDeviceIP() {
+				dev.lanPeer = peer.IP.String()
+			}
 			s.observe(dev)
 		}
 	}
@@ -883,7 +998,7 @@ func (s *state) fetchDevice(ctx context.Context, client *http.Client, peer strin
 	if !ok {
 		return nil, false
 	}
-	dev.source = "usb-http"
+	dev.probedIP = peer
 	return dev, true
 }
 
@@ -972,6 +1087,31 @@ func firstString(m map[string]any, keys ...string) string {
 	return ""
 }
 
+func serviceMux(s *state, port int) *http.ServeMux {
+	return serviceMuxWithTransport(s, newDeviceTransport(s, port))
+}
+
+func serviceMuxWithTransport(s *state, transport *deviceTransport) *http.ServeMux {
+	port := transport.port
+	local := http.NewServeMux()
+	register(local, s)
+	s.registerWorkspaces(local, port)
+	s.registerModelGrants(local, transport)
+	mux := http.NewServeMux()
+	deviceService := s.registerDeviceServices(mux, transport)
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(hostOnly(r.Host), ".localhost") {
+			deviceService(w, r)
+			return
+		}
+		if localServiceAccess(w, r) {
+			localAPIHeaders(w.Header(), r.URL.Path)
+			local.ServeHTTP(w, r)
+		}
+	})
+	return mux
+}
+
 func register(mux *http.ServeMux, s *state) {
 	mux.HandleFunc("GET /pcsvr/usb-link", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"links": s.usb.list()})
@@ -995,14 +1135,7 @@ func register(mux *http.ServeMux, s *state) {
 		writeJSON(w, map[string]any{"state": "configured"})
 	})
 	mux.HandleFunc("GET /pcsvr/version", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]string{
-			"version":    versionString(),
-			"build_time": "",
-			"git_commit": "linux-port",
-			"go_version": "go",
-			"platform":   "linux/amd64",
-			"status":     "running",
-		})
+		writeJSON(w, versionBody())
 	})
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusOK)
@@ -1042,7 +1175,7 @@ func (s *state) updateAuthKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "type mismatch for field \"body\""})
 		return
 	}
-	if strings.TrimSpace(body.DeviceID) == "" || strings.TrimSpace(body.AuthKey) == "" {
+	if !validAuthDeviceID(body.DeviceID) || strings.TrimSpace(body.AuthKey) == "" {
 		s.noteEvent("update_auth_key_rejected", "missing")
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "Rejected auth key update because device_id or auth_key is missing"})
 		return
@@ -1062,12 +1195,19 @@ func (s *state) updateAuthKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40002, "msg": "auth key time out, please try again"})
 		return
 	}
-	s.mu.Lock()
-	s.authKeys[body.DeviceID] = body.AuthKey
-	s.mu.Unlock()
-	s.rememberAuth(body.DeviceID, body.AuthKey)
+	s.model.mu.Lock()
+	defer s.model.mu.Unlock()
+	if err := s.model.retireDevice(body.DeviceID, body.AuthKey); err != nil {
+		writeJSON(w, map[string]any{"status": "error", "error_code": 50001, "msg": "Failed to retire previous model grants"})
+		return
+	}
 	expire := time.Now().UTC().Add(24 * time.Hour)
 	if err := saveAuthFile(body.DeviceID, body.AuthKey, expire); err != nil {
+		if st, statErr := os.Lstat(filepath.Join(authDir(), body.DeviceID+".json")); statErr == nil && st.Mode()&os.ModeSymlink != 0 {
+			s.noteEvent("update_auth_key_failed", "Failed to verify persisted auth key")
+			writeJSON(w, map[string]any{"status": "error", "error_code": 50001, "msg": "Failed to verify auth key persistence"})
+			return
+		}
 		// The file writer's error is logged. The log call at 0x6bcab4
 		// stores level "error", category "auth", the 22-byte event
 		// "update_auth_key_failed", and the 26-byte message
@@ -1095,6 +1235,11 @@ func (s *state) updateAuthKey(w http.ResponseWriter, r *http.Request) {
 	if saved.AuthKey != body.AuthKey || !saved.ExpireTime.Equal(expire) {
 		s.noteEvent("storage_inconsistency", "Detected auth key storage inconsistency")
 	}
+	s.mu.Lock()
+	s.authKeys[body.DeviceID] = body.AuthKey
+	s.mu.Unlock()
+	s.bridge.accountChanged(body.DeviceID, body.AuthKey)
+	s.rememberAuth(body.DeviceID, body.AuthKey)
 	// The success log at 0x6bd18c stores level "info" (0x73b615, 4
 	// bytes), category "auth" (0x73b871, 4), event "auth_key_updated"
 	// (0x746bb8, 16), and the 27-byte message "Updated auth key for device".
@@ -1121,24 +1266,37 @@ type authFileInfo struct {
 }
 
 func saveAuthFile(deviceID, authKey string, expire time.Time) error {
-	dir := authDir()
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return fmt.Errorf("failed to create auth_data directory: %v", err)
+	if !validAuthDeviceID(deviceID) {
+		return errors.New("invalid device identifier")
 	}
-	name := fmt.Sprintf("%s.json", deviceID)
 	body, err := json.Marshal(authFileInfo{AuthKey: authKey, ExpireTime: expire.UTC()})
 	if err != nil {
-		return fmt.Errorf("failed to marshal auth info: %v", err)
+		return err
 	}
-	if err := os.WriteFile(filepath.Join(dir, name), body, 0o600); err != nil {
-		return fmt.Errorf("failed to write auth file: %v", err)
-	}
-	return nil
+	return editProfileFile(authDir(), deviceID+".json", true, func(f *os.File, err error) ([]byte, error) {
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		if f != nil {
+			info, err := f.Stat()
+			if err != nil || !info.Mode().IsRegular() {
+				return nil, errors.New("invalid device account file")
+			}
+		}
+		return body, nil
+	})
+}
+
+func validAuthDeviceID(id string) bool {
+	return strings.TrimSpace(id) != "" && id != "." && filepath.IsLocal(id) && filepath.Base(id) == id
 }
 
 // removeAuthFile deletes auth_data/<device id>.json. It reports
 // whether a file was removed. A missing file is not an error.
 func removeAuthFile(deviceID string) bool {
+	if !validAuthDeviceID(deviceID) {
+		return false
+	}
 	path := filepath.Join(authDir(), fmt.Sprintf("%s.json", deviceID))
 	err := os.Remove(path)
 	return err == nil
@@ -1158,7 +1316,22 @@ func authDir() string {
 // A missing or unreadable file is the path that continues to the
 // missing-key HTTP response.
 func loadAuthFile(deviceID string) (authFileInfo, bool) {
-	raw, err := os.ReadFile(filepath.Join(authDir(), fmt.Sprintf("%s.json", deviceID)))
+	if !validAuthDeviceID(deviceID) {
+		return authFileInfo{}, false
+	}
+	f, err := os.OpenFile(filepath.Join(authDir(), deviceID+".json"), syscall.O_NOFOLLOW|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return authFileInfo{}, false
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil || !st.Mode().IsRegular() || st.Size() > maxBody {
+		return authFileInfo{}, false
+	}
+	raw, err := io.ReadAll(io.LimitReader(f, maxBody+1))
+	if len(raw) > maxBody {
+		return authFileInfo{}, false
+	}
 	if err != nil {
 		return authFileInfo{}, false
 	}
@@ -1172,75 +1345,76 @@ func loadAuthFile(deviceID string) (authFileInfo, bool) {
 	return info, true
 }
 
+// The default selection can name an advertised LAN address even when the
+// only discovered transport (and therefore the effective route) is USB.
+func selectionView(dev *device, local bool) published {
+	selected := publishPath(dev, &local)
+	if !local && !selected.Reachable {
+		selected = publish(dev)
+		selected.Local = false
+		selected.USB = false
+	}
+	return selected
+}
+
 func (s *state) selectDevice(w http.ResponseWriter, r *http.Request) {
 	var body struct {
 		DeviceID string `json:"device_id"`
-		Local    *bool  `json:"local"`
+		Local    bool   `json:"local"`
 	}
 	if err := json.NewDecoder(io.LimitReader(r.Body, maxBody)).Decode(&body); err != nil && !errors.Is(err, io.EOF) {
 		s.noteEvent("select_failed", "json")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "type mismatch for field \"body\""})
 		return
 	}
+	body.DeviceID = strings.TrimSpace(body.DeviceID)
+	reply := map[string]any{"status": "ok", "error_code": 0, "local": false, "auto_selected": false, "msg": ""}
 	s.mu.Lock()
-	known := false
 	if body.DeviceID == "" {
 		s.selected = ""
-		known = true
-	} else if _, ok := s.found[body.DeviceID]; ok {
-		s.selected = body.DeviceID
-		known = true
+		s.selectedLocal = nil
+		reply["msg"] = "cleared selected device"
+	} else {
+		var selected published
+		if dev := s.found[body.DeviceID]; dev != nil && time.Since(dev.seen) <= s.cfg.DeviceTTL {
+			selected = selectionView(dev, body.Local)
+		}
+		if !selected.Reachable {
+			s.mu.Unlock()
+			msg := "device not found for device_id: " + body.DeviceID
+			if body.Local {
+				msg = "local " + msg
+			}
+			s.noteEvent("select_failed", body.DeviceID)
+			reply["status"], reply["error_code"], reply["msg"] = "error", 40440, msg
+			writeJSON(w, reply)
+			return
+		}
+		s.selected, s.selectedLocal = body.DeviceID, &body.Local
+		reply["selected_device_id"], reply["device_ip"], reply["local"] = selected.DeviceID, selected.DeviceIP, body.Local
+		if selected.DeviceName != "" {
+			reply["device_name"] = selected.DeviceName
+		}
 	}
+	s.autoSelect = false
+	s.publishLocked(s.currentLocked())
 	s.mu.Unlock()
-	if !known {
-		// SelectDevice stores error 40440. The message is the 38-byte
-		// prefix "local device not found for device_id: " plus the id.
-		s.noteEvent("select_failed", body.DeviceID)
-		writeJSON(w, map[string]any{
-			"status":     "error",
-			"error_code": 40440,
-			"msg":        "local device not found for device_id: " + body.DeviceID,
-		})
-		return
-	}
-	s.publishChange()
-	local := false
-	var selectedID, deviceIP, deviceName string
-	snap := s.current()
-	if snap.Data.SelectedDevice != nil {
-		local = snap.Data.SelectedDevice.Local
-		selectedID = snap.Data.SelectedDevice.DeviceID
-		deviceIP = snap.Data.SelectedDevice.DeviceIP
-		deviceName = snap.Data.SelectedDevice.DeviceName
-	}
-	if body.Local != nil {
-		local = *body.Local
-	}
-	// The UI treats any status other than "ok" as a failed select and
-	// logs msg. An empty device id is the clear path: the 49-byte
-	// sentence "cleared selected device and restored default page".
-	// SelectDeviceResp fields are status, error_code,
-	// selected_device_id, device_ip, device_name, local,
-	// auto_selected, user_info, and msg.
-	msg := "Selected discovered device for default DNS resolution"
-	if body.DeviceID == "" {
-		msg = "cleared selected device and restored default page"
-		selectedID, deviceIP, deviceName = "", "", ""
-	}
-	writeJSON(w, map[string]any{
-		"status":             "ok",
-		"error_code":         0,
-		"selected_device_id": selectedID,
-		"device_ip":          deviceIP,
-		"device_name":        deviceName,
-		"local":              local,
-		"auto_selected":      false,
-		"user_info":          nil,
-		"msg":                msg,
-	})
+	writeJSON(w, reply)
 }
 
 func (s *state) devicesWS(w http.ResponseWriter, r *http.Request) {
+	key := r.Header.Get("Sec-WebSocket-Key")
+	decoded, err := base64.StdEncoding.DecodeString(key)
+	connectionUpgrade := slices.ContainsFunc(strings.Split(strings.Join(r.Header.Values("Connection"), ","), ","), func(token string) bool {
+		return strings.EqualFold(strings.TrimSpace(token), "upgrade")
+	})
+	if !connectionUpgrade || !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") ||
+		r.Header.Get("Sec-WebSocket-Version") != "13" || err != nil || len(decoded) != 16 {
+		http.Error(w, "invalid WebSocket upgrade", http.StatusBadRequest)
+		return
+	}
 	hj, ok := w.(http.Hijacker)
 	if !ok {
 		http.Error(w, "hijack unsupported", http.StatusInternalServerError)
@@ -1252,102 +1426,123 @@ func (s *state) devicesWS(w http.ResponseWriter, r *http.Request) {
 	}
 	defer conn.Close()
 
-	key := websocketAccept(r.Header.Get("Sec-WebSocket-Key"))
-	if key == "" {
-		_, _ = rw.WriteString("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
-		_ = rw.Flush()
-		return
-	}
-	_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + key + "\r\n\r\n")
+	_, _ = rw.WriteString("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + websocketAccept(key) + "\r\n\r\n")
 	if err := rw.Flush(); err != nil {
 		return
 	}
 
-	ch, cancel := s.subscribe()
+	first, ch, cancel := s.subscribe()
 	defer cancel()
-	// The first frame is the connection snapshot. Later frames are
-	// the diff events, each one {event, data}. A publish that landed
-	// between subscribe and this snapshot already moved wsPrev, so
-	// this write must not roll that baseline back.
-	s.mu.Lock()
-	first := s.currentLocked()
-	if len(s.clients) == 1 && len(deviceItems(s.wsPrev)) == 0 && s.wsPrev.Data.SelectedDevice == nil {
-		s.wsPrev = first
+	first.Data = first.Data.withHostInterfaces()
+	write := func(op byte, data []byte) error {
+		if err := conn.SetWriteDeadline(time.Now().Add(5 * time.Second)); err != nil {
+			return err
+		}
+		return writeWS(conn, op, data)
 	}
-	s.mu.Unlock()
-	heartbeats := make(chan struct{}, 1)
-	out := make(chan []byte, 32)
-	out <- mustJSON(first)
-	writerDone := make(chan struct{})
+	if write(1, mustJSON(first)) != nil {
+		return
+	}
+
+	type reply struct {
+		op   byte
+		body []byte
+	}
+	replies := make(chan reply)
+	done := make(chan struct{})
+	defer close(done)
 	go func() {
-		defer close(writerDone)
-		for payload := range out {
-			if err := writeWSText(conn, payload); err != nil {
-				return
-			}
-		}
-	}()
-	// Client text is read on its own goroutine. The binary compares
-	// that text with the 9-byte word "heartbeat". When reading ends the
-	// handler returns and closes the connection; clientClosed says the
-	// client sent a close frame, which gets one back.
-	clientClosed := make(chan bool, 1)
-	go func() {
+		defer close(replies)
+		var message []byte
+		var fragmented byte
 		for {
-			_ = conn.SetReadDeadline(time.Now().Add(90 * time.Second))
-			opcode, payload, err := readWS(conn)
+			_ = conn.SetReadDeadline(time.Now().Add(2 * time.Minute))
+			op, final, payload, err := readDeviceFrame(rw.Reader)
 			if err != nil {
-				clientClosed <- opcode == wsOpClose
 				return
 			}
-			if opcode == 0x1 && string(payload) == "heartbeat" {
-				select {
-				case heartbeats <- struct{}{}:
-				default:
+			if op < 8 {
+				if (op == 0) != (fragmented != 0) || len(message)+len(payload) > maxDiscoveryMessage {
+					return
 				}
+				if op != 0 {
+					fragmented = op
+				}
+				message = append(message, payload...)
+				if !final {
+					continue
+				}
+				op, payload = fragmented, message
+				fragmented, message = 0, nil
+			}
+			var response reply
+			switch op {
+			case 1:
+				event := "heartbeat"
+				if string(payload) != event {
+					var req struct {
+						Event string `json:"event"`
+					}
+					if json.Unmarshal(payload, &req) != nil {
+						continue
+					}
+					switch req.Event {
+					case "ping":
+						event = "pong"
+					case "heartbeat":
+					default:
+						continue
+					}
+				}
+				response = reply{1, discoveryHeartbeat(event)}
+			case 9:
+				response = reply{10, payload}
+			case wsOpClose:
+				response = reply{wsOpClose, wsCloseNormal}
+			default:
+				continue
+			}
+			select {
+			case replies <- response:
+			case <-done:
+				return
+			}
+			if op == wsOpClose {
+				return
 			}
 		}
 	}()
-	ping := time.NewTicker(25 * time.Second)
-	defer ping.Stop()
+	ticker := time.NewTicker(25 * time.Second)
+	defer ticker.Stop()
 	for {
 		select {
-		case byClient := <-clientClosed:
-			close(out)
-			<-writerDone
-			if byClient {
-				_ = writeWS(conn, wsOpClose, wsCloseNormal)
+		case response, ok := <-replies:
+			if !ok || write(response.op, response.body) != nil || response.op == wsOpClose {
+				return
 			}
-			return
-		case events := <-ch:
+		case events, ok := <-ch:
+			if !ok {
+				return
+			}
 			for _, event := range events {
-				select {
-				case out <- mustJSON(event):
-				default:
+				if write(1, mustJSON(event)) != nil {
+					return
 				}
 			}
-		case <-heartbeats:
-			select {
-			case out <- mustJSON(heartbeatPayload()):
-			default:
-			}
-		case <-ping.C:
-			select {
-			case out <- mustJSON(heartbeatPayload()):
-			default:
+		case <-ticker.C:
+			if write(1, discoveryHeartbeat("heartbeat")) != nil {
+				return
 			}
 		}
 	}
 }
 
-// heartbeatPayload is devicesListWSHeartbeatPayload. The map field is
-// the 9-byte word "timestamp" and the value is time.RFC3339. The event
-// name is supplied by the caller.
-func heartbeatPayload() map[string]string {
-	return map[string]string{
-		"event":     "heartbeat",
-		"timestamp": time.Now().UTC().Format(time.RFC3339),
-	}
+func discoveryHeartbeat(event string) []byte {
+	stamp := time.Now().UTC().Format(time.RFC3339)
+	return mustJSON(map[string]any{
+		"event": event, "timestamp": stamp,
+		"data": map[string]string{"status": "ok", "timestamp": stamp},
+	})
 }
 
 func (s *state) dnsRecords() []map[string]any {
@@ -1368,12 +1563,15 @@ func (s *state) dnsRecords() []map[string]any {
 		"agent-services.api." + s.cfg.Domain,
 		"backup.managed." + s.cfg.Domain,
 	}
-	out := make([]map[string]any, 0, len(names))
-	for _, name := range names {
-		out = append(out, map[string]any{"fqdn": name, "ipv4": ip, "ttl": dnsTTL})
-	}
 	svc := s.service()
 	svc.mu.Lock()
+	out := make([]map[string]any, 0, len(names)+len(svc.records))
+	for _, name := range names {
+		name = strings.ToLower(name)
+		if svc.recordIndex(name) < 0 {
+			out = append(out, map[string]any{"fqdn": name, "ipv4": ip, "ttl": s.cfg.DNSRecordTTL})
+		}
+	}
 	out = append(out, svc.records...)
 	svc.mu.Unlock()
 	return out

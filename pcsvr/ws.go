@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/binary"
+	"errors"
 	"io"
 )
 
@@ -41,61 +42,44 @@ func writeWSText(w io.Writer, payload []byte) error {
 	return writeWS(w, 0x1, payload)
 }
 
-// readWS reads one client frame. A masked payload is unmasked. Ping
-// frames are answered with a pong and the next frame is returned.
-func readWS(conn io.ReadWriter) (byte, []byte, error) {
-	for {
-		var hdr [2]byte
-		if _, err := io.ReadFull(conn, hdr[:]); err != nil {
-			return 0, nil, err
-		}
-		opcode := hdr[0] & 0x0f
-		masked := hdr[1]&0x80 != 0
-		size := int(hdr[1] & 0x7f)
-		switch size {
-		case 126:
-			var ext [2]byte
-			if _, err := io.ReadFull(conn, ext[:]); err != nil {
-				return 0, nil, err
-			}
-			size = int(ext[0])<<8 | int(ext[1])
-		case 127:
-			var ext [8]byte
-			if _, err := io.ReadFull(conn, ext[:]); err != nil {
-				return 0, nil, err
-			}
-			size = int(binary.BigEndian.Uint64(ext[:]))
-		}
-		var key [4]byte
-		if masked {
-			if _, err := io.ReadFull(conn, key[:]); err != nil {
-				return 0, nil, err
-			}
-		}
-		payload := make([]byte, size)
-		if _, err := io.ReadFull(conn, payload); err != nil {
-			return 0, nil, err
-		}
-		if masked {
-			for i := range payload {
-				payload[i] ^= key[i%4]
-			}
-		}
-		if opcode == 0x9 {
-			if err := writeWS(conn, 0xA, payload); err != nil {
-				return 0, nil, err
-			}
-			continue
-		}
-		if opcode == wsOpClose {
-			return opcode, payload, io.EOF
-		}
-		return opcode, payload, nil
-	}
-}
+const maxDiscoveryMessage = 1024
 
-func writeWSPing(w io.Writer) error {
-	return writeWS(w, 0x9, nil)
+func readDeviceFrame(r io.Reader) (byte, bool, []byte, error) {
+	var header [2]byte
+	if _, err := io.ReadFull(r, header[:]); err != nil {
+		return 0, false, nil, err
+	}
+	op, final := header[0]&15, header[0]&128 != 0
+	size := uint64(header[1] & 127)
+	if header[0]&0x70 != 0 || header[1]&128 == 0 || (op > 2 && op < 8) || op > 10 ||
+		(op >= 8 && (!final || size > 125)) {
+		return 0, false, nil, errors.New("invalid discovery frame")
+	}
+	if size == 126 {
+		var extended [2]byte
+		if _, err := io.ReadFull(r, extended[:]); err != nil {
+			return 0, false, nil, err
+		}
+		size = uint64(binary.BigEndian.Uint16(extended[:]))
+	} else if size == 127 {
+		// Even the smallest canonical 64-bit length exceeds the discovery message limit.
+		return 0, false, nil, errors.New("discovery frame too large")
+	}
+	if size > maxDiscoveryMessage {
+		return 0, false, nil, errors.New("discovery frame too large")
+	}
+	var mask [4]byte
+	if _, err := io.ReadFull(r, mask[:]); err != nil {
+		return 0, false, nil, err
+	}
+	payload := make([]byte, size)
+	if _, err := io.ReadFull(r, payload); err != nil {
+		return 0, false, nil, err
+	}
+	for i := range payload {
+		payload[i] ^= mask[i%4]
+	}
+	return op, final, payload, nil
 }
 
 func writeWS(w io.Writer, opcode byte, payload []byte) error {

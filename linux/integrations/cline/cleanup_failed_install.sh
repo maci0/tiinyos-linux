@@ -4,5 +4,5 @@ set -eu
 . "$(dirname "$0")/cline.sh"
 stop_cline
 node_action rollback
-frontend_action restore
+frontend_action rollback
 rm -rf "$TIINY_INSTALL_DIR/.app.new" "$TIINY_INSTALL_DIR/.deb"

@@ -6,7 +6,6 @@ import (
 	"log"
 	"net"
 	"strconv"
-	"sync"
 	"time"
 )
 
@@ -16,16 +15,22 @@ import (
 // address discovery just found.
 func serveSSH(ctx context.Context, cfg config, s *state) {
 	ln, err := listenRetry(func() (net.Listener, error) {
-		return net.Listen("tcp", net.JoinHostPort(cfg.Host, strconv.Itoa(sshListenPort)))
+		return net.Listen("tcp", cfg.sshAddress())
 	})
 	if err != nil {
 		log.Printf("ssh proxy: %v", err)
 		return
 	}
-	defer ln.Close()
-	go func() {
-		<-ctx.Done()
-		_ = ln.Close()
+	s.mu.Lock()
+	s.sshListenAddr = ln.Addr().String()
+	s.mu.Unlock()
+	stop := context.AfterFunc(ctx, func() { ln.Close() })
+	defer func() {
+		stop()
+		ln.Close()
+		s.mu.Lock()
+		s.sshListenAddr = ""
+		s.mu.Unlock()
 	}()
 	log.Printf("ssh proxy on %s", ln.Addr())
 	for {
@@ -36,33 +41,42 @@ func serveSSH(ctx context.Context, cfg config, s *state) {
 			}
 			continue
 		}
-		go proxySSH(ctx, conn, s)
+		go proxySSH(ctx, conn.(*net.TCPConn), s)
 	}
 }
 
-func proxySSH(ctx context.Context, client net.Conn, s *state) {
+func proxySSH(ctx context.Context, client *net.TCPConn, s *state) {
 	defer client.Close()
 	ip := s.targetIP()
 	if ip == "" {
 		return
 	}
 	dialer := net.Dialer{Timeout: 5 * time.Second}
-	remote, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip, strconv.Itoa(deviceSSHPort)))
+	remote, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip, strconv.Itoa(s.cfg.SSHTargetPort)))
 	if err != nil {
 		return
 	}
 	defer remote.Close()
-	var wg sync.WaitGroup
-	wg.Add(2)
+	device := remote.(*net.TCPConn)
+	closeBoth := func() {
+		client.Close()
+		device.Close()
+	}
+	stop := context.AfterFunc(ctx, closeBoth)
+	defer stop()
+	relay := func(dst, src *net.TCPConn) {
+		if _, err := io.Copy(dst, src); err != nil {
+			closeBoth()
+			return
+		}
+		// An EOF in one direction still permits the peer to send its last reply.
+		dst.CloseWrite()
+	}
+	done := make(chan struct{})
 	go func() {
-		defer wg.Done()
-		_, _ = io.Copy(remote, client)
-		_ = remote.Close()
+		defer close(done)
+		relay(device, client)
 	}()
-	go func() {
-		defer wg.Done()
-		_, _ = io.Copy(client, remote)
-		_ = client.Close()
-	}()
-	wg.Wait()
+	relay(client, device)
+	<-done
 }

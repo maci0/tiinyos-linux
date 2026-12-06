@@ -1,0 +1,3222 @@
+{
+  "app": [
+    {
+      "app_desc": "Bring AI assisted development into VS Code. KiloCode reads your workspace, explains code, edits files, and helps with implementation, debugging, refactoring, and review. Describe a task in natural language, then move from planning to working code without leaving the editor.",
+      "app_id": "KiloCode-Tiiny",
+      "app_name": "KiloCode",
+      "built_in_sort_by_id": 3,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3-8B"
+      ],
+      "header_pictures": [
+        "https://files.tiinycdn.com/aibox-app/blobs/pictures/kilo/kilo-1.png",
+        "https://files.tiinycdn.com/aibox-app/blobs/pictures/kilo/kilo-2.png",
+        "https://files.tiinycdn.com/aibox-app/blobs/pictures/kilo/kilo-3.png"
+      ],
+      "icon": "https://files.tiinycdn.com/aibox-app/blobs/agent_store/Kilocode.png",
+      "is_built_in": true,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 46464093,
+          "app_type": "extension",
+          "app_version": "v4.122.1",
+          "auther": "Kilo Code",
+          "blob": "KiloCode-Tiiny-4.122.1.vsix",
+          "blob_path": "aibox-app/blobs/KiloCode-Tiiny-4.122.1.vsix",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/KiloCode-Tiiny-4.122.1.vsix",
+          "license": "Apache-2.0",
+          "name": "extension",
+          "sha256sum": "1bea800f2e5fa284aecb703593b324b46bdeae3b3f20630436e04669e8d552f6",
+          "status": 2,
+          "update_description": "After opening KiloCode through the Agent Store, we'll automatically create a Tiiny provider for you. The model name will be set to \"default\", which automatically uses any loaded Text Generation models. You can also manually change the model name to point to a specific model if you prefer.",
+          "update_time": 1785290760
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://files.tiinycdn.com/aibox-app/blobs/agent_list/Kilocode-tiiny.png",
+      "tags": [
+        "Developer"
+      ],
+      "total_likes": 46
+    },
+    {
+      "app_desc": "After updating to TiinyOS 1.1.0&service 0.1.56, uninstall and reinstall Tiiny Meeting before you can use it. Easily capture your meetings with real time speech to text. Choose from multiple transcription languages or enable automatic language detection. AI automatically enhances transcripts after recording, while large language models generate clear summaries to keep every meeting organized and easy to review.",
+      "app_id": "tiiny-meeting",
+      "app_name": "TiinyMeeting",
+      "built_in_sort_by_id": 2,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3-30B-A3B-Instruct-2507",
+        "Qwen/Qwen3-ASR-1.7B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/8d8f4a7f43df83216d1aac6b14b555ef09ae27ddd5536f1404b1b0fdef05af14/8d8f4a7f43df83216d1aac6b14b555ef09ae27ddd5536f1404b1b0fdef05af14.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/6d4fee77b63976468dc0367fc881d3b56a0fe5fee1cde727938e8063a1ac79b9/6d4fee77b63976468dc0367fc881d3b56a0fe5fee1cde727938e8063a1ac79b9.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/35dc360a1ed0fa60912b0bf1d4167b390f872337851fe51939f9cff09597c80d/35dc360a1ed0fa60912b0bf1d4167b390f872337851fe51939f9cff09597c80d.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bcecc139994cb486c309a3345e06c9e027b6c0925a6c6c1703385c9e0e7ee634/bcecc139994cb486c309a3345e06c9e027b6c0925a6c6c1703385c9e0e7ee634.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/b25e66a782bd87ae26755354a3eda68dbe94b42384f8c5e9e5badf5ab0b41c68/tiiny-meeting.png",
+      "is_built_in": true,
+      "jump_url": "",
+      "model_type": [
+        "ASR",
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 115327480,
+          "app_type": "desktop",
+          "app_version": "1.1.2",
+          "auther": "Tiiny",
+          "auther_avator": "https://files.tiinycdn.com/aibox-app/blobs/icon/tiiny-dev.png",
+          "blob": "desktop-releases/29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd/TiinyMeeting-1.1.2-windows-x64.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd/TiinyMeeting-1.1.2-windows-x64.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd/TiinyMeeting-1.1.2-windows-x64.zip",
+          "license": "Proprietary",
+          "name": "windows-x86-64",
+          "sha256sum": "29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd",
+          "status": 2,
+          "update_description": "Transcripts now label speakers and prioritize terms in your custom vocabulary. Better quick note, learning & interview templates. Find and replace in summaries. Before downloading, remove the old app from Applications (Mac) or uninstall it via Installed apps (Windows). Your recordings and related data will be kept.",
+          "update_time": 1794397800
+        },
+        {
+          "app_size": 132001050,
+          "app_type": "desktop",
+          "app_version": "1.1.2",
+          "auther": "Tiiny ",
+          "auther_avator": "https://files.tiinycdn.com/aibox-app/blobs/icon/tiiny-dev.png",
+          "blob": "desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip",
+          "license": "Proprietary",
+          "name": "darwin-arm64",
+          "sha256sum": "68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292",
+          "status": 2,
+          "update_description": "Transcripts now label speakers and prioritize terms in your custom vocabulary. Better quick note, learning & interview templates. Find and replace in summaries. Before downloading, remove the old app from Applications (Mac) or uninstall it via Installed apps (Windows). Your recordings and related data will be kept.",
+          "update_time": 1794397800
+        },
+        {
+          "app_size": 109360152,
+          "app_type": "desktop",
+          "app_version": "1.1.2",
+          "auther": "Tiiny ",
+          "auther_avator": "https://files.tiinycdn.com/aibox-app/blobs/icon/tiiny-dev.png",
+          "blob": "desktop-releases/72632c26fb4c31f9b337aeff1eefed9ca5a8245101b2150691386d3168de64a1/TiinyMeeting-1.1.2-windows-arm64.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/72632c26fb4c31f9b337aeff1eefed9ca5a8245101b2150691386d3168de64a1/TiinyMeeting-1.1.2-windows-arm64.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/72632c26fb4c31f9b337aeff1eefed9ca5a8245101b2150691386d3168de64a1/TiinyMeeting-1.1.2-windows-arm64.zip",
+          "license": "Proprietary",
+          "name": "windows-arm",
+          "sha256sum": "72632c26fb4c31f9b337aeff1eefed9ca5a8245101b2150691386d3168de64a1",
+          "status": 2,
+          "update_description": "Transcripts now label speakers and prioritize terms in your custom vocabulary. Better quick note, learning & interview templates. Find and replace in summaries. Before downloading, remove the old app from Applications (Mac) or uninstall it via Installed apps (Windows). Your recordings and related data will be kept.",
+          "update_time": 1794397800
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/a280306f9dac3db5a24e4cce273560d9b9bff5396b5f9247e3416ec14927f1e7/tiiny-meeting_small.png",
+      "tags": [
+        "Office"
+      ],
+      "total_likes": 14
+    },
+    {
+      "app_desc": "Build automated workflows through a visual editor. Connect apps, APIs, and data, define triggers and actions, transform information, and inspect every execution from one workspace. Add custom code when needed and combine models, tools, and business logic to create AI agents and multistep processes.",
+      "app_id": "wa-n8n",
+      "app_name": "n8n",
+      "built_in_sort_by_id": 5,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/n8n_0723/n8n_detail_1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/n8n_0723/n8n_detail_2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/n8n.png",
+      "is_built_in": true,
+      "jump_url": "http://tiinyverse.tiiny.lan/topics/agents?source=agent",
+      "model_type": [
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 836592199,
+          "app_type": "browser",
+          "app_version": "v2.44.0-0.33",
+          "auther": "n8n-io",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/n8n-author.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "n8n Enterprise License",
+          "name": "web",
+          "sha256sum": "",
+          "status": 2,
+          "update_description": "Set up agents with a guided checklist, reorder queued messages, and stop all running tasks at once. Find anything faster with a rebuilt Cmd+K search, and work across tabs in the AI Assistant. This update also fixes an issue where n8n could fail to open the first time after installation.",
+          "update_time": 1795426278
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/n8n_small.png",
+      "tags": [
+        "Workflows"
+      ],
+      "total_likes": 59
+    },
+    {
+      "app_desc": "Work with an AI coding agent directly from your terminal. OpenCode reads your project, explains unfamiliar code, edits files, runs commands, and helps verify the result. Switch between planning and building as your task develops, use models available on Tiiny, and keep complex coding work inside a focused terminal interface.",
+      "app_id": "opencode",
+      "app_name": "opencode",
+      "built_in_sort_by_id": 15,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://files.tiinycdn.com/aibox-app/blobs/pictures/opencode/opencode-1.png",
+        "https://files.tiinycdn.com/aibox-app/blobs/pictures/opencode/opencode-2.png"
+      ],
+      "icon": "https://files.tiinycdn.com/aibox-app/blobs/agent_store/opencode.png",
+      "is_built_in": true,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 45540968,
+          "app_type": "cli",
+          "app_version": "v1.18.35",
+          "auther": "SST",
+          "auther_avator": "https://files.tiinycdn.com/aibox-app/blobs/icon/opencode-dev.png",
+          "blob": "desktop-releases/80b05124357a77cd57945bfde36082a028e829c198d222d5e146617f49a2c4b7/opencode-darwin-arm64-v1.18.35.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/80b05124357a77cd57945bfde36082a028e829c198d222d5e146617f49a2c4b7/opencode-darwin-arm64-v1.18.35.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/80b05124357a77cd57945bfde36082a028e829c198d222d5e146617f49a2c4b7/opencode-darwin-arm64-v1.18.35.zip",
+          "license": "MIT",
+          "name": "darwin-arm64",
+          "sha256sum": "80b05124357a77cd57945bfde36082a028e829c198d222d5e146617f49a2c4b7",
+          "status": 2,
+          "update_description": "Initial release. Explore codebases, plan changes, edit files, run terminal commands, and verify results with an AI coding agent. Supports planning and building workflows with models available on Tiiny.",
+          "update_time": 1785290760
+        },
+        {
+          "app_size": 62161290,
+          "app_type": "cli",
+          "app_version": "v1.18.35",
+          "auther": "SST",
+          "auther_avator": "https://files.tiinycdn.com/aibox-app/blobs/icon/opencode-dev.png",
+          "blob": "desktop-releases/c90d248cca75e42fd15422a29b5f83a1b30c441af83565635d6b2682adc58dd1/opencode-windows-x64-v1.18.35.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/c90d248cca75e42fd15422a29b5f83a1b30c441af83565635d6b2682adc58dd1/opencode-windows-x64-v1.18.35.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c90d248cca75e42fd15422a29b5f83a1b30c441af83565635d6b2682adc58dd1/opencode-windows-x64-v1.18.35.zip",
+          "license": "MIT",
+          "name": "windows-x86-64",
+          "sha256sum": "c90d248cca75e42fd15422a29b5f83a1b30c441af83565635d6b2682adc58dd1",
+          "status": 2,
+          "update_description": "Initial release. Explore codebases, plan changes, edit files, run terminal commands, and verify results with an AI coding agent. Supports planning and building workflows with models available on Tiiny.",
+          "update_time": 1772420592
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://files.tiinycdn.com/aibox-app/blobs/agent_list/opencode.png",
+      "tags": [
+        "Developer"
+      ],
+      "total_likes": 41
+    },
+    {
+      "app_desc": "An autonomous AI agent by Nous Research. Assign it tasks in plain language: web research,file operations,shell commands,or multi-agent workflows. It builds persistent memory across sessions,creates reusable skills from complex tasks,and improves them through use. Works across Telegram,Discord,WhatsApp,and more.",
+      "app_id": "HermesAgent",
+      "app_name": "Hermes Agent",
+      "built_in_sort_by_id": 1,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bdea2347ddb7b00ca774154056097dccaf960c31db98a7fa1bd463d3e65c8ac1/Hermes_detail_1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/f078ed41e5a1e8aab2c55c37932859521230459dc5f9b8fbb78c7e6eaae41f6d/Hermes_detail_2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/6c4d90117e35f3e50f13ab616866148d3cbfa502fe28bf738d559d6480c25565/Hermes-Agent.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 2641713536,
+          "app_type": "desktop",
+          "app_version": "v0.22.0",
+          "auther": "NousResearch",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/19758d8b06310f0c42687152a27b4502469275f6a8edbcba46f4121eea86a465/Hermes-Agent-author.png",
+          "blob": "desktop-releases/add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c/HermesBundled-0.22.0-win-x64.msix",
+          "blob_path": "aibox-app/blobs/desktop-releases/add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c/HermesBundled-0.22.0-win-x64.msix",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c/HermesBundled-0.22.0-win-x64.msix",
+          "license": "MIT",
+          "name": "windows-x86-64",
+          "sha256sum": "add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c",
+          "status": 2,
+          "update_description": "Initial release. Assign tasks in plain language across web research, file operations, shell commands, and multi-agent workflows. Features persistent memory across sessions and reusable skill creation.",
+          "update_time": 1785299035
+        },
+        {
+          "app_size": 1555570514,
+          "app_type": "desktop",
+          "app_version": "v0.22.0",
+          "auther": "NousResearch",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/19758d8b06310f0c42687152a27b4502469275f6a8edbcba46f4121eea86a465/Hermes-Agent-author.png",
+          "blob": "desktop-releases/b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91/HermesBundled-0.22.0-mac-arm64.dmg",
+          "blob_path": "aibox-app/blobs/desktop-releases/b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91/HermesBundled-0.22.0-mac-arm64.dmg",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91/HermesBundled-0.22.0-mac-arm64.dmg",
+          "license": "MIT",
+          "name": "darwin-arm64",
+          "sha256sum": "b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91",
+          "status": 2,
+          "update_description": "Initial release. Assign tasks in plain language across web research, file operations, shell commands, and multi-agent workflows. Features persistent memory across sessions and reusable skill creation.",
+          "update_time": 1785299035
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/8c51b6bbb9d2aaa591d92559767d8a6b0c76d2610f899e6f0b3ad8f7064bef64/Hermes-Agent_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 109
+    },
+    {
+      "app_desc": "A self-hosted chat interface for managing and switching between multiple AI models in one place. Upload documents to ground responses in your own files, organize conversations, and extend functionality with community-built tools and plugins.",
+      "app_id": "wa-openwebui",
+      "app_name": "Open WebUI",
+      "built_in_sort_by_id": 8,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/OpenWebUI/OpenWebUI.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/OpenWebUI/OpenWebUI2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Open-WebUI.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 4826879300,
+          "app_type": "browser",
+          "app_version": "v0.18",
+          "auther": "open-webui",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/Open-WebUI-author.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "BSD 3-Clause",
+          "name": "web",
+          "sha256sum": "",
+          "status": 0,
+          "update_description": "Image generation is preconfigured with Tiiny's API, so no manual setup is needed. The model sends a confirmation card before answering if key details are missing. Uploaded Word and PowerPoint files keep their original layout in preview. Include upstream stability and security fixes.",
+          "update_time": 1795847400
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/Open-WebUI_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 45
+    },
+    {
+      "app_desc": "A self-hosted AI workspace that brings chat, agents, deep research, documents, email, notes, and calendar into one place. Agents can use tools, MCP, files, shell commands, and skills with persistent memory. Deep Research runs multi-step web research with source reading and report generation, Compare runs blind side-by-side model tests, and the Cookbook gives hardware-aware model recommendations.",
+      "app_id": "wa-odysseus",
+      "app_name": "Odysseus",
+      "built_in_sort_by_id": 16,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/Odysseus/Odysseus.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/Odysseus/Odysseus2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Odysseus.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 923914758,
+          "app_type": "browser",
+          "app_version": "v1.0",
+          "auther": "odysseus-dev",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/Odysseus-author.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "AGPL 3.0",
+          "name": "web",
+          "sha256sum": "",
+          "status": 0,
+          "update_description": "First integration with Tiiny. Odysseus's Chat, Agents, Deep Research, and Compare modules can now call the models running on your Tiiny directly.",
+          "update_time": 1787144571
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/Odysseus_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 22
+    },
+    {
+      "app_desc": "An open source AI software development platform that lets agents write and modify code, run commands, manage files, debug issues, and complete development tasks using your preferred AI model.",
+      "app_id": "wa-openhands",
+      "app_name": "OpenHands",
+      "built_in_sort_by_id": 13,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/OpenHands/OpenHands.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/OpenHands/OpenHands2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/OpenHands.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 1685290271,
+          "app_type": "browser",
+          "app_version": "v1.12.1",
+          "auther": "OpenHands",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/OpenHands-author.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "MIT",
+          "name": "web",
+          "sha256sum": "",
+          "status": 0,
+          "update_description": "Initial release. Assign software development tasks to an AI agent that can edit code, run shell commands, manage files, investigate errors, and validate its work in an isolated workspace.",
+          "update_time": 1786513592
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/OpenHands_small.png",
+      "tags": [
+        "Developer"
+      ],
+      "total_likes": 13
+    },
+    {
+      "app_desc": "OpenClaw is an autonomous AI agent you control through the messaging apps you already use. Send it a task in WhatsApp, Telegram, or Discord, and it executes: browser automation, file operations, shell commands, and scheduled jobs. No separate interface required.",
+      "app_id": "Openclaw",
+      "app_name": "OpenClaw",
+      "built_in_sort_by_id": 4,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/83842cf9ec90b0d762d63a988103254cbf7cdbec4009505e78ce1cc277169400/openclaw.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c118269d9ec2b55456baa980f8a80dea4a22bab8944582c4ef6cd07798f8e041/openclaw2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/a8c96d839e84340e1e4aac427e910bbf328ace6a5145b5dab566a3105b8539cf/Openclaw.png",
+      "is_built_in": false,
+      "jump_url": "\"\"",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 69209,
+          "app_type": "desktop",
+          "app_version": "v2026.9.9",
+          "auther": "openclaw",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/42ecb287e60d8041d7ea32467191ec9a5727091c8b2c5f435544458cf36b9d57/Openclaw-author.png",
+          "blob": "desktop-releases/efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648/openclaw-darwin-arm64-v2026.9.9.sh",
+          "blob_path": "aibox-app/blobs/desktop-releases/efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648/openclaw-darwin-arm64-v2026.9.9.sh",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648/openclaw-darwin-arm64-v2026.9.9.sh",
+          "license": "MIT",
+          "name": "darwin-arm64",
+          "sha256sum": "efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648",
+          "status": 0,
+          "update_description": "Sets up a dedicated OpenClaw Gateway for TiinyOS. It stops automatically when TiinyOS closes and runs independently of any existing OpenClaw setup.\nInstallation directory: ~/.tiinyai/desktop-agents/Openclaw/install/ ",
+          "update_time": 1785464340
+        },
+        {
+          "app_size": 96544,
+          "app_type": "desktop",
+          "app_version": "v2026.9.9",
+          "auther": "openclaw",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/42ecb287e60d8041d7ea32467191ec9a5727091c8b2c5f435544458cf36b9d57/Openclaw-author.png",
+          "blob": "desktop-releases/d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a/openclaw-windows-x86-64-v2026.9.9.ps1",
+          "blob_path": "aibox-app/blobs/desktop-releases/d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a/openclaw-windows-x86-64-v2026.9.9.ps1",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a/openclaw-windows-x86-64-v2026.9.9.ps1",
+          "license": "MIT",
+          "name": "windows-x86-64",
+          "sha256sum": "d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a",
+          "status": 0,
+          "update_description": "Sets up a dedicated OpenClaw Gateway for TiinyOS. It stops automatically when TiinyOS closes and runs independently of any existing OpenClaw setup.\nInstallation directory: ~/.tiinyai/desktop-agents/Openclaw/install/ ",
+          "update_time": 1785464340
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/a8c96d839e84340e1e4aac427e910bbf328ace6a5145b5dab566a3105b8539cf/Openclaw_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 40
+    },
+    {
+      "app_desc": "Describe the music you want in plain language, and TiinyMusic writes the lyrics and generates a full track. Choose from multiple music models, including SongGeneration, AceStep, and YuE2, and pick vocal or instrumental. Edit any part of a track without redoing the whole song, remix songs with new styles or lyrics, and favorite the tracks you love.",
+      "app_id": "wa-tiinymusic",
+      "app_name": "TiinyMusic",
+      "built_in_sort_by_id": 7,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B",
+        "tencent/SongGeneration-v2-large"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/28a2683035364ab29334e78432475a3293408109dc2d0551ba421328a898ea16.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/82c914ddfce26a94bbd4be17c3f046589cc928ac2ff45ae93432f8dcc10ec42d.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/7cdda54db81fe6cb8c7ae0c5d28678591c9049f53fffe7f86376fd83ba8d9d81.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/2ba8cfd1a0ec17ef7332f610ebd26de87715afdd25a61c9e6368418e5c7fcb21.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/4b073968e8f220568795f28d001a4d0708c6df8e73db6633ea5d269de6be550f.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/tiiny-music.png",
+      "is_built_in": true,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text",
+        "Music Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 225027548,
+          "app_type": "browser",
+          "app_version": "v1.1.6",
+          "auther": "Tiiny",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/tiiny-music-author.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "Proprietary",
+          "name": "web",
+          "sha256sum": "",
+          "status": 2,
+          "update_description": "Choose from more music models, including AceStep and YuE2, and set the track length before you generate. Edit any part of a track without redoing the whole song, remix songs with new styles or lyrics, and favorite the tracks you love.",
+          "update_time": 1795609195
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/tiiny-music_small.png",
+      "tags": [
+        "Creation"
+      ],
+      "total_likes": 15
+    },
+    {
+      "app_desc": "Create detailed, character driven conversations with text generation models. SillyTavern lets you configure prompts, personas, character cards, lore, and group chats in one customizable interface. Connect models available on Tiiny, attach documents for retrieval, and extend conversations with image generation, speech, translation, and community extensions.",
+      "app_id": "wa-sillytavern",
+      "app_name": "SillyTavern",
+      "built_in_sort_by_id": 6,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://files.tiinycdn.com/aibox-app/blobs/pictures/SillyTavern/SillyTavern-1.png"
+      ],
+      "icon": "https://files.tiinycdn.com/aibox-app/blobs/agent_store/SillyTavern.png",
+      "is_built_in": true,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 210461695,
+          "app_type": "browser",
+          "app_version": "v1.15.0",
+          "auther": "SillyTavern",
+          "auther_avator": "https://files.tiinycdn.com/aibox-app/blobs/icon/SillyTavern-dev.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "AGPL-3.0",
+          "name": "web",
+          "sha256sum": "",
+          "status": 2,
+          "update_description": "Initial release. Create character and group chats with configurable prompts, personas, character cards, World Info, document retrieval, and interface customization. Supports text, image, and speech models through the built in web interface.",
+          "update_time": 1787304956
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://files.tiinycdn.com/aibox-app/blobs/agent_list/SillyTavern.png",
+      "tags": [
+        "Entertainment"
+      ],
+      "total_likes": 27
+    },
+    {
+      "app_desc": "AutoGPT is a platform for building, deploying, and running autonomous AI agents. Describe a goal in plain language, and it breaks the task down into a step-by-step plan built from connected blocks, then builds and runs the agent once you confirm. Agents can also run continuously and respond to external triggers. ",
+      "app_id": "wa-autogpt",
+      "app_name": "AutoGPT",
+      "built_in_sort_by_id": 17,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/241088928804bc4c7f78076441b7c6300072df8b9a4e889cfc424b5b01118a67.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/8595fa089aa5f2e2c98ac9521f1375712dbabdef25d40def8c6e6b498bc1a027.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/733e694937c2c43ce85f8189dbc2c5862df50b91144254a0ade65d51d2c6eed1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/22963e48c9e01223f1ba10432ae31d336a9a5753bb5b71446f3809e245f015a8.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Autogpt.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 1813524271,
+          "app_type": "browser",
+          "app_version": "v0.11.1-0.11",
+          "auther": "Significant-Gravitas",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/Autogpt-author.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "MIT",
+          "name": "web",
+          "sha256sum": "",
+          "status": 0,
+          "update_description": "Hire Experts, AI specialists with their own chats, memory, and tools, and set up routines that run on a schedule. Run skills as slash commands in chat, and hand off subtasks that work in the background and report back when done.",
+          "update_time": 1794883572
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/Autogpt_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 21
+    },
+    {
+      "app_desc": "Build AI chatbots,agents,and automated workflows using a visual drag-and-drop interface. Upload documents to create a knowledge base for RAG-powered responses,chain LLM calls and tools into multi-step pipelines,and publish the result as an API. No coding required to get started.",
+      "app_id": "wa-dify",
+      "app_name": "Dify",
+      "built_in_sort_by_id": 14,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/dify/dify_detail_1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/dify/dify_detail_2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Dify.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 2231100435,
+          "app_type": "browser",
+          "app_version": "0.10",
+          "auther": "langgenius",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/Dify-author.png",
+          "blob": "",
+          "blob_path": "aibox-app/blobs/",
+          "blob_url": "",
+          "license": "Apache-2.0",
+          "name": "web",
+          "sha256sum": "",
+          "status": 2,
+          "update_description": "Initial release. Build AI chatbots, agents, and automated workflows using a drag-and-drop interface. Upload documents for RAG-powered responses and publish pipelines as APIs. No coding required to get started.",
+          "update_time": 1793793229
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/Dify_small.png",
+      "tags": [
+        "Workflows"
+      ],
+      "total_likes": 24
+    },
+    {
+      "app_desc": "Pi is a minimal, extensible terminal coding agent. It reads your project, edits files, and runs commands, while extensions, skills, and themes let you adapt the harness to your workflow, or you can simply ask Pi to customize itself on the fly. It supports 15+ model providers with mid-session switching, plus tree-structured session history you can branch and share.",
+      "app_id": "pi",
+      "app_name": "Pi",
+      "built_in_sort_by_id": 12,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/fe2daefdb057922aa717e465954a02836c14568c430d3c41bfd1efc07cb2a37c/Pi1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/02b256f701d4d2eb7eebc01b14f59152964e2ff0bfb6e76b98687d841feb1db3/Pi2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/1bea9fa84139a928bb2361d3c4052732fdf99620e4142222d6ff5655d5adfc44/Pi.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 31029214,
+          "app_version": "v1.1.0",
+          "auther": "Earendil Works",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5958fa5d805c67add197ea2358df8be49bab188334d0619789714e2d2bad30a0/Pi-author.png",
+          "blob": "desktop-releases/3455b13de35c15a5893cdebc922678199e90a7ce99b06cbc23f37860e90d63c7/pi-darwin-arm64-v1.1.0.tar.gz",
+          "blob_path": "aibox-app/blobs/desktop-releases/3455b13de35c15a5893cdebc922678199e90a7ce99b06cbc23f37860e90d63c7/pi-darwin-arm64-v1.1.0.tar.gz",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3455b13de35c15a5893cdebc922678199e90a7ce99b06cbc23f37860e90d63c7/pi-darwin-arm64-v1.1.0.tar.gz",
+          "license": "MIT",
+          "name": "darwin-arm64",
+          "sha256sum": "3455b13de35c15a5893cdebc922678199e90a7ce99b06cbc23f37860e90d63c7",
+          "status": 0,
+          "update_description": "Initial release. Use Pi as a minimal, extensible coding agent directly from your terminal. It can read and edit project files, run commands, switch between supported models, and adapt to your workflow through extensions, skills, themes, and branchable session history.",
+          "update_time": 1791877618
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c4be9e78445dac4e8cd2b5b9b44810a6a1ccd289821abe877062ef6c3bf71ba4/Pi_small.png",
+      "tags": [
+        "Developer"
+      ],
+      "total_likes": 10
+    },
+    {
+      "app_desc": "Goose is a general-purpose AI agent that runs natively on your machine instead of through the cloud. It installs, executes, edits, and tests code, and takes on research, writing, automation, and data analysis tasks beyond coding. Connect it to any of 15+ LLM providers and extend it with 70+ tools through the Model Context Protocol.",
+      "app_id": "goose",
+      "app_name": "Goose",
+      "built_in_sort_by_id": 10,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/66db9708edbc162ec43b26c9080756c1281524aee08d56ffedcd9f8456e6cc80/Goose1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/239d065a2d70259de65cd7e627460888b1ac73e71d3ebed9473c75775e87bcac/Goose2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5ca63807745c6af76ab54d15ed621b071928a4cc0b64ca83d9396cc7ce5d53b0/Goose.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 208684969,
+          "app_type": "desktop",
+          "app_version": "v1.54.0",
+          "auther": "aaif-goose",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/cc6ffc170111f05c69ab8a44aef389422b6e6a93998929ba84b757f294e6fc56/Goose-author.png",
+          "blob": "desktop-releases/062d9b63a06ddbdf747b1bb7370341faeddab1bd973116f185b2a782cc406082/goose-darwin-arm64-v1.54.0.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/062d9b63a06ddbdf747b1bb7370341faeddab1bd973116f185b2a782cc406082/goose-darwin-arm64-v1.54.0.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/062d9b63a06ddbdf747b1bb7370341faeddab1bd973116f185b2a782cc406082/goose-darwin-arm64-v1.54.0.zip",
+          "license": "Apache-2.0",
+          "name": "darwin-arm64",
+          "sha256sum": "062d9b63a06ddbdf747b1bb7370341faeddab1bd973116f185b2a782cc406082",
+          "status": 0,
+          "update_description": "Initial release. Goose can now use the models running on your Tiiny as its LLM provider, letting it install, edit, and test code, run research and automation tasks, and connect to MCP extensions entirely on-device.",
+          "update_time": 1791877618
+        },
+        {
+          "app_size": 247217050,
+          "app_type": "desktop",
+          "app_version": "v1.54.0",
+          "auther": "aaif-goose",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/cc6ffc170111f05c69ab8a44aef389422b6e6a93998929ba84b757f294e6fc56/Goose-author.png",
+          "blob": "desktop-releases/7b589969d0319c64c29554c4fa0b6de46a9065785d54d18151d85de78762aa4e/goose-windows-x64-v1.54.0.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/7b589969d0319c64c29554c4fa0b6de46a9065785d54d18151d85de78762aa4e/goose-windows-x64-v1.54.0.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7b589969d0319c64c29554c4fa0b6de46a9065785d54d18151d85de78762aa4e/goose-windows-x64-v1.54.0.zip",
+          "license": "Apache-2.0",
+          "name": "windows-x86-64",
+          "sha256sum": "7b589969d0319c64c29554c4fa0b6de46a9065785d54d18151d85de78762aa4e",
+          "status": 0,
+          "update_description": "Initial release. Goose can now use the models running on your Tiiny as its LLM provider, letting it install, edit, and test code, run research and automation tasks, and connect to MCP extensions entirely on-device.",
+          "update_time": 1791877618
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/4acc54cceefe361c747c3aa4761f79a1f9fe22205270b55afd0e6cca4ebb403c/Goose_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 8
+    },
+    {
+      "app_desc": "DeepSeek Harness is an open-source agent framework where every feature, from model providers to tools, is installed as a plugin. Launch it from the terminal to open a local web interface for building, configuring, and running agents, connect external tools through the MCP registry, and extend it with custom plugins.",
+      "app_id": "wa-deepseekharness",
+      "app_name": "DeepSeek Harness",
+      "built_in_sort_by_id": 11,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/deepseekharness/deepseekharness1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/deepseekharness/deepseekharness2.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/deepseekharness.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 907583024,
+          "app_type": "browser",
+          "app_version": "v0.2.2-rc.3-4",
+          "auther": "deepseek-ai",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/deepseekharness-author.png",
+          "blob": "",
+          "license": "MIT",
+          "name": "web",
+          "sha256sum": "",
+          "status": 2,
+          "update_description": "Create named subagents that delegate to their own subagents, and review code changes in a separate Git worktree so your main project stays untouched. You can also quote past messages in new prompts and copy entire conversations as Markdown.",
+          "update_time": 1794898842
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/deepseekharness_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 27
+    },
+    {
+      "app_desc": "Cline is an open-source AI coding agent packaged as a standalone desktop app. Point it at a folder and it reads, edits, and runs your code, with checkpoints to rewind any step. Schedule recurring jobs and extend it with skills, plugins, and MCP servers, available for macOS and Windows. Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
+      "app_id": "cline",
+      "app_name": "Cline",
+      "built_in_sort_by_id": 19,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d1baaf6ee135a2a9174a9548a7c0deb5fa70cae74a02544d3c17a4be2734c53a/cline_1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/108b3f30042c1a7047d87f7f318bd7b0e607383c9551933fa609353c955dff29/cline_2.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/f26d63e917e35bd6bb4818a9ab96ad9268e32ebbadef61c0fda6b9bcc7c106f1/cline_3.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/a1dcad6b635874bbec3b8f4eef8f1852cf21fb7f2624db19fd63256505e492cb/Cline.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 194606032,
+          "app_type": "Desktop",
+          "app_version": "v0.0.48",
+          "auther": "cline",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/a1dcad6b635874bbec3b8f4eef8f1852cf21fb7f2624db19fd63256505e492cb/Cline-author.png",
+          "blob": "desktop-releases/1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775/Cline_0.0.48_universal.dmg",
+          "blob_path": "aibox-app/blobs/desktop-releases/1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775/Cline_0.0.48_universal.dmg",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775/Cline_0.0.48_universal.dmg",
+          "license": "Apache-2.0",
+          "name": "darwin-arm64",
+          "sha256sum": "1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775",
+          "status": 0,
+          "update_description": "Initial release. Cline can now use the models running on your Tiiny, letting it read, edit, and run code in your project folders, schedule recurring jobs, and connect to MCP servers entirely on-device.",
+          "update_time": 1792479473
+        },
+        {
+          "app_size": 121376560,
+          "app_type": "Desktop",
+          "app_version": "v0.0.48",
+          "auther": "cline",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/a1dcad6b635874bbec3b8f4eef8f1852cf21fb7f2624db19fd63256505e492cb/Cline-author.png",
+          "blob": "desktop-releases/51dcc35b1c9f59fff8310ada9e888f465b667bd07a09036e88b61d83dab82901/Cline_0.0.48_x64-setup.exe",
+          "blob_path": "aibox-app/blobs/desktop-releases/51dcc35b1c9f59fff8310ada9e888f465b667bd07a09036e88b61d83dab82901/Cline_0.0.48_x64-setup.exe",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/51dcc35b1c9f59fff8310ada9e888f465b667bd07a09036e88b61d83dab82901/Cline_0.0.48_x64-setup.exe",
+          "license": "Apache-2.0",
+          "name": "windows-x86-64",
+          "sha256sum": "51dcc35b1c9f59fff8310ada9e888f465b667bd07a09036e88b61d83dab82901",
+          "status": 0,
+          "update_description": "Initial release. Cline can now use the models running on your Tiiny, letting it read, edit, and run code in your project folders, schedule recurring jobs, and connect to MCP servers entirely on-device.",
+          "update_time": 1792479473
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/ce2a8194b4548786f98dc5f645101e03282203fa007d9d9ef536caa8aa25042c/Cline_small.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 11
+    },
+    {
+      "app_desc": "TiinyImage is an image generation and editing studio that runs entirely on your Tiiny. Write a prompt, pick a model, and choose from seven aspect ratios at up to 2K resolution. Remove backgrounds or objects, upscale, or fill regions with image-input models, then search, filter, and batch-download everything from a gallery. Runs as a web app in your browser.",
+      "app_id": "wa-tiinyvisuals",
+      "app_name": "TiinyImage",
+      "built_in_sort_by_id": 9,
+      "categories": [
+        "Trend",
+        "Work",
+        "Play",
+        "Develop",
+        "Category"
+      ],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen-Image-2.1"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/f508433927593a59334b2b41ff28172d6d5b238af123046ce2273bdc784c169a.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/cac5c25fb8e72ed963c6e6252436570c3602cdc527bc57faf71bf0f6301f5ecd.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/66bb548c912120ae8ecb702accc56c0657e5c4903717c3e13ae879147af982e5.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/d9445cef0172ac3e9a0a4d3664e84afbfb66baec866d51d63af31e184846cb86.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/fcc29a6f9a3c91ddd069df8b2fdb51dfcd9a6131f481c5da9754ec21c049e416.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/TiinyImage.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text-to-Image"
+      ],
+      "platforms": [
+        {
+          "app_size": 269472746,
+          "app_version": "v1.1.2",
+          "auther": "Tiiny",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/tiiny-music-author.png",
+          "blob": "",
+          "license": "Proprietary",
+          "name": "web",
+          "sha256sum": "",
+          "status": 0,
+          "update_description": "Enhance your prompt in one click, or start from preset prompts and styles. Edit any image right from its detail page, from removing the background to expanding the canvas, and favorite your best images to find them fast.",
+          "update_time": 1795612164
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/TiinyImage_small.png",
+      "tags": [
+        "Creation"
+      ],
+      "total_likes": 34
+    },
+    {
+      "app_desc": "TradingAgents is a multi-agent framework for stock market research and trading analysis. It decomposes analysis into specialized roles (fundamentals, sentiment, news, and technical), then aggregates their outputs into a trading decision. It is built for research use, not as financial advice. Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
+      "app_id": "tradingAgents",
+      "app_name": "TradingAgents",
+      "built_in_sort_by_id": 25,
+      "categories": [],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/82ece9c8a03b34f378f3657b070edfc81c16ae035b1bbc9320052b226eb13fcf/82ece9c8a03b34f378f3657b070edfc81c16ae035b1bbc9320052b226eb13fcf.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/936be9b2e4c2ffea6598510ba20ceb840387d4343fabf1302ec5471f2bc5e784/936be9b2e4c2ffea6598510ba20ceb840387d4343fabf1302ec5471f2bc5e784.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/968112616888b4a61bcef9fe6002065d39bd97633ccc694ca20c5b3d2c7d4729/968112616888b4a61bcef9fe6002065d39bd97633ccc694ca20c5b3d2c7d4729.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/b445c0b34a695504cac0bc14c90316695d4a28940ea6ee69abde31673055927b/b445c0b34a695504cac0bc14c90316695d4a28940ea6ee69abde31673055927b.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 244728,
+          "app_type": "Terminal",
+          "app_version": "v0.7.1",
+          "auther": "TauricResearch",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/0257a7ee08a8dfcea640d885c35c9351c71da1663e9f4127ee1a4c319078a904/TradingAgents-author.png",
+          "blob": "desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "blob_path": "aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "license": "Apache-2.0",
+          "name": "darwin-arm64",
+          "sha256sum": "db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382",
+          "status": 0,
+          "update_description": "Initial release. Run the full analyst team, including fundamentals, sentiment, news, and technical roles, on the models running on your Tiiny. Your tickers, positions, and research notes never leave the device.",
+          "update_time": 1794365261
+        },
+        {
+          "app_size": 244728,
+          "app_type": "Terminal",
+          "app_version": "v0.7.1",
+          "auther": "TauricResearch",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/0257a7ee08a8dfcea640d885c35c9351c71da1663e9f4127ee1a4c319078a904/TradingAgents-author.png",
+          "blob": "desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "blob_path": "aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "license": "Apache-2.0",
+          "name": "windows-x86-64",
+          "sha256sum": "db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382",
+          "status": 0,
+          "update_description": "Initial release. Run the full analyst team, including fundamentals, sentiment, news, and technical roles, on the models running on your Tiiny. Your tickers, positions, and research notes never leave the device.",
+          "update_time": 1794365261
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/03c1e9db3ef55ea09609a217984960600e724070b51de3f62891fff593bce77b/03c1e9db3ef55ea09609a217984960600e724070b51de3f62891fff593bce77b.png",
+      "tags": [
+        "Data Analysis"
+      ],
+      "total_likes": 15
+    },
+    {
+      "app_desc": "omp is a terminal coding agent built on Pi, with the IDE wired in. It edits code through language servers so renames update every import, drives debuggers, runs Python and JavaScript in persistent cells, and dispatches parallel subagents. Use it as an interactive TUI, a one-shot command, or through ACP inside your editor, with memory that carries across sessions.  Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
+      "app_id": "ohMyPi",
+      "app_name": "omp",
+      "built_in_sort_by_id": 26,
+      "categories": [],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/8a75f0ce86c4c778373ad3e6a7a5b9dfc2db9a996aa6fdb685cf55e8c7676246/8a75f0ce86c4c778373ad3e6a7a5b9dfc2db9a996aa6fdb685cf55e8c7676246.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/ca13881d3781e1531fe675bd3d309fbab1dabef8e58ba08e0465c2756a96dd8a/ca13881d3781e1531fe675bd3d309fbab1dabef8e58ba08e0465c2756a96dd8a.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c9273196660076c6d4a16af5115820986abceff7bb53036ee557d930ec01c94a/c9273196660076c6d4a16af5115820986abceff7bb53036ee557d930ec01c94a.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/9a03186914ec902ec8fc0327a51421b381c73787877de5ffdbc67427be15b562/9a03186914ec902ec8fc0327a51421b381c73787877de5ffdbc67427be15b562.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 215642256,
+          "app_type": "Terminal",
+          "app_version": "v18.16.0",
+          "auther": "can1357",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/199e9ffc5404e0527376205d722aa62037e35e022fb097e44dda3ef47bb99299/omp-author.png",
+          "blob": "desktop-releases/d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e/omp-darwin-arm64",
+          "blob_path": "aibox-app/blobs/desktop-releases/d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e/omp-darwin-arm64",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e/omp-darwin-arm64",
+          "license": "MIT",
+          "name": "darwin-arm64",
+          "sha256sum": "d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e",
+          "status": 0,
+          "update_description": "Initial release. omp now uses the models running on your Tiiny through an OpenAI-compatible endpoint, letting it edit code with LSP awareness, debug, run code cells, and coordinate subagents entirely on-device.",
+          "update_time": 1794365261
+        },
+        {
+          "app_size": 243591168,
+          "app_type": "Terminal",
+          "app_version": "v18.16.0",
+          "auther": "can1357",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/199e9ffc5404e0527376205d722aa62037e35e022fb097e44dda3ef47bb99299/omp-author.png",
+          "blob": "desktop-releases/c249a9ed0a57c748fb1247d8ee9e2d0fe1b13229266ce74d8810a76a591e21fc/omp-windows-x64.exe",
+          "blob_path": "aibox-app/blobs/desktop-releases/c249a9ed0a57c748fb1247d8ee9e2d0fe1b13229266ce74d8810a76a591e21fc/omp-windows-x64.exe",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c249a9ed0a57c748fb1247d8ee9e2d0fe1b13229266ce74d8810a76a591e21fc/omp-windows-x64.exe",
+          "license": "MIT",
+          "name": "windows-x86-64",
+          "sha256sum": "c249a9ed0a57c748fb1247d8ee9e2d0fe1b13229266ce74d8810a76a591e21fc",
+          "status": 0,
+          "update_description": "Initial release. omp now uses the models running on your Tiiny through an OpenAI-compatible endpoint, letting it edit code with LSP awareness, debug, run code cells, and coordinate subagents entirely on-device.",
+          "update_time": 1794365261
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5027f04f0eda0d6a043bbd20309e56797b9498229fae646d9ed2a9067ba24931/5027f04f0eda0d6a043bbd20309e56797b9498229fae646d9ed2a9067ba24931.png",
+      "tags": [
+        "Developer"
+      ],
+      "total_likes": 4
+    },
+    {
+      "app_desc": "Craft Anything studies how an existing website, desktop app, or game works, then has a coding agent build your own version of it. Its 300+ inspection tools analyze layout, style, and behavior, compare the new build against the original, and refine it step by step. Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
+      "app_id": "CraftAnything",
+      "app_name": "Craft Anything",
+      "built_in_sort_by_id": 30,
+      "categories": [],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5aa683f1d33cd985f596562c4a438544a4be17602c4d665a24a3a79bf24a2eef/5aa683f1d33cd985f596562c4a438544a4be17602c4d665a24a3a79bf24a2eef.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5deb78f5e3556c55192a7637088add408a773584bc0b4ab52747dfadf5bddd6b/5deb78f5e3556c55192a7637088add408a773584bc0b4ab52747dfadf5bddd6b.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7c4adcc19a3ab2646f4cda5682e526339608af97763d5b2c07ff16ab0a4be0de/7c4adcc19a3ab2646f4cda5682e526339608af97763d5b2c07ff16ab0a4be0de.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/735fede761bf4c6c776a9a772b1ef2982861e3e7cdbf45649191b695a5927559/735fede761bf4c6c776a9a772b1ef2982861e3e7cdbf45649191b695a5927559.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 133747537,
+          "app_version": "v0.6.0",
+          "auther": "storytold",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bacf27769dca2a70cfeecb1a213620d98bd26c1b63aaf55153b609cf00bd50e8/CraftAnything.png",
+          "blob": "desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "blob_path": "aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "license": "MIT / Apache-2.0",
+          "name": "darwin-arm64",
+          "sha256sum": "c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5",
+          "status": 0,
+          "update_description": "Initial release. Explore websites, apps, games, and files to understand how they work. Inspect visual layouts and behavior, or use Deep mode to examine code and resources. Review the evidence behind findings and ask focused questions about the software’s structure and functionality.",
+          "update_time": 1794549600
+        },
+        {
+          "app_size": 133747537,
+          "app_version": "v0.6.0",
+          "auther": "storytold",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bacf27769dca2a70cfeecb1a213620d98bd26c1b63aaf55153b609cf00bd50e8/CraftAnything.png",
+          "blob": "desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "blob_path": "aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "license": "MIT / Apache-2.0",
+          "name": "darwin-x64",
+          "sha256sum": "c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5",
+          "status": 0,
+          "update_description": "Initial release. Explore websites, apps, games, and files to understand how they work. Inspect visual layouts and behavior, or use Deep mode to examine code and resources. Review the evidence behind findings and ask focused questions about the software’s structure and functionality.",
+          "update_time": 1794549600
+        },
+        {
+          "app_size": 68999152,
+          "app_version": "v0.6.0",
+          "auther": "storytold",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bacf27769dca2a70cfeecb1a213620d98bd26c1b63aaf55153b609cf00bd50e8/CraftAnything.png",
+          "blob": "desktop-releases/c8ce6eded503b17f5995e2e3b75fafd52c62d71f014ce2ebc6da7ccb4542a12f/craft-anything-0.6.0-windows-x64-portable.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/c8ce6eded503b17f5995e2e3b75fafd52c62d71f014ce2ebc6da7ccb4542a12f/craft-anything-0.6.0-windows-x64-portable.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c8ce6eded503b17f5995e2e3b75fafd52c62d71f014ce2ebc6da7ccb4542a12f/craft-anything-0.6.0-windows-x64-portable.zip",
+          "license": "MIT / Apache-2.0",
+          "name": "windows-x86-64",
+          "sha256sum": "c8ce6eded503b17f5995e2e3b75fafd52c62d71f014ce2ebc6da7ccb4542a12f",
+          "status": 0,
+          "update_description": "Initial release. Explore websites, apps, games, and files to understand how they work. Inspect visual layouts and behavior, or use Deep mode to examine code and resources. Review the evidence behind findings and ask focused questions about the software’s structure and functionality.",
+          "update_time": 1794549660
+        },
+        {
+          "app_size": 65960327,
+          "app_version": "v0.6.0",
+          "auther": "storytold",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bacf27769dca2a70cfeecb1a213620d98bd26c1b63aaf55153b609cf00bd50e8/CraftAnything.png",
+          "blob": "desktop-releases/993d6fa6237b1ed548175f56d3f46e2bb29c2c61a490f8ceff8cb0ace7cfe1ce/craft-anything-0.6.0-windows-arm64-portable.zip",
+          "blob_path": "aibox-app/blobs/desktop-releases/993d6fa6237b1ed548175f56d3f46e2bb29c2c61a490f8ceff8cb0ace7cfe1ce/craft-anything-0.6.0-windows-arm64-portable.zip",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/993d6fa6237b1ed548175f56d3f46e2bb29c2c61a490f8ceff8cb0ace7cfe1ce/craft-anything-0.6.0-windows-arm64-portable.zip",
+          "license": "MIT / Apache-2.0",
+          "name": "windows-arm64",
+          "sha256sum": "993d6fa6237b1ed548175f56d3f46e2bb29c2c61a490f8ceff8cb0ace7cfe1ce",
+          "status": 0,
+          "update_description": "Initial release. Explore websites, apps, games, and files to understand how they work. Inspect visual layouts and behavior, or use Deep mode to examine code and resources. Review the evidence behind findings and ask focused questions about the software’s structure and functionality.",
+          "update_time": 1794549660
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/07220ca33032f512a0de7a6a04c6270ddb63242146191df35c18133034ed244e/07220ca33032f512a0de7a6a04c6270ddb63242146191df35c18133034ed244e.png",
+      "tags": [
+        "Developer"
+      ],
+      "total_likes": 20
+    },
+    {
+      "app_desc": "LearnHarness is an AI tutor that adapts lessons to what you know through questions, explanations, and practice. A persistent knowledge graph connects concepts and preserves your progress across sessions. Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
+      "app_id": "LearnHarness",
+      "app_name": "LearnHarness",
+      "built_in_sort_by_id": 32,
+      "categories": [],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/cf41418fe3b165d205769d9c9d25763c7a8dc384b5a6456079846eac93de5b68/cf41418fe3b165d205769d9c9d25763c7a8dc384b5a6456079846eac93de5b68.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/cf41418fe3b165d205769d9c9d25763c7a8dc384b5a6456079846eac93de5b68/cf41418fe3b165d205769d9c9d25763c7a8dc384b5a6456079846eac93de5b68.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3d84f376069149985d3f100878429925754bf901a2c21880716a8570795c75fe/3d84f376069149985d3f100878429925754bf901a2c21880716a8570795c75fe.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/78263ba108da07149dcc35ebf3bf6032e06da9187998271d606b676c3b9f1f3e/78263ba108da07149dcc35ebf3bf6032e06da9187998271d606b676c3b9f1f3e.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 174481463,
+          "app_version": "v0.5.0",
+          "auther": "amosblomqvist",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/13e532d05e33e7b4d00e6a2221aabcdc982b87f9117d0a80ddd44300db8dfba3/LearnHarness.png",
+          "blob": "desktop-releases/2ed64307a014702c6a5b8935c4581e20593081e1d9a5910afd6bf8e7876a287b/LearnHarness-0.5.0-arm64.dmg",
+          "blob_path": "aibox-app/blobs/desktop-releases/2ed64307a014702c6a5b8935c4581e20593081e1d9a5910afd6bf8e7876a287b/LearnHarness-0.5.0-arm64.dmg",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/2ed64307a014702c6a5b8935c4581e20593081e1d9a5910afd6bf8e7876a287b/LearnHarness-0.5.0-arm64.dmg",
+          "license": "Apache-3.0",
+          "name": "darwin-arm64",
+          "sha256sum": "2ed64307a014702c6a5b8935c4581e20593081e1d9a5910afd6bf8e7876a287b",
+          "status": 0,
+          "update_description": "Initial release. Plan a course from what you already know, learn through guided questions, explanations, and practice, and build a knowledge graph that carries across sessions, with the models running on your Tiiny.",
+          "update_time": 1794550020
+        },
+        {
+          "app_size": 165298565,
+          "app_version": "v0.5.0",
+          "auther": "amosblomqvist",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/13e532d05e33e7b4d00e6a2221aabcdc982b87f9117d0a80ddd44300db8dfba3/LearnHarness.png",
+          "blob": "desktop-releases/26d15911f12f9ba72476c3efe54a6547412a14b7ff14acec3f6d4b30012bbde4/LearnHarness-0.5.0-x64-setup.exe",
+          "blob_path": "aibox-app/blobs/desktop-releases/26d15911f12f9ba72476c3efe54a6547412a14b7ff14acec3f6d4b30012bbde4/LearnHarness-0.5.0-x64-setup.exe",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/26d15911f12f9ba72476c3efe54a6547412a14b7ff14acec3f6d4b30012bbde4/LearnHarness-0.5.0-x64-setup.exe",
+          "license": "Apache-3.0",
+          "name": "windows-x86-64",
+          "sha256sum": "26d15911f12f9ba72476c3efe54a6547412a14b7ff14acec3f6d4b30012bbde4",
+          "status": 0,
+          "update_description": "Initial release. Plan a course from what you already know, learn through guided questions, explanations, and practice, and build a knowledge graph that carries across sessions, with the models running on your Tiiny.",
+          "update_time": 1794550020
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/cc5c92c803f2740705aa99bdb92e6310aa148a9bf28529853d85ec7f7b4aa5bf/cc5c92c803f2740705aa99bdb92e6310aa148a9bf28529853d85ec7f7b4aa5bf.png",
+      "tags": [
+        "Assistants"
+      ],
+      "total_likes": 10
+    },
+    {
+      "app_desc": "GenOffice is an open-source AI office suite for Word, Excel, PowerPoint, PDF, Markdown, and HTML files. Its built-in agent edits documents as tracked changes, adds live formulas to sheets, generates slides and web pages from a prompt, and answers questions across your files with citations. Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
+      "app_id": "genoffice",
+      "app_name": "GenOffice",
+      "built_in_sort_by_id": 31,
+      "categories": [],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/f19b4ad2ae53553546bf482d7eac292fb5c05958b7ae7310a33c45950ade6a83/f19b4ad2ae53553546bf482d7eac292fb5c05958b7ae7310a33c45950ade6a83.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/40d6891604cb2f6bd7a5a382c63121d926584c84ebcba6d96777fa77db9a5998/40d6891604cb2f6bd7a5a382c63121d926584c84ebcba6d96777fa77db9a5998.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/32adf8551749b5ffec2619e6a2de97cbdde0983dea56c3adc9a73d2f8f9d198f/32adf8551749b5ffec2619e6a2de97cbdde0983dea56c3adc9a73d2f8f9d198f.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/588d1ca46eaa07ed6410ab223f5b67b511adbe8a5e35f8ce154f0f3428a6753b/588d1ca46eaa07ed6410ab223f5b67b511adbe8a5e35f8ce154f0f3428a6753b.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/842b66ef8d7470773e85a93a88787f292eecb54563b78b65f474f74af8bf2d0e/842b66ef8d7470773e85a93a88787f292eecb54563b78b65f474f74af8bf2d0e.png",
+      "is_built_in": false,
+      "jump_url": "",
+      "model_type": [
+        "Text Generation",
+        "Image-Text-to-Text"
+      ],
+      "platforms": [
+        {
+          "app_size": 205050224,
+          "app_version": "v0.12.852",
+          "auther": "genspark-ai",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7cc39973ac4a75d2232307d589b6ad9cf7ee4eb446a215a93c6ed5a6082d6d61/genoffice.png",
+          "blob": "desktop-releases/7724ead484688d4bc061dbdfdf1326340b7fb8101c796d2760b2baf63721f52b/GenOffice-0.12.852-arm64.dmg",
+          "blob_path": "aibox-app/blobs/desktop-releases/7724ead484688d4bc061dbdfdf1326340b7fb8101c796d2760b2baf63721f52b/GenOffice-0.12.852-arm64.dmg",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7724ead484688d4bc061dbdfdf1326340b7fb8101c796d2760b2baf63721f52b/GenOffice-0.12.852-arm64.dmg",
+          "license": "Apache-2.0",
+          "name": "darwin-arm64",
+          "sha256sum": "7724ead484688d4bc061dbdfdf1326340b7fb8101c796d2760b2baf63721f52b",
+          "status": 0,
+          "update_description": "Initial release, with AI assistance powered by models running on your Tiiny. Draft documents, build spreadsheets with live formulas, and generate editable slides and web pages. Review AI edits, convert PDFs to Office files, and get answers from your documents with citations.",
+          "update_time": 1794551280
+        },
+        {
+          "app_size": 164843400,
+          "app_version": "v0.12.852",
+          "auther": "genspark-ai",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7cc39973ac4a75d2232307d589b6ad9cf7ee4eb446a215a93c6ed5a6082d6d61/genoffice.png",
+          "blob": "desktop-releases/403ffe05007ab2c55e668c1009e9957b64c0af9f679bd9ddf15060ddd8906a4d/GenOfficeSetup-v0.12.852-x64.exe",
+          "blob_path": "aibox-app/blobs/desktop-releases/403ffe05007ab2c55e668c1009e9957b64c0af9f679bd9ddf15060ddd8906a4d/GenOfficeSetup-v0.12.852-x64.exe",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/403ffe05007ab2c55e668c1009e9957b64c0af9f679bd9ddf15060ddd8906a4d/GenOfficeSetup-v0.12.852-x64.exe",
+          "license": "Apache-2.0",
+          "name": "windows-x86-64",
+          "sha256sum": "403ffe05007ab2c55e668c1009e9957b64c0af9f679bd9ddf15060ddd8906a4d",
+          "status": 0,
+          "update_description": "Initial release, with AI assistance powered by models running on your Tiiny. Draft documents, build spreadsheets with live formulas, and generate editable slides and web pages. Review AI edits, convert PDFs to Office files, and get answers from your documents with citations.",
+          "update_time": 1794551280
+        },
+        {
+          "app_size": 210665469,
+          "app_version": "v0.12.852",
+          "auther": "genspark-ai",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7cc39973ac4a75d2232307d589b6ad9cf7ee4eb446a215a93c6ed5a6082d6d61/genoffice.png",
+          "blob": "desktop-releases/5b7404ac401e64592fb8d84cb54ec3282dcf0f61cd33b5d2855cebd2b9f32365/GenOffice-0.12.852.dmg",
+          "blob_path": "aibox-app/blobs/desktop-releases/5b7404ac401e64592fb8d84cb54ec3282dcf0f61cd33b5d2855cebd2b9f32365/GenOffice-0.12.852.dmg",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5b7404ac401e64592fb8d84cb54ec3282dcf0f61cd33b5d2855cebd2b9f32365/GenOffice-0.12.852.dmg",
+          "license": "Apache-2.0",
+          "name": "darwin-x64",
+          "sha256sum": "5b7404ac401e64592fb8d84cb54ec3282dcf0f61cd33b5d2855cebd2b9f32365",
+          "status": 0,
+          "update_description": "Initial release, with AI assistance powered by models running on your Tiiny. Draft documents, build spreadsheets with live formulas, and generate editable slides and web pages. Review AI edits, convert PDFs to Office files, and get answers from your documents with citations.",
+          "update_time": 1794551280
+        },
+        {
+          "app_size": 168528336,
+          "app_version": "v0.12.852",
+          "auther": "genspark-ai",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7cc39973ac4a75d2232307d589b6ad9cf7ee4eb446a215a93c6ed5a6082d6d61/genoffice.png",
+          "blob": "desktop-releases/7e329357bfcbefe990778b5ae468be90cbaebfcbea548708de8c43bf3b8aa72e/GenOfficeSetup-v0.12.852-arm64.exe",
+          "blob_path": "aibox-app/blobs/desktop-releases/7e329357bfcbefe990778b5ae468be90cbaebfcbea548708de8c43bf3b8aa72e/GenOfficeSetup-v0.12.852-arm64.exe",
+          "blob_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7e329357bfcbefe990778b5ae468be90cbaebfcbea548708de8c43bf3b8aa72e/GenOfficeSetup-v0.12.852-arm64.exe",
+          "license": "Apache-2.0",
+          "name": "windows-arm64",
+          "sha256sum": "7e329357bfcbefe990778b5ae468be90cbaebfcbea548708de8c43bf3b8aa72e",
+          "status": 0,
+          "update_description": "Initial release, with AI assistance powered by models running on your Tiiny. Draft documents, build spreadsheets with live formulas, and generate editable slides and web pages. Review AI edits, convert PDFs to Office files, and get answers from your documents with citations.",
+          "update_time": 1794551280
+        }
+      ],
+      "runtime_platform": "Computer",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/54622c800210e91ba096b0baf7a1275bc7f49712d849f301fd097190b18dd9db/54622c800210e91ba096b0baf7a1275bc7f49712d849f301fd097190b18dd9db.png",
+      "tags": [
+        "Office"
+      ],
+      "total_likes": 10
+    }
+  ],
+  "carousel": [
+    {
+      "image": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/big_pictures/KiloCode_big_picture.png",
+      "link": "app://detail/opencode"
+    },
+    {
+      "image": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/big_pictures/Hermes_big_picture.png",
+      "link": "app://detail/HermesAgent"
+    },
+    {
+      "image": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/big_pictures/TiinyMeeting_big_picture.png",
+      "link": "app://detail/tiiny-meeting"
+    },
+    {
+      "image": "http://10.77.61.68:9999/aibox-app/blobs/big_pictures/KiloCode_big_picture.png",
+      "link": "app://detail/KiloCode-Tiiny"
+    }
+  ],
+  "categories": [
+    {
+      "name": "Trend",
+      "sorted_position": 1
+    },
+    {
+      "name": "Work",
+      "sorted_position": 2
+    },
+    {
+      "name": "Play",
+      "sorted_position": 3
+    },
+    {
+      "name": "Develop",
+      "sorted_position": 4
+    },
+    {
+      "name": "Category",
+      "sorted_position": 5
+    }
+  ],
+  "integration_body": [
+    {
+      "app_id": "KiloCode-Tiiny",
+      "platforms": [
+        {
+          "app_type": "extension",
+          "integration": {
+            "artifact_required": false,
+            "bundle_sha256": "9263635f651b17cfe86a973542cca6b7f1c78e9e2aa923b0989ee8236878947c",
+            "bundle_size": 11084,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/9263635f651b17cfe86a973542cca6b7f1c78e9e2aa923b0989ee8236878947c/kilocode-extension.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "handoff": {
+              "extension_id": "kilocode.kilo-code",
+              "type": "vscode-extension"
+            },
+            "installation_mode": "handoff",
+            "required_env": [],
+            "schema_version": 1
+          },
+          "name": "extension"
+        }
+      ]
+    },
+    {
+      "app_id": "tiiny-meeting",
+      "platforms": [
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "TiinyMeeting-1.1.2-windows-x64.zip",
+            "kind": "archive",
+            "sha256": "29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd",
+            "size": 115327480,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd/TiinyMeeting-1.1.2-windows-x64.zip",
+            "version": "1.1.2"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd/TiinyMeeting-1.1.2-windows-x64.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896",
+            "bundle_size": 7580,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896/tiiny-meeting-windows-1.1.2.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "bootstrap": {
+                "app_id": "tiiny-meeting",
+                "ttl_days": 7
+              },
+              "include_pc_id": true
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "TiinyMeeting-1.1.2-mac-arm64.zip",
+            "kind": "archive",
+            "sha256": "68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292",
+            "size": 132001050,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip",
+            "version": "1.1.2"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "3a82ea6cf9610dff9820762fa1d192d6c0a5a5f167835c39a0e06e9452bc8e72",
+            "bundle_size": 5034,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/3a82ea6cf9610dff9820762fa1d192d6c0a5a5f167835c39a0e06e9452bc8e72/tiiny-meeting-macos-1.1.2.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "bootstrap": {
+                "app_id": "tiiny-meeting",
+                "ttl_days": 7
+              },
+              "include_pc_id": true
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "TiinyMeeting-1.1.2-windows-arm64.zip",
+            "kind": "archive",
+            "sha256": "72632c26fb4c31f9b337aeff1eefed9ca5a8245101b2150691386d3168de64a1",
+            "size": 109360152,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/72632c26fb4c31f9b337aeff1eefed9ca5a8245101b2150691386d3168de64a1/TiinyMeeting-1.1.2-windows-arm64.zip",
+            "version": "1.1.2"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/72632c26fb4c31f9b337aeff1eefed9ca5a8245101b2150691386d3168de64a1/TiinyMeeting-1.1.2-windows-arm64.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896",
+            "bundle_size": 7580,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896/tiiny-meeting-windows-1.1.2.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "bootstrap": {
+                "app_id": "tiiny-meeting",
+                "ttl_days": 7
+              },
+              "include_pc_id": true
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-n8n",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "opencode",
+      "platforms": [
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "opencode-darwin-arm64-v1.18.35.zip",
+            "kind": "archive",
+            "sha256": "80b05124357a77cd57945bfde36082a028e829c198d222d5e146617f49a2c4b7",
+            "size": 45540968,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/80b05124357a77cd57945bfde36082a028e829c198d222d5e146617f49a2c4b7/opencode-darwin-arm64-v1.18.35.zip",
+            "version": "v1.18.35"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/80b05124357a77cd57945bfde36082a028e829c198d222d5e146617f49a2c4b7/opencode-darwin-arm64-v1.18.35.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "5616999c65d6ba37475a294e3d805c8bcdfc51c3424354ebf6b7bfa084446198",
+            "bundle_size": 6845,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/5616999c65d6ba37475a294e3d805c8bcdfc51c3424354ebf6b7bfa084446198/opencode-darwin-arm64-integration-v1.18.35-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "opencode-windows-x64-v1.18.35.zip",
+            "kind": "archive",
+            "sha256": "c90d248cca75e42fd15422a29b5f83a1b30c441af83565635d6b2682adc58dd1",
+            "size": 62161290,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c90d248cca75e42fd15422a29b5f83a1b30c441af83565635d6b2682adc58dd1/opencode-windows-x64-v1.18.35.zip",
+            "version": "v1.18.35"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c90d248cca75e42fd15422a29b5f83a1b30c441af83565635d6b2682adc58dd1/opencode-windows-x64-v1.18.35.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "c9de9a1ad48a5226f75c69e30644422d232039b4f37ad4a6521774d48ba0d7ba",
+            "bundle_size": 9436,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/c9de9a1ad48a5226f75c69e30644422d232039b4f37ad4a6521774d48ba0d7ba/opencode-windows-x86-64-integration-v1.18.35-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-sillytavern",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-dify",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-tiinymusic",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "Openclaw",
+      "platforms": [
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "openclaw-darwin-x64-v2026.9.9.sh",
+            "kind": "installer-script",
+            "sha256": "efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648",
+            "size": 69209,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648/openclaw-darwin-x64-v2026.9.9.sh",
+            "version": "v2026.9.9"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648/openclaw-darwin-x64-v2026.9.9.sh",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "281922689aab19a41e861b7fb4047a1496d32f0b804a163fe96481167a5149e3",
+            "bundle_size": 19325,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/281922689aab19a41e861b7fb4047a1496d32f0b804a163fe96481167a5149e3/openclaw-darwin-arm64-integration-v2026.9.9-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-x64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "openclaw-darwin-arm64-v2026.9.9.sh",
+            "kind": "installer-script",
+            "sha256": "efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648",
+            "size": 69209,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648/openclaw-darwin-arm64-v2026.9.9.sh",
+            "version": "v2026.9.9"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/efcbc204edbc098e1af532438ea5e3b52ebf3fcf4707e2c888f352a1bfca7648/openclaw-darwin-arm64-v2026.9.9.sh",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "281922689aab19a41e861b7fb4047a1496d32f0b804a163fe96481167a5149e3",
+            "bundle_size": 19325,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/281922689aab19a41e861b7fb4047a1496d32f0b804a163fe96481167a5149e3/openclaw-darwin-arm64-integration-v2026.9.9-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "openclaw-windows-x86-64-v2026.9.9.ps1",
+            "kind": "installer-script",
+            "sha256": "d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a",
+            "size": 96544,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a/openclaw-windows-x86-64-v2026.9.9.ps1",
+            "version": "v2026.9.9"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a/openclaw-windows-x86-64-v2026.9.9.ps1",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "e467efbd54b64b3d1a675be3ec03645a9636c45b3c38dd82dd8e6deafba4566f",
+            "bundle_size": 25543,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/e467efbd54b64b3d1a675be3ec03645a9636c45b3c38dd82dd8e6deafba4566f/openclaw-windows-x86-64-integration-v2026.9.9-private-key.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "openclaw-windows-arm64-v2026.9.9.ps1",
+            "kind": "installer-script",
+            "sha256": "d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a",
+            "size": 96544,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a/openclaw-windows-arm64-v2026.9.9.ps1",
+            "version": "v2026.9.9"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d6023d1c8f30e31cf873eb7d17ac002e534518d0432f9f3a4501e8ee2ff00a9a/openclaw-windows-arm64-v2026.9.9.ps1",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "81f83ce4a389d794b639e117299e7a58b66ccd3c1a691a265c379ea9471d9f86",
+            "bundle_size": 23865,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/81f83ce4a389d794b639e117299e7a58b66ccd3c1a691a265c379ea9471d9f86/openclaw-windows-arm64-integration-v2026.9.9-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    },
+    {
+      "app_id": "HermesAgent",
+      "platforms": [
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "HermesBundled-0.22.0-win-x64.msix",
+            "kind": "archive",
+            "sha256": "add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c",
+            "size": 2641713536,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c/HermesBundled-0.22.0-win-x64.msix",
+            "version": "v0.22.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/add268e6d6a02f7a4510e040b7513cd1c8dd4e5ff24af4e90462d962599c847c/HermesBundled-0.22.0-win-x64.msix",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "ed9c87e4e5699441192a68bbd2cc06ac62b6ee071d117480f42132e99e557289",
+            "bundle_size": 52197,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/ed9c87e4e5699441192a68bbd2cc06ac62b6ee071d117480f42132e99e557289/hermesagent-windows-x86-64-integration-v0.22.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "HermesBundled-0.22.0-mac-arm64.dmg",
+            "kind": "archive",
+            "sha256": "b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91",
+            "size": 1555570514,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91/HermesBundled-0.22.0-mac-arm64.dmg",
+            "version": "v0.22.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/b560c349a006b127f9ce6e399a3ae60c12581f933b298cb991afa05ca5fc3b91/HermesBundled-0.22.0-mac-arm64.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "8223243128427849e19c5a35cc873dd95cfab593b620904b0bd55aafd5bd5e5b",
+            "bundle_size": 43371,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/8223243128427849e19c5a35cc873dd95cfab593b620904b0bd55aafd5bd5e5b/hermesagent-darwin-arm64-integration-v0.22.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "desktop",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "4c6c575d0847e84723e9036fd826cfa56b4da7160955db9ffe139b765562aec7",
+            "bundle_size": 41748,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/4c6c575d0847e84723e9036fd826cfa56b4da7160955db9ffe139b765562aec7/hermesagent-darwin-arm64-integration-v0.22.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": false,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-x64"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-odysseus",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-openwebui",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-openhands",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "wa-autogpt",
+      "platforms": [
+        {
+          "app_type": "browser",
+          "artifact_url": null,
+          "integration": null,
+          "name": "web"
+        }
+      ]
+    },
+    {
+      "app_id": "goose",
+      "platforms": [
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "goose-darwin-arm64-v1.54.0.zip",
+            "kind": "archive",
+            "sha256": "062d9b63a06ddbdf747b1bb7370341faeddab1bd973116f185b2a782cc406082",
+            "size": 208684969,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/062d9b63a06ddbdf747b1bb7370341faeddab1bd973116f185b2a782cc406082/goose-darwin-arm64-v1.54.0.zip",
+            "version": "v1.54.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/062d9b63a06ddbdf747b1bb7370341faeddab1bd973116f185b2a782cc406082/goose-darwin-arm64-v1.54.0.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "6dd93ba9036ec971ab9cb3584784fbe7c1627cc357ff1665ade7cbbf99582abe",
+            "bundle_size": 23431,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/6dd93ba9036ec971ab9cb3584784fbe7c1627cc357ff1665ade7cbbf99582abe/goose-darwin-arm64-integration-v1.54.0-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "goose-windows-x64-v1.54.0.zip",
+            "kind": "archive",
+            "sha256": "7b589969d0319c64c29554c4fa0b6de46a9065785d54d18151d85de78762aa4e",
+            "size": 247217050,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7b589969d0319c64c29554c4fa0b6de46a9065785d54d18151d85de78762aa4e/goose-windows-x64-v1.54.0.zip",
+            "version": "v1.54.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7b589969d0319c64c29554c4fa0b6de46a9065785d54d18151d85de78762aa4e/goose-windows-x64-v1.54.0.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "4ed2ff641aec2bae93e18ffb28f35cc756a5b922f1d3d40f4e8caafd7465c019",
+            "bundle_size": 24062,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/4ed2ff641aec2bae93e18ffb28f35cc756a5b922f1d3d40f4e8caafd7465c019/goose-windows-x86-64-integration-v1.54.0-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        }
+      ]
+    },
+    {
+      "app_id": "pi",
+      "platforms": [
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "pi-darwin-arm64-v1.1.0.tar.gz",
+            "kind": "archive",
+            "sha256": "3455b13de35c15a5893cdebc922678199e90a7ce99b06cbc23f37860e90d63c7",
+            "size": 31029214,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3455b13de35c15a5893cdebc922678199e90a7ce99b06cbc23f37860e90d63c7/pi-darwin-arm64-v1.1.0.tar.gz",
+            "version": "v1.1.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3455b13de35c15a5893cdebc922678199e90a7ce99b06cbc23f37860e90d63c7/pi-darwin-arm64-v1.1.0.tar.gz",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "b7b50468007430c257c004045e06befe39625495e92d50cd34d385c4ade3df98",
+            "bundle_size": 9703,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/b7b50468007430c257c004045e06befe39625495e92d50cd34d385c4ade3df98/pi-darwin-arm64-integration-v1.1.0-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "pi-darwin-x64.tar.gz",
+            "kind": "archive",
+            "sha256": "8fdd9149ae27e7470a6a10ed8a7c0ed80738d55adec80a8d7764f6386d1e658b",
+            "size": 33492986,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/8fdd9149ae27e7470a6a10ed8a7c0ed80738d55adec80a8d7764f6386d1e658b/pi-darwin-x64.tar.gz",
+            "version": "v1.1.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/8fdd9149ae27e7470a6a10ed8a7c0ed80738d55adec80a8d7764f6386d1e658b/pi-darwin-x64.tar.gz",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "b7b50468007430c257c004045e06befe39625495e92d50cd34d385c4ade3df98",
+            "bundle_size": 9703,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/b7b50468007430c257c004045e06befe39625495e92d50cd34d385c4ade3df98/pi-darwin-arm64-integration-v1.1.0-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-x64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "pi-windows-x64-v1.1.0.zip",
+            "kind": "archive",
+            "sha256": "98e3a14e13685a4836a10865bd7887bdc2fcfa1086120313420dc935a401d3d6",
+            "size": 45070089,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/98e3a14e13685a4836a10865bd7887bdc2fcfa1086120313420dc935a401d3d6/pi-windows-x64-v1.1.0.zip",
+            "version": "v1.1.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/98e3a14e13685a4836a10865bd7887bdc2fcfa1086120313420dc935a401d3d6/pi-windows-x64-v1.1.0.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "63159f3bbaa8bf0b093f3188c5dc71a13f49724dc50fda66051edeae5a18382f",
+            "bundle_size": 11114,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/63159f3bbaa8bf0b093f3188c5dc71a13f49724dc50fda66051edeae5a18382f/pi-windows-x86-64-integration-v1.1.0-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "pi-windows-arm64-v1.1.0.zip",
+            "kind": "archive",
+            "sha256": "3dbbff7fae5aa6dfd0224752af2480be66463bf67a11bbbdf050956ba1c170a3",
+            "size": 43702818,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3dbbff7fae5aa6dfd0224752af2480be66463bf67a11bbbdf050956ba1c170a3/pi-windows-arm64-v1.1.0.zip",
+            "version": "v1.1.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3dbbff7fae5aa6dfd0224752af2480be66463bf67a11bbbdf050956ba1c170a3/pi-windows-arm64-v1.1.0.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "63159f3bbaa8bf0b093f3188c5dc71a13f49724dc50fda66051edeae5a18382f",
+            "bundle_size": 11114,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/63159f3bbaa8bf0b093f3188c5dc71a13f49724dc50fda66051edeae5a18382f/pi-windows-arm64-integration-v1.1.0-official-upgrades-20261014.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    },
+    {
+      "app_id": "cline",
+      "min_service_version": "0.1.36",
+      "min_tiinyos_version": "1.0.2",
+      "platforms": [
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "Cline_0.0.48_universal.dmg",
+            "kind": "archive",
+            "sha256": "1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775",
+            "size": 194606032,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775/Cline_0.0.48_universal.dmg",
+            "version": "v0.0.48"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775/Cline_0.0.48_universal.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "9d463558efa42a7012c353a9c4b1c37621895dde52baa23881d5a2c35a16a3bd",
+            "bundle_size": 15360,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/9d463558efa42a7012c353a9c4b1c37621895dde52baa23881d5a2c35a16a3bd/cline-darwin-arm64-integration-v0.0.48.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "Cline_0.0.48_universal.dmg",
+            "kind": "archive",
+            "sha256": "1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775",
+            "size": 194606032,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775/Cline_0.0.48_universal.dmg",
+            "version": "v0.0.48"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/1cd8431c9730f96a2bbe0902ecb4519cbd0ec1e8d93f3a9685eaf9cfbf673775/Cline_0.0.48_universal.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "9d463558efa42a7012c353a9c4b1c37621895dde52baa23881d5a2c35a16a3bd",
+            "bundle_size": 15360,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/9d463558efa42a7012c353a9c4b1c37621895dde52baa23881d5a2c35a16a3bd/cline-darwin-x64-integration-v0.0.48.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-x64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "Cline_0.0.48_x64-setup.exe",
+            "kind": "archive",
+            "sha256": "51dcc35b1c9f59fff8310ada9e888f465b667bd07a09036e88b61d83dab82901",
+            "size": 121376560,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/51dcc35b1c9f59fff8310ada9e888f465b667bd07a09036e88b61d83dab82901/Cline_0.0.48_x64-setup.exe",
+            "version": "v0.0.48"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/51dcc35b1c9f59fff8310ada9e888f465b667bd07a09036e88b61d83dab82901/Cline_0.0.48_x64-setup.exe",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "68698b1f520f96e6971790cf70c7017642cd113ea73ee2a1c6147d7d8c69eca8",
+            "bundle_size": 11759,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/68698b1f520f96e6971790cf70c7017642cd113ea73ee2a1c6147d7d8c69eca8/cline-windows-x86-64-integration-v0.0.48.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "desktop",
+          "integration": {
+            "artifact_required": true,
+            "enabled": false
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    },
+    {
+      "app_id": "tradingagents",
+      "min_service_version": "0.1.36",
+      "min_tiinyos_version": "1.0.2",
+      "platforms": [
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "tradingagents-0.7.1-py3-none-any.whl",
+            "kind": "archive",
+            "sha256": "db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382",
+            "size": 244728,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+            "version": "v0.7.1"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "31e56f9a8f657844a928c1144d822a6eb5534f69188a6d1af86e358bdac8b9da",
+            "bundle_size": 18134492,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/31e56f9a8f657844a928c1144d822a6eb5534f69188a6d1af86e358bdac8b9da/tradingagents-darwin-arm64-integration-v0.7.1-packed.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "tradingagents-0.7.1-py3-none-any.whl",
+            "kind": "archive",
+            "sha256": "db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382",
+            "size": 244728,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+            "version": "v0.7.1"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/db5cc7459c44acce3549ba1cc9e4d8c6a32253bb42e17222eeb13042daa4a382/tradingagents-0.7.1-py3-none-any.whl",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "5efb559d09c8a8efc65dd273b738493cdef8d2e973fed0ecb22252d39dff4a31",
+            "bundle_size": 21005999,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/5efb559d09c8a8efc65dd273b738493cdef8d2e973fed0ecb22252d39dff4a31/tradingagents-windows-x86-64-integration-v0.7.1-packed.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        }
+      ]
+    },
+    {
+      "app_id": "oh-my-pi",
+      "catalog_app_id": "ohMyPi",
+      "min_service_version": "0.1.36",
+      "min_tiinyos_version": "1.0.2",
+      "platforms": [
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "omp-darwin-arm64",
+            "kind": "archive",
+            "sha256": "d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e",
+            "size": 215642256,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e/omp-darwin-arm64",
+            "version": "v18.16.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/d4a10d97488d6054d2b18198bd24f461079952c7e0fb75ba66336ca0df0cb99e/omp-darwin-arm64",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "da3712d0939b30e9500a9606478203e2ab24f5c4daf388435edeaa2deb00025c",
+            "bundle_size": 38367,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/da3712d0939b30e9500a9606478203e2ab24f5c4daf388435edeaa2deb00025c/oh-my-pi-darwin-arm64-integration-v18.16.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "omp-windows-x64.exe",
+            "kind": "archive",
+            "sha256": "c249a9ed0a57c748fb1247d8ee9e2d0fe1b13229266ce74d8810a76a591e21fc",
+            "size": 243591168,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c249a9ed0a57c748fb1247d8ee9e2d0fe1b13229266ce74d8810a76a591e21fc/omp-windows-x64.exe",
+            "version": "v18.16.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c249a9ed0a57c748fb1247d8ee9e2d0fe1b13229266ce74d8810a76a591e21fc/omp-windows-x64.exe",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "e8505a94ca877ee086806bf137766ae912d1e7a0d7cc63eee4b4badee263d1ca",
+            "bundle_size": 40398,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/e8505a94ca877ee086806bf137766ae912d1e7a0d7cc63eee4b4badee263d1ca/oh-my-pi-windows-x86-64-integration-v18.16.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "cli",
+          "artifact": {
+            "filename": "omp-windows-arm64.exe",
+            "kind": "archive",
+            "sha256": "3de50c05b84851089c962aaff4d39d1622bfa079334a5a295bf70028cfdcbc6d",
+            "size": 226101760,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3de50c05b84851089c962aaff4d39d1622bfa079334a5a295bf70028cfdcbc6d/omp-windows-arm64.exe",
+            "version": "v18.16.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/3de50c05b84851089c962aaff4d39d1622bfa079334a5a295bf70028cfdcbc6d/omp-windows-arm64.exe",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "e8505a94ca877ee086806bf137766ae912d1e7a0d7cc63eee4b4badee263d1ca",
+            "bundle_size": 40398,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/e8505a94ca877ee086806bf137766ae912d1e7a0d7cc63eee4b4badee263d1ca/oh-my-pi-windows-arm64-integration-v18.16.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    },
+    {
+      "app_id": "craft-anything",
+      "catalog_app_id": "CraftAnything",
+      "min_service_version": "0.1.36",
+      "min_tiinyos_version": "1.0.2",
+      "platforms": [
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "craft-anything-0.6.0-macos-universal.dmg",
+            "kind": "archive",
+            "sha256": "c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5",
+            "size": 133747537,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+            "version": "v0.6.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "a24c602bc27067f297fd57df913f95c9ec1ab04dbf439d58593b3949de0d1da9",
+            "bundle_size": 39725,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/a24c602bc27067f297fd57df913f95c9ec1ab04dbf439d58593b3949de0d1da9/craft-anything-darwin-arm64-integration-v0.6.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "craft-anything-0.6.0-macos-universal.dmg",
+            "kind": "archive",
+            "sha256": "c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5",
+            "size": 133747537,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+            "version": "v0.6.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c88b5b128eb2e827d232a910c026c7b23bb4c7002cf0e2d32fff48fbb675d8b5/craft-anything-0.6.0-macos-universal.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "5b7bcb4831795034c4991e36e4f2a0093e30b524bfe5656897373cbc03925a17",
+            "bundle_size": 39724,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/5b7bcb4831795034c4991e36e4f2a0093e30b524bfe5656897373cbc03925a17/craft-anything-darwin-x64-integration-v0.6.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-x64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "craft-anything-0.6.0-windows-x64-portable.zip",
+            "kind": "archive",
+            "sha256": "c8ce6eded503b17f5995e2e3b75fafd52c62d71f014ce2ebc6da7ccb4542a12f",
+            "size": 68999152,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c8ce6eded503b17f5995e2e3b75fafd52c62d71f014ce2ebc6da7ccb4542a12f/craft-anything-0.6.0-windows-x64-portable.zip",
+            "version": "v0.6.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/c8ce6eded503b17f5995e2e3b75fafd52c62d71f014ce2ebc6da7ccb4542a12f/craft-anything-0.6.0-windows-x64-portable.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "ab5085cece47e6c9c6975f69f89f5085df30b239a88f1e1fabe0fddda71b421f",
+            "bundle_size": 41341,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/ab5085cece47e6c9c6975f69f89f5085df30b239a88f1e1fabe0fddda71b421f/craft-anything-windows-x86-64-integration-v0.6.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "craft-anything-0.6.0-windows-arm64-portable.zip",
+            "kind": "archive",
+            "sha256": "993d6fa6237b1ed548175f56d3f46e2bb29c2c61a490f8ceff8cb0ace7cfe1ce",
+            "size": 65960327,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/993d6fa6237b1ed548175f56d3f46e2bb29c2c61a490f8ceff8cb0ace7cfe1ce/craft-anything-0.6.0-windows-arm64-portable.zip",
+            "version": "v0.6.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/993d6fa6237b1ed548175f56d3f46e2bb29c2c61a490f8ceff8cb0ace7cfe1ce/craft-anything-0.6.0-windows-arm64-portable.zip",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "6ab3f81d2467e2f3bf3869d73ec4e4af23de07787f1725628bac125f9ba968e5",
+            "bundle_size": 41344,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/6ab3f81d2467e2f3bf3869d73ec4e4af23de07787f1725628bac125f9ba968e5/craft-anything-windows-arm64-integration-v0.6.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    },
+    {
+      "app_id": "learnharness",
+      "min_service_version": "0.1.36",
+      "min_tiinyos_version": "1.0.2",
+      "platforms": [
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "LearnHarness-0.5.0-arm64.dmg",
+            "kind": "archive",
+            "sha256": "2ed64307a014702c6a5b8935c4581e20593081e1d9a5910afd6bf8e7876a287b",
+            "size": 174481463,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/2ed64307a014702c6a5b8935c4581e20593081e1d9a5910afd6bf8e7876a287b/LearnHarness-0.5.0-arm64.dmg",
+            "version": "v0.5.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/2ed64307a014702c6a5b8935c4581e20593081e1d9a5910afd6bf8e7876a287b/LearnHarness-0.5.0-arm64.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "5817c3d23e4d8fcbf3f68ec9bd6f278812a4d1ee989387164f631a87715077c0",
+            "bundle_size": 40117,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/5817c3d23e4d8fcbf3f68ec9bd6f278812a4d1ee989387164f631a87715077c0/learnharness-darwin-arm64-integration-v0.5.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "LearnHarness-0.5.0-x64-setup.exe",
+            "kind": "archive",
+            "sha256": "26d15911f12f9ba72476c3efe54a6547412a14b7ff14acec3f6d4b30012bbde4",
+            "size": 165298565,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/26d15911f12f9ba72476c3efe54a6547412a14b7ff14acec3f6d4b30012bbde4/LearnHarness-0.5.0-x64-setup.exe",
+            "version": "v0.5.0"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/26d15911f12f9ba72476c3efe54a6547412a14b7ff14acec3f6d4b30012bbde4/LearnHarness-0.5.0-x64-setup.exe",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "d2df7420ea0ad42a46682b35b91d624cd96a8dd7f785823499b6302ecb5bc0d5",
+            "bundle_size": 41561,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/d2df7420ea0ad42a46682b35b91d624cd96a8dd7f785823499b6302ecb5bc0d5/learnharness-windows-x86-64-integration-v0.5.0.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "desktop",
+          "integration": {
+            "artifact_required": true,
+            "enabled": false
+          },
+          "name": "darwin-x64"
+        },
+        {
+          "app_type": "desktop",
+          "integration": {
+            "artifact_required": true,
+            "enabled": false
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    },
+    {
+      "app_id": "genoffice",
+      "min_service_version": "0.1.36",
+      "min_tiinyos_version": "1.0.2",
+      "platforms": [
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "GenOffice-0.12.852-arm64.dmg",
+            "kind": "archive",
+            "sha256": "7724ead484688d4bc061dbdfdf1326340b7fb8101c796d2760b2baf63721f52b",
+            "size": 205050224,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7724ead484688d4bc061dbdfdf1326340b7fb8101c796d2760b2baf63721f52b/GenOffice-0.12.852-arm64.dmg",
+            "version": "v0.12.852"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7724ead484688d4bc061dbdfdf1326340b7fb8101c796d2760b2baf63721f52b/GenOffice-0.12.852-arm64.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "0b0ab4f219da56ee599906f7d0696532576e9ed7b9d2afea58f392f05ab10e23",
+            "bundle_size": 39715,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/0b0ab4f219da56ee599906f7d0696532576e9ed7b9d2afea58f392f05ab10e23/genoffice-darwin-arm64-integration-v0.12.852.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-arm64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "GenOffice-0.12.852.dmg",
+            "kind": "archive",
+            "sha256": "5b7404ac401e64592fb8d84cb54ec3282dcf0f61cd33b5d2855cebd2b9f32365",
+            "size": 210665469,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5b7404ac401e64592fb8d84cb54ec3282dcf0f61cd33b5d2855cebd2b9f32365/GenOffice-0.12.852.dmg",
+            "version": "v0.12.852"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/5b7404ac401e64592fb8d84cb54ec3282dcf0f61cd33b5d2855cebd2b9f32365/GenOffice-0.12.852.dmg",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "b709106cc4b2ab0020807246a1484563d743e0fb6077f70d1148860885277933",
+            "bundle_size": 39714,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/b709106cc4b2ab0020807246a1484563d743e0fb6077f70d1148860885277933/genoffice-darwin-x64-integration-v0.12.852.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "darwin-x64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "GenOfficeSetup-v0.12.852-x64.exe",
+            "kind": "archive",
+            "sha256": "403ffe05007ab2c55e668c1009e9957b64c0af9f679bd9ddf15060ddd8906a4d",
+            "size": 164843400,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/403ffe05007ab2c55e668c1009e9957b64c0af9f679bd9ddf15060ddd8906a4d/GenOfficeSetup-v0.12.852-x64.exe",
+            "version": "v0.12.852"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/403ffe05007ab2c55e668c1009e9957b64c0af9f679bd9ddf15060ddd8906a4d/GenOfficeSetup-v0.12.852-x64.exe",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "c39d5bdd125014f0608e1ec269aa1f21bf66a07e3e8e83eb80882d42a7f098af",
+            "bundle_size": 41334,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/c39d5bdd125014f0608e1ec269aa1f21bf66a07e3e8e83eb80882d42a7f098af/genoffice-windows-x86-64-integration-v0.12.852.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-x86-64"
+        },
+        {
+          "app_type": "desktop",
+          "artifact": {
+            "filename": "GenOfficeSetup-v0.12.852-arm64.exe",
+            "kind": "archive",
+            "sha256": "7e329357bfcbefe990778b5ae468be90cbaebfcbea548708de8c43bf3b8aa72e",
+            "size": 168528336,
+            "url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7e329357bfcbefe990778b5ae468be90cbaebfcbea548708de8c43bf3b8aa72e/GenOfficeSetup-v0.12.852-arm64.exe",
+            "version": "v0.12.852"
+          },
+          "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7e329357bfcbefe990778b5ae468be90cbaebfcbea548708de8c43bf3b8aa72e/GenOfficeSetup-v0.12.852-arm64.exe",
+          "integration": {
+            "artifact_required": true,
+            "bundle_sha256": "6b68002963dc187d206618200d3d9bf18a404c7e0db8fe371bee0ba665d6975e",
+            "bundle_size": 41333,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/6b68002963dc187d206618200d3d9bf18a404c7e0db8fe371bee0ba665d6975e/genoffice-windows-arm64-integration-v0.12.852.zip",
+            "capabilities": {
+              "download": {
+                "pause": true,
+                "resume": "range"
+              },
+              "installation": {
+                "pause": "unsupported"
+              }
+            },
+            "config": {
+              "provider": {
+                "base_url": "http://openai.api.tiiny/v1",
+                "context_window": 131072,
+                "model": "default"
+              }
+            },
+            "enabled": true,
+            "engine": "script-bundle",
+            "entrypoint": "manifest.json",
+            "installation_mode": "managed",
+            "preserve_install_on_missing": true,
+            "required_env": [
+              "TIINY_AUTH_KEY"
+            ],
+            "schema_version": 1
+          },
+          "name": "windows-arm64"
+        }
+      ]
+    }
+  ]
+}

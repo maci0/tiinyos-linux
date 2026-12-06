@@ -11,13 +11,14 @@ const fs = require("node:fs");
 const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
-const { app } = require("electron");
+const { pathToFileURL } = require("node:url");
+const { app, dialog, ipcMain, session } = require("electron");
 
 // The UI calls http://api.tiiny and the other names below from the main
 // process through Node and from the renderer through Chromium. The
 // system resolver knows none of them. Every name resolves to this
-// machine and is sent to the pcsvr catalog port (a free port picked at
-// launch, TIINY_CATALOG_PORT) with its hostname kept.
+// machine and is sent to the shared pcsvr port (TIINY_CATALOG_PORT)
+// with its hostname kept.
 // pcsvr forwards them to the box at the address discovery currently
 // reports (USB first, then Wi-Fi), so a box plugged in or moved after
 // launch needs no restart, and answers locally only where the box has
@@ -163,10 +164,10 @@ if (!asar) {
 
 // Running under a stock Electron looks unpackaged, so the bundle loads
 // renderer files from a directory that does not exist. Packaged mode
-// uses <app path>/out/renderer inside the asar. A stock Electron reports
+// loads the renderer inside the asar. A stock Electron reports
 // its own version, which the bundle rejects, so the version is the one
 // in the installed app's package.json.
-const appVersion = require(path.join(asar, "package.json")).version;
+const { main: appMain, version: appVersion } = require(path.join(asar, "package.json"));
 Object.defineProperty(app, "isPackaged", { get: () => true });
 app.setVersion(appVersion);
 app.getVersion = () => appVersion;
@@ -191,19 +192,23 @@ process.env.TIINY_7ZZ = path.join(__dirname, "7zz");
 // (TIINY_USER_XDG_*, unset when the user had none). The app's runner
 // starts each script as /bin/sh <bundle script>.
 const childProcess = require("node:child_process");
-const XDG_VARS = ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"];
+function agentEnvironment(base) {
+  const env = { ...base };
+  const prefix = path.join(__dirname, "desktop-bin") + path.delimiter;
+  if (env.PATH?.startsWith(prefix)) env.PATH = env.PATH.slice(prefix.length);
+  for (const key of ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME",
+    "TMPDIR", "CHROME_DESKTOP", "ELECTRON_OZONE_PLATFORM_HINT"]) {
+    const saved = process.env[`TIINY_USER_${key}`];
+    if (saved) env[key] = saved;
+    else delete env[key];
+  }
+  return env;
+}
 const AGENT_SCRIPT = /\/\.tiinyai\/desktop-agents\//;
 const spawn = childProcess.spawn;
 childProcess.spawn = function (command, args, options) {
   if (command === "/bin/sh" && Array.isArray(args) && AGENT_SCRIPT.test(String(args[0])) && options?.env) {
-    const env = { ...options.env };
-    for (const name of XDG_VARS) {
-      delete env[name];
-      if (process.env[`TIINY_USER_${name}`]) {
-        env[name] = process.env[`TIINY_USER_${name}`];
-      }
-    }
-    return spawn.call(this, command, args, { ...options, env });
+    return spawn.call(this, command, args, { ...options, env: agentEnvironment(options.env) });
   }
   return spawn.call(this, command, args, options);
 };
@@ -246,7 +251,464 @@ fs.promises.readFile = async function (file, options) {
     : data;
 };
 
-require(path.join(asar, "out", "main", "index.js"));
+// Supply the Linux implementation for the desktop's platform-specific state and log addon.
+const extensions = require("node:module")._extensions;
+const loadNative = extensions[".node"];
+const stateAddon = path.join(asar, "dist", "main", "local-log-files.node");
+extensions[".node"] = function (module, file) {
+  if (file === stateAddon) {
+    module.exports = require("./local-log-files.js");
+    return;
+  }
+  return loadNative(module, file);
+};
+
+// Use a separate preload so the vendor's Store and installer stay intact.
+app.whenReady().then(() => {
+  session.defaultSession.registerPreloadScript({
+    type: "frame",
+    filePath: path.join(__dirname, "agents-preload.js"),
+  });
+});
+const { bundledAssetPath, agents: linuxAgentLabels, isTerminalAgent, adaptStore, adaptSidebar, adaptCatalogController, getReleases, createLinuxDownloads, superviseLinuxDownload, linuxCatalogId, readLinuxInventory } = require("./agent-store");
+const electronNet = require("electron").net;
+const fetchAsset = electronNet.fetch.bind(electronNet);
+const storeArtworkAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/agent-artwork-source-BSKm6JiZ.js")).href;
+const agentStoreAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/agent-store-entry-DAznUGnv.js")).href;
+const sidebarAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/index-BaAytpzL.js")).href;
+const dashboardAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/workspace-dashboard-view-DH0Y37tP.js")).href;
+const catalogControllerAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/settings-row-arrow-ffm0_ONx.js")).href;
+const rendererRoot = pathToFileURL(path.join(asar, "dist/renderer")).href;
+let linuxReleases;
+electronNet.fetch = async (url, ...args) => {
+  if (typeof url === "string" && url.startsWith(rendererRoot + "/assets/tiiny-linux-")) {
+    const file = bundledAssetPath(url.slice(rendererRoot.length));
+    if (file) return fetchAsset(pathToFileURL(file).href, ...args);
+  }
+  const response = await fetchAsset(url, ...args);
+  if ((url !== agentStoreAsset && url !== sidebarAsset && url !== catalogControllerAsset && url !== storeArtworkAsset && url !== dashboardAsset) || !response.ok) return response;
+  const original = await response.text();
+  let body = original;
+  try {
+    if (url === sidebarAsset) body = adaptSidebar(original);
+    else if (url === dashboardAsset) body = require("./workspace-reads").adaptDashboardNavigation(original);
+    else if (url === catalogControllerAsset) body = adaptCatalogController(original);
+    else if (url === storeArtworkAsset) body = require("./agent-store").adaptStoreArtwork(original, require("./store-catalog.json"));
+    else {
+      linuxReleases ??= getReleases(require.cache[vendorMain]?.linuxPackagedCatalog?.()?.apps);
+      body = adaptStore(original, linuxReleases, require("./store-catalog.json").carousel);
+    }
+  }
+  catch (error) { console.error("Linux Agent Store:", error.message); }
+  const headers = new Headers(response.headers);
+  headers.delete("content-length");
+  return new Response(body, { headers, status: response.status });
+};
+
+function linuxAgentWindow(event) {
+  const frame = event.senderFrame;
+  if (!frame || frame !== event.sender.mainFrame || !URL.canParse(frame.url)) return;
+  const url = new URL(frame.url);
+  if (url.protocol !== "tiiny-app:" || url.hostname !== "desktop") return;
+  return require("electron").BrowserWindow.fromWebContents(event.sender);
+}
+
+// Installations from the launcher CLI also update this marker.
+const agentData = process.env.TIINY_USER_XDG_DATA_HOME || path.join(require("node:os").homedir(), ".local/share");
+const inventoryMarker = path.join(agentData, "tiinyos/linux-agents/.inventory-changed");
+const agentOperations = new Map();
+app.on("before-quit", () => {
+  for (const operation of agentOperations.values()) operation.transfer?.pause?.();
+});
+const localDownloads = createLinuxDownloads(snapshot => sendAgentEvent("tiiny-linux:downloads", snapshot));
+async function refreshPausedDownloads() {
+  const before = localDownloads.snapshot();
+  const paused = await readLinuxInventory("paused");
+  if (paused) {
+    for (const task of before.tasks) {
+      if (task.phase === "paused" && task === localDownloads.get(task.linuxAgent) && !paused.has(task.linuxAgent) && !agentOperations.has(task.linuxAgent))
+        localDownloads.remove(task.linuxAgent);
+    }
+    for (const [name, receipt] of paused) {
+      const task = localDownloads.get(name);
+      if (!agentOperations.has(name) && task === before.tasks.find(old=>old.linuxAgent===name) && !(task?.id === receipt.id && task.phase === "paused"))
+        localDownloads.update(name, receipt, "Paused", "paused", receipt.progress);
+    }
+  }
+  return localDownloads.snapshot();
+}
+ipcMain.handle("tiiny-linux:downloads", event => linuxAgentWindow(event) ? refreshPausedDownloads() : null);
+ipcMain.on("tiiny-linux:download-read", (event, name, id) => {
+  if (linuxAgentWindow(event)) localDownloads.markRead(name, id);
+});
+function sendAgentEvent(channel, ...args) {
+  for (const window of BrowserWindow.getAllWindows()) {
+    if (window.webContents.getURL().startsWith("tiiny-app://desktop/"))
+      window.webContents.send(channel, ...args);
+  }
+}
+function notifyAgentInventory() {
+  sendAgentEvent("tiiny-linux:inventory-changed");
+}
+app.whenReady().then(() => {
+  const changed = () => { notifyAgentInventory(); void refreshPausedDownloads(); };
+  fs.watchFile(inventoryMarker, { persistent: false, interval: 1000 }, changed);
+  app.once("will-quit", () => fs.unwatchFile(inventoryMarker, changed));
+});
+
+let inventoryRevision = 0;
+ipcMain.handle("tiiny-linux:inventory", async event => {
+  if (!linuxAgentWindow(event)) return [];
+  const revision = ++inventoryRevision;
+  const completed = localDownloads.snapshot().tasks.filter(task => task.phase === "ready");
+  const installed = await readLinuxInventory("details");
+  if (!installed) return null;
+  for (const task of completed) {
+    const name = task.linuxAgent, row = installed.get(name);
+    if (revision !== inventoryRevision || localDownloads.get(name) !== task || agentOperations.has(name)) continue;
+    if (!row || (row.identity && task.installIdentity && row.identity !== task.installIdentity)) localDownloads.remove(name);
+  }
+  return [...new Set([...installed.keys(), ...agentOperations.keys()])].filter(key =>
+    installed.has(key) || agentOperations.get(key)?.action === "install").map(key => ({
+    linuxAgent:key, installIdentity:installed.get(key)?.identity,
+    canUninstall: ["uninstall", "finish-uninstall", "update"].includes(installed.get(key)?.action),
+    updateAvailable: installed.get(key)?.action === "update",
+    incompleteRemoval: ["finish-uninstall", "uninstall-blocked"].includes(installed.get(key)?.action),
+    installing: agentOperations.get(key)?.action === "install",
+    removing: agentOperations.get(key)?.action === "uninstall",
+    opening: agentOperations.get(key)?.action === "run",
+    operationId: agentOperations.get(key)?.id,
+    progress: agentOperations.get(key)?.progress,
+    downloadId: agentOperations.get(key)?.transfer?.cancellable ? agentOperations.get(key).id : undefined,
+    catalogId: linuxCatalogId(key), label: linuxAgentLabels[key][0],
+    linuxIcon: "/assets/tiiny-linux-" + key + ".png",
+  }));
+});
+
+ipcMain.on("tiiny-linux:agents-launch", async (event, action, name, downloadId) => {
+  const owner = linuxAgentWindow(event);
+  if (!owner?.isFocused() || typeof name !== "string" || !Object.hasOwn(linuxAgentLabels, name)) return;
+  const paused = localDownloads.get(name);
+  const resumeId = action === "resume" ? downloadId : undefined;
+  if (action === "resume") {
+    if (paused?.phase !== "paused" || paused.id !== downloadId) return;
+    action = "install";
+  }
+  if (action === "pause" || action === "cancel") {
+    const op = agentOperations.get(name);
+    if (typeof downloadId === "string" && op?.id === downloadId) {
+      try { await op.transfer?.[action]?.(); }
+      catch (error) { dialog.showErrorBox(linuxAgentLabels[name][0], error.message); }
+    } else if (action === "cancel" && !op && paused?.phase === "paused" && paused.id === downloadId) {
+      await discardPausedDownload(name, paused);
+    }
+    return;
+  }
+  if (!["install", "run", "uninstall"].includes(action) || agentOperations.has(name)) return;
+  if (action === "install") {
+    const warning = require.cache[vendorMain]?.linuxVersionWarning?.(name, event.senderFrame, require("./store-catalog.json"));
+    if (warning) { dialog.showErrorBox(linuxAgentLabels[name][0], warning); return; }
+  }
+  if (action === "uninstall" && dialog.showMessageBoxSync(owner, {
+    type: "question", message: `Uninstall ${linuxAgentLabels[name][0]}?`,
+    detail: paused?.phase === "paused" ? "Remove the installed application and its paused update. Your local app data will be kept." : "Remove the installed application and keep its local data.",
+    buttons: ["Cancel", "Uninstall"], defaultId: 0, cancelId: 0,
+  }) !== 1) return;
+
+  const operation = {action, resumeId, id:require("node:crypto").randomUUID(), createdAt:Date.now()};
+  if (resumeId) operation.resumeProgress = paused.progress;
+  if (action === "install") operation.deviceId = require.cache[vendorMain]?.linuxDownloadDevice?.(event.senderFrame);
+  const offerCheck = action === "install" && ["cline", "goose", "opencode", "pi", "tiiny-meeting"].includes(name) ? new AbortController() : null;
+  if (offerCheck) operation.transfer = {cancellable:true, cancel() {
+    offerCheck.abort();
+    if (resumeId) return discardPausedDownload(name, paused);
+    agentOperations.delete(name);
+    localDownloads.remove(name);
+    notifyAgentInventory();
+  }};
+  agentOperations.set(name, operation);
+  if (action === "install") localDownloads.update(name, operation, offerCheck ? "Checking catalog…" : "Preparing…", "preparing", operation.resumeProgress);
+  notifyAgentInventory();
+  if (offerCheck) {
+    let offered = false;
+    try {
+      const packaged = require("./store-catalog.json");
+      offered = await require.cache[vendorMain]?.linuxInstallOffer?.(event.senderFrame,
+        raw => require("./agent-store").matchesLinuxOffer(raw, packaged, name), offerCheck.signal);
+    } catch { /* Catalog or workspace retired during Get. */ }
+    if (offerCheck.signal.aborted) return;
+    delete operation.transfer;
+    if (!offered || owner.isDestroyed() || linuxAgentWindow(event) !== owner) {
+      agentOperations.delete(name);
+      if (offered) localDownloads.remove(name);
+      else if (resumeId) localDownloads.update(name, {...paused}, "Couldn’t confirm this package in the current catalog", "paused", paused.progress);
+      else localDownloads.update(name, operation, "Catalog check failed", "failed");
+      notifyAgentInventory();
+      if (resumeId) void refreshPausedDownloads();
+      if (!offered && !owner.isDestroyed() && owner.isFocused() && linuxAgentWindow(event) === owner)
+        dialog.showErrorBox(linuxAgentLabels[name][0], "This Linux package could not be confirmed in the current catalog. Reopen the Agent Store and try again.");
+      return;
+    }
+    localDownloads.update(name, operation, "Preparing…", "preparing", operation.resumeProgress);
+  }
+  try {
+    await startLinuxAgent(event, owner, action, name, operation);
+  } finally {
+    if (action === "run") {
+      agentOperations.delete(name);
+      notifyAgentInventory();
+    }
+  }
+});
+
+async function discardPausedDownload(name, task) {
+  const discard = {action:"discard", id:task.id, createdAt:task.createdAt};
+  agentOperations.set(name, discard);
+  localDownloads.update(name, discard, "Cancelling…", "cancelling");
+  try {
+    const env = {...agentEnvironment(process.env), TIINY_RESUME_ID:task.id};
+    const args = [path.join(__dirname,"agents.sh"), "discard-paused", name];
+    await require("node:util").promisify(childProcess.execFile)("/bin/sh", args, {env});
+    localDownloads.remove(name);
+  } catch (error) {
+    localDownloads.update(name, discard, "Paused", "paused", task.progress);
+    dialog.showErrorBox(linuxAgentLabels[name][0], error.stderr?.trim() || error.message);
+  } finally {
+    agentOperations.delete(name);
+    notifyAgentInventory();
+    await refreshPausedDownloads();
+  }
+}
+
+let clineWindow;
+async function startLinuxAgent(event, owner, action, name, operation) {
+  const installer = path.join(__dirname, "agents.sh");
+  const terminal = path.join(INTEGRATIONS, "common", "terminal.sh");
+  const env = agentEnvironment(process.env);
+  if (action === "run" && name === "tiiny-meeting") {
+    let ready = false;
+    try {
+      const packaged = require("./store-catalog.json");
+      await require("node:util").promisify(childProcess.execFile)("/bin/sh", [installer,"installed",name], {env});
+      ready = await require.cache[vendorMain]?.linuxMeetingHandoff?.(event.senderFrame,
+        raw => require("./agent-store").matchesLinuxOffer(raw, packaged, name), handoff => {
+          if (owner.isDestroyed() || !owner.isFocused() || linuxAgentWindow(event) !== owner) throw Error();
+          const dir = path.join(env.XDG_CONFIG_HOME || path.join(require("node:os").homedir(), ".config"), "tiiny-ai", "companion-bootstrap");
+          fs.mkdirSync(dir, {recursive:true,mode:0o700});
+          const temp = path.join(dir, handoff.handoffId + ".tmp");
+          try {
+            fs.writeFileSync(temp, JSON.stringify(handoff), {flag:"wx",mode:0o600});
+            fs.renameSync(temp, path.join(dir,"tiiny-meeting.json"));
+          } finally { fs.rmSync(temp, {force:true}); }
+        });
+    } catch { /* A stale selection or incomplete package cannot receive a handoff. */ }
+    if (!ready) {
+      dialog.showErrorBox("TiinyMeeting", "Tiiny could not confirm the Meeting package and connected workspace. Reopen Meeting from the Store.");
+      return;
+    }
+  }
+  let gooseConnectionMarker;
+  if (action === "run" && ["opencode","pi","oh-my-pi","tradingagents","learnharness","genoffice","craft-anything","hermes","goose"].includes(name)) {
+    let connection;
+    try { connection = await require.cache[vendorMain]?.linuxCliModel?.(name, event.senderFrame); }
+    catch { /* The session or service can retire while the grant is issued. */ }
+    if (owner.isDestroyed() || !owner.isFocused() || linuxAgentWindow(event) !== owner) return;
+    if (!connection) {
+      dialog.showErrorBox(linuxAgentLabels[name][0], "Open the connected workspace and try again. Tiiny could not authorize the model connection.");
+      return;
+    }
+    if (name === "goose") {
+      try { gooseConnectionMarker = require("./integrations/goose/provider.cjs").prepareGoose(env, connection); }
+      catch (error) { dialog.showErrorBox(linuxAgentLabels[name][0], error.message); return; }
+    } else if (name === "opencode") {
+      env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
+        model: "hardware-box/default",
+        provider: {"hardware-box": {npm:"@ai-sdk/openai-compatible", name:"Tiiny",
+          options:{baseURL:connection.endpoint, apiKey:"{env:TIINY_CLI_MODEL_KEY}"},
+          models:{default:{name:"default"}}}},
+      });
+    } else if (name === "tradingagents") {
+      env.TRADINGAGENTS_BASE_URL = connection.endpoint;
+      env.TRADINGAGENTS_MODEL = "default";
+    } else if (name === "pi" || name === "oh-my-pi") env.TIINY_PI_MODEL_ENDPOINT = connection.endpoint;
+    else {
+      env.TIINY_CLI_MODEL_ENDPOINT = connection.endpoint;
+      env.TIINY_PROVIDER_NODE = process.execPath;
+    }
+    if (name === "tradingagents") env.TRADINGAGENTS_MODEL_API_KEY = connection.apiKey;
+    else if (name !== "goose") env.TIINY_CLI_MODEL_KEY = connection.apiKey;
+  }
+  const cwd = action === "run" ? require("node:os").homedir() : undefined;
+  const changesInventory = action !== "run";
+  let clineConnection, reuseCline = false;
+  if (action === "run" && name === "cline") {
+    const {initializeFromProvider, providerFile} = require("./integrations/cline/frontend");
+    const focused = () => !owner.isDestroyed() && owner.isFocused() && linuxAgentWindow(event) === owner;
+    try {
+      await require("node:util").promisify(childProcess.execFile)("/bin/sh", [installer,"installed",name], {env});
+      const file = providerFile(env);
+      const ready = await require.cache[vendorMain]?.linuxClineOpen?.(event.senderFrame, env.HOME || cwd, file,
+        focused, () => initializeFromProvider(env, true), connection => {
+          clineConnection = require("node:crypto").createHash("sha256")
+            .update(JSON.stringify([file,connection.endpoint,connection.apiKey])).digest("hex");
+          reuseCline = clineWindow?.connection === clineConnection &&
+            clineWindow.child.exitCode === null && clineWindow.child.signalCode === null;
+          return reuseCline;
+        });
+      if (!focused()) return;
+      if (!ready) throw Error("configuration");
+      env.CLINE_HUB_HOST = "127.0.0.1";
+    } catch (error) {
+      if (focused()) dialog.showErrorBox("Cline", error.message === "cline-busy"
+        ? "Cline or its hub is already running. Quit Cline and stop its hub before opening it with this Tiiny connection."
+        : "Tiiny could not configure the local Cline profile. Check the connected workspace and open Cline again.");
+      return;
+    }
+  }
+  if (changesInventory || !isTerminalAgent(name)) {
+    delete env.ELECTRON_RUN_AS_NODE;
+    if (action === "install") {
+      env.TIINY_STORE_CONTROL = "1";
+      env.TIINY_STORE_TASK_ID = operation.id;
+      if (operation.resumeId) env.TIINY_RESUME_ID = operation.resumeId;
+      else delete env.TIINY_RESUME_ID;
+    }
+    if (action === "run") env.TIINY_STORE_OPEN = "1";
+    const args = [installer, action, name];
+    if (gooseConnectionMarker) args.push(gooseConnectionMarker);
+    if (action === "run" && name === "hermes") args.push("desktop");
+    let child;
+    try {
+      child = childProcess.spawn("/bin/sh", args, {env, cwd, detached:true, stdio:[action === "install" ? "pipe" : "ignore", "ignore", "pipe", action === "run" ? "pipe" : "ignore"]});
+    } catch (error) {
+      if (changesInventory) {
+        agentOperations.delete(name);
+        if (action === "install") localDownloads.update(name, operation, "Couldn’t start the installer", "failed");
+        notifyAgentInventory();
+        if (operation.resumeId) void refreshPausedDownloads();
+      }
+      dialog.showErrorBox(linuxAgentLabels[name][0], error.message);
+      return;
+    }
+    if (clineConnection && !reuseCline) clineWindow = {child, connection:clineConnection};
+    if (action === "install") operation.transfer = superviseLinuxDownload(child, (label, phase, percent) =>
+      localDownloads.update(name, operation, label, phase, percent), operation.resumeProgress);
+    let detail = "";
+    child.stderr.on("data", chunk => { detail = (detail + chunk.toString()).slice(-2048); });
+    child.unref();
+    if (action === "run") {
+      await new Promise(resolve => {
+        const ready = child.stdio[3];
+        ready.once("data", resolve);
+        ready.once("close", resolve);
+        ready.once("error", resolve);
+        let reported = false;
+        const failed = message => {
+          if (!reported && app.isReady()) dialog.showErrorBox(linuxAgentLabels[name][0], message);
+          reported = true;
+        };
+        child.once("error", error => { failed(error.message); resolve(); });
+        // A descendant can hold the stderr and readiness pipes open after the app exits.
+        child.once("exit", (code, signal) => {
+          if (signal ? !["SIGHUP", "SIGINT", "SIGTERM"].includes(signal) : code !== 0) {
+            const status = signal ? `Stopped by ${signal}.` : `Exited with status ${code}.`;
+            failed([status, detail.trim()].filter(Boolean).join("\n\n"));
+          }
+          resolve();
+        });
+      });
+      return;
+    }
+    child.once("error", error => { detail = error.message; });
+    child.once("close", async (code, signal) => {
+      let held = operation.transfer?.pausing && code === 75 && !signal;
+      const interruptedDownload = operation.phase === "downloading" && !signal && code > 0 && ![75,130,143].includes(code);
+      if (!held && action === "install" && !operation.transfer.cancelled && (signal || [75,130,143].includes(code) || interruptedDownload)) {
+        const receipt = (await readLinuxInventory("paused"))?.get(name);
+        held = receipt?.id === operation.id;
+      }
+      if (action === "install" && code === 0 && !signal && operation.deviceId && !operation.transfer.cancelled)
+        operation.installIdentity = (await readLinuxInventory("details"))?.get(name)?.identity;
+      agentOperations.delete(name);
+      if (held) localDownloads.update(name, operation, interruptedDownload ? "Download interrupted" : "Paused", "paused", localDownloads.get(name)?.progress);
+      else if (action === "install" && !operation.transfer.cancelled) {
+        const success = code === 0 && !signal;
+        const failure = operation.phase === "downloading" ? "Download failed" :
+          operation.phase === "verifying" ? "Package verification failed" : "Installation failed";
+        localDownloads.update(name, operation, success ? "Installed" : failure, success ? "ready" : "failed");
+      } else if (action === "install" || code === 0 && !signal) localDownloads.remove(name);
+      notifyAgentInventory();
+      if ((operation.resumeId || action === "uninstall") && (code !== 0 || signal) && !held) void refreshPausedDownloads();
+      if (!held && !operation.transfer?.cancelled && (code !== null && code !== 0 || signal) && app.isReady())
+        dialog.showErrorBox(linuxAgentLabels[name][0], detail.trim() || `Exited with ${signal || "status " + code}.`);
+    });
+    return;
+  }
+  const keepTerminal = 'sh "$@"; printf "\\nPress Enter to close… "; read -r answer';
+  const args = ["-c", '. "$1"; shift; run_in_terminal /bin/sh -c "$@"', "linux-agents",
+    terminal, keepTerminal, "linux-agents", installer, action, name];
+  try { await require("node:util").promisify(childProcess.execFile)("/bin/sh", args, {env,cwd}); }
+  catch (error) { dialog.showErrorBox(linuxAgentLabels[name][0], error.stderr?.trim() || error.message); }
+}
+
+const vendorMain = path.join(asar, appMain);
+const vendorGateway = path.join(path.dirname(vendorMain), "vault-legacy-stream-types-VSuhQAn9.js");
+const loadJS = extensions[".js"];
+extensions[".js"] = function (module, file) {
+  if (file === vendorGateway) {
+    let source;
+    try { source = require("./agent-store").adaptStoreGateway(fs.readFileSync(file, "utf8")); }
+    catch (error) {
+      console.error("Linux Agent Store gateway:", error.message);
+      return loadJS(module, file);
+    }
+    return module._compile(source, file);
+  }
+  if (file !== vendorMain) return loadJS(module, file);
+  let source;
+  try { source = require("./agent-store").adaptWebDownloads(fs.readFileSync(file, "utf8")); }
+  catch (error) {
+    console.error("Linux web agent downloads:", error.message);
+    return loadJS(module, file);
+  }
+  try { source = require("./agent-store").prepareStorePreload(asar, source); }
+  catch (error) { console.error("Linux Agent Store preload:", error.message); }
+  try { source = require("./agent-store").adaptCatalogDisplay(source, path.join(__dirname, "store-catalog.json")); }
+  catch (error) { console.error("Linux Agent Store:", error.message); }
+  try { source = require("./agent-store").adaptSidebarPreferences(source); }
+  catch (error) { console.error("Linux My Agents preferences:", error.message); }
+  try { source = require("./agent-store").adaptCliModel(source); }
+  catch (error) { console.error("Linux CLI model connection:", error.message); }
+  try { source = require("./workspace-reads").adaptWorkspaceReads(source); }
+  catch (error) { console.error("Linux workspace reads:", error.message); }
+  module.linuxDashboardArtwork = require("./agent-store").bundledDashboardIcon;
+  module.linuxNetworkObserver = path.join(__dirname, "tiiny-network-observer");
+  let browserHandlerRead;
+  module.linuxBrowserHandler = () => browserHandlerRead ??= (async () => {
+    const profile = await fs.promises.mkdtemp(path.join(require("node:os").tmpdir(), "tiiny-browser-"));
+    try {
+      const {stdout} = await require("node:util").promisify(childProcess.execFile)(process.execPath,
+        ["--no-sandbox","--disable-dev-shm-usage","--ozone-platform="+app.commandLine.getSwitchValue("ozone-platform"),
+          "--user-data-dir="+profile,path.join(__dirname,"browser-handler.js")],
+        {env:agentEnvironment(process.env),timeout:3000,maxBuffer:32768});
+      const {name,path:executable,image} = JSON.parse(stdout);
+      return {name,path:executable,icon:require("electron").nativeImage.createFromDataURL(image)};
+    } finally {
+      await fs.promises.rm(profile,{recursive:true,force:true});
+    }
+  })().finally(() => { browserHandlerRead = undefined; });
+  source = source.replace("new NativeNetworkRiskObserver(executable, options.warn)",
+    "new NativeNetworkRiskObserver(module.linuxNetworkObserver, options.warn)");
+  module.linuxCatalogId = linuxCatalogId;
+  module.linuxInstalledIds = async () => {
+    const installed = await readLinuxInventory();
+    return installed && [...installed.keys()].map(linuxCatalogId);
+  };
+  module.linuxCatalogChanged = () => sendAgentEvent("tiiny-linux:catalog-changed");
+  module.linuxDownloadFailure = (id, started, reason) => sendAgentEvent("tiiny-linux:download-failure", id, started, reason);
+  return module._compile(source, file);
+};
+try { require(vendorMain); } finally { extensions[".js"] = loadJS; }
 
 // Setup prompts. pcsvr reports what it could not set up without admin
 // rights: a Tiiny USB link (/pcsvr/usb-link) and the API names other
@@ -360,7 +822,8 @@ function openSetup(mode, run, onNever = () => {}) {
     webPreferences: { sandbox: true, contextIsolation: true },
   });
   const win = setupWindow;
-  const image = "file://" + path.join(asar, "out", "renderer", "assets", "welcome-device.png");
+  const artwork = path.join(asar, "dist/renderer/assets/welcome-device-DnfRvqA4.png");
+  const image = pathToFileURL(fs.existsSync(artwork) ? artwork : path.join(asar, "out/renderer/assets/welcome-device.png")).href;
   win.loadFile(path.join(__dirname, "setup.html"), { query: { mode, image } });
   win.once("ready-to-show", () => win.show());
   win.on("closed", () => {

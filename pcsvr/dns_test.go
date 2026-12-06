@@ -2,20 +2,25 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestAnswerDNSWildcard(t *testing.T) {
 	req := dnsQuery("api.tiiny.local", 1)
-	reply := answerDNS(req, "tiiny.local", "172.17.7.177")
+	reply := answerDNS(req, "tiiny.local", dnsTTL, func(string) string { return "172.17.7.177" })
 	if reply == nil {
 		t.Fatal("no reply")
 	}
@@ -32,7 +37,7 @@ func TestAnswerDNSWildcard(t *testing.T) {
 }
 
 func TestAnswerDNSOutsideZone(t *testing.T) {
-	reply := answerDNS(dnsQuery("example.com", 1), "tiiny.local", "172.17.7.177")
+	reply := answerDNS(dnsQuery("example.com", 1), "tiiny.local", dnsTTL, func(string) string { return "172.17.7.177" })
 	if reply == nil {
 		t.Fatal("no reply")
 	}
@@ -45,7 +50,7 @@ func TestAnswerDNSOutsideZone(t *testing.T) {
 }
 
 func TestAnswerDNSBareTiinyName(t *testing.T) {
-	reply := answerDNS(dnsQuery("api.tiiny", 1), "tiiny.local", "172.29.41.121")
+	reply := answerDNS(dnsQuery("api.tiiny", 1), "tiiny.local", dnsTTL, func(string) string { return "172.29.41.121" })
 	if reply == nil {
 		t.Fatal("no reply")
 	}
@@ -59,12 +64,91 @@ func TestAnswerDNSBareTiinyName(t *testing.T) {
 }
 
 func TestAnswerDNSNoDevice(t *testing.T) {
-	reply := answerDNS(dnsQuery("api.tiiny", 1), "tiiny.local", "")
+	reply := answerDNS(dnsQuery("api.tiiny", 1), "tiiny.local", dnsTTL, func(string) string { return "" })
 	if reply == nil {
 		t.Fatal("no reply")
 	}
 	if binary.BigEndian.Uint16(reply[6:8]) != 0 {
 		t.Fatal("answered without a device address")
+	}
+}
+
+func TestDNSRecordLifecycleOverUDP(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "pcsvr.yaml")
+	if err := os.WriteFile(path, []byte("DNS:\n  ListenPort: 0\n  TTLSeconds: 7\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := loadConfig(path)
+	s := newState(cfg)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); serveDNS(ctx, cfg, s) }()
+	defer func() { cancel(); <-done }()
+	var addr string
+	deadline := time.Now().Add(3 * time.Second)
+	for addr == "" {
+		s.mu.Lock()
+		addr = s.dnsListenAddr
+		s.mu.Unlock()
+		if time.Now().After(deadline) {
+			t.Fatal("DNS listener did not bind")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	udp, err := net.Dial("udp4", addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer udp.Close()
+	query := func(host string) string {
+		t.Helper()
+		udp.SetDeadline(time.Now().Add(time.Second))
+		if _, err := udp.Write(dnsQuery(host, 1)); err != nil {
+			t.Fatal(err)
+		}
+		buf := make([]byte, 512)
+		n, err := udp.Read(buf)
+		if err != nil || n < 12 {
+			t.Fatalf("DNS reply: %d bytes, %v", n, err)
+		}
+		if binary.BigEndian.Uint16(buf[6:8]) == 0 {
+			return ""
+		}
+		if n < 10 || binary.BigEndian.Uint32(buf[n-10:n-6]) != 7 {
+			t.Fatalf("unexpected DNS record TTL in %x", buf[:n])
+		}
+		return net.IP(buf[n-4 : n]).String()
+	}
+	mux := http.NewServeMux()
+	register(mux, s)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	set := func(host, ip string) map[string]any {
+		_, reply := call(t, server, http.MethodPost, "/dns/update_record", fmt.Sprintf(`{"fqdn":%q,"ipv4":%q}`, host, ip))
+		return reply
+	}
+	const host = "api.tiiny.local"
+	if set(host, "192.0.2.17")["status"] != "ok" || query(host) != "192.0.2.17" {
+		t.Fatal("explicit record unavailable before discovery")
+	}
+	s.observe(&device{DeviceID: "fixture", IPv4Addresses: []ipOnIface{{Address: "192.0.2.55"}}})
+	if ip := query("API.TIINY"); ip != "192.0.2.55" {
+		t.Fatal("mixed-case device alias:", ip)
+	}
+	if set("API.Tiiny.Local.", "192.0.2.18")["status"] != "ok" || query("Api.Tiiny.Local") != "192.0.2.18" {
+		t.Fatal("record update lost to wildcard")
+	}
+	_, resolved := call(t, server, http.MethodPost, "/dns/resolve", `{"name":"API.TIINY.LOCAL."}`)
+	rows := resolved["records"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["ipv4"] != query(host) || rows[0].(map[string]any)["ttl"] != float64(7) {
+		t.Fatal("conflicting API records:", rows)
+	}
+	if set(host, "not-an-ip")["status"] != "error" || query(host) != "192.0.2.18" {
+		t.Fatal("invalid address replaced working record")
+	}
+	_, removed := call(t, server, http.MethodPost, "/dns/update_record", `{"action":"delete","fqdn":"api.tiiny.local"}`)
+	if removed["status"] != "ok" || query(host) != "192.0.2.55" {
+		t.Fatal("deleting override did not restore discovered address")
 	}
 }
 
@@ -98,8 +182,115 @@ func TestPublishSkipsUSBWhenHostAddressMissing(t *testing.T) {
 		t.Fatal("parse")
 	}
 	pub := publish(dev)
-	if pub.Local || pub.USB || pub.DeviceIP != "192.168.1.9" {
+	if pub.Local || pub.USB || pub.DeviceIP != "192.168.1.9" || len(pub.IPv4) != 1 || pub.IPv4[0] != pub.DeviceIP {
 		t.Fatalf("published %+v", pub)
+	}
+	dev.IPv4Addresses = dev.IPv4Addresses[:1]
+	if pub := publish(dev); pub.Reachable {
+		t.Fatalf("published disconnected USB as LAN: %+v", pub)
+	}
+}
+
+func TestDevicesListPublishesBothObservedPaths(t *testing.T) {
+	const usb, wifi = "172.29.41.121", "192.0.2.19"
+	s := newState(config{DeviceTTL: defaultDeviceTTL})
+	s.observe(&device{
+		DeviceID: "both", probedIP: usb, lanPeer: wifi,
+		USB:           &usbLink{Active: 1, DeviceIP: usb},
+		IPv4Addresses: []ipOnIface{{Address: usb}, {Address: wifi}, {Address: usb}, {Address: "invalid"}},
+	})
+	mux := http.NewServeMux()
+	register(mux, s)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	for _, tc := range []struct{ selectBody, want string }{
+		{"", usb},
+		{`{"device_id":"both","local":false}`, wifi},
+	} {
+		if tc.selectBody != "" {
+			_, selected := call(t, server, http.MethodPost, "/select_device", tc.selectBody)
+			if selected["status"] != "ok" {
+				t.Fatal(selected)
+			}
+		}
+		_, list := call(t, server, http.MethodGet, "/devices_list", "")
+		effective := list["effective_device"].(map[string]any)
+		if list["device_count"] != float64(2) || effective["device_ip"] != tc.want || effective["ipv4"] != nil {
+			t.Fatal(list)
+		}
+		for key, expected := range map[string]string{"local_devices": usb, "devices": wifi} {
+			view := list[key].([]any)[0].(map[string]any)
+			ips := view["ipv4"].([]any)
+			_, hasUp := view["interface_up"].(bool)
+			_, hasAddress := view["address_present"].(bool)
+			if len(ips) != 2 || ips[0] != expected || view["device_ip"] != expected ||
+				view["metadata_url"] != metadataURL(expected) || !hasUp || !hasAddress {
+				t.Fatal(view)
+			}
+		}
+	}
+	s.mu.Lock()
+	s.found["both"].lanExpires = time.Now().Add(-time.Second)
+	s.mu.Unlock()
+	list := s.current().Data
+	if len(list.Devices) != 0 || list.SelectedDevice == nil || list.SelectedDevice.DeviceIP != wifi ||
+		list.EffectiveDevice == nil || list.EffectiveDevice.DeviceIP != usb {
+		t.Fatalf("expired Wi-Fi observation %+v", list)
+	}
+}
+
+func TestNetworkSelectionWithOnlyUSBDiscovery(t *testing.T) {
+	const usb, wifi = "172.29.41.121", "192.0.2.19"
+	for _, advertisedLAN := range []string{"", wifi} {
+		s := newState(config{DeviceTTL: defaultDeviceTTL})
+		dev := &device{DeviceID: "box", probedIP: usb, USB: &usbLink{Active: 1, DeviceIP: usb}}
+		expected := usb
+		if advertisedLAN != "" {
+			expected = advertisedLAN
+			dev.IPv4Addresses = []ipOnIface{{Address: advertisedLAN}}
+		}
+		s.observe(dev)
+		server := httptest.NewServer(serviceMux(s, 80))
+		defer server.Close()
+		for _, body := range []string{`{"device_id":" box "}`, `{"device_id":"box","local":false}`} {
+			_, reply := call(t, server, "POST", "/select_device", body)
+			if reply["status"] != "ok" || reply["device_ip"] != expected || reply["local"] != false {
+				t.Fatalf("selection %v", reply)
+			}
+			list := s.current().Data
+			if list.DeviceCount != 1 || len(list.Devices) != 0 || list.SelectedDevice == nil ||
+				list.SelectedDevice.DeviceIP != expected || list.SelectedDevice.Local || !list.SelectedDevice.Reachable ||
+				list.EffectiveDevice == nil || list.EffectiveDevice.DeviceIP != usb || !list.EffectiveDevice.Local {
+				t.Fatalf("USB-only discovery %+v", list)
+			}
+		}
+		_, reply := call(t, server, "POST", "/select_device", `{"device_id":"  ","local":true}`)
+		list := s.current().Data
+		if len(reply) != 5 || reply["local"] != false || reply["msg"] != "cleared selected device" ||
+			list.DeviceCount != 1 || list.SelectedDevice != nil || list.EffectiveDevice != nil {
+			t.Fatalf("clear returned %v with %+v", reply, list)
+		}
+	}
+}
+
+func TestExpiredExplicitSelectionNeverRoutesToOtherBox(t *testing.T) {
+	s := newState(config{DeviceTTL: defaultDeviceTTL})
+	mux := http.NewServeMux()
+	register(mux, s)
+	server := httptest.NewServer(mux)
+	defer server.Close()
+	for _, id := range []string{"first", "second"} {
+		s.observe(&device{DeviceID: id, IPv4Addresses: []ipOnIface{{Address: "192.0.2.19"}}})
+	}
+	_, selected := call(t, server, http.MethodPost, "/select_device", `{"device_id":"second"}`)
+	if selected["status"] != "ok" {
+		t.Fatal(selected)
+	}
+	s.mu.Lock()
+	s.found["second"].seen = time.Now().Add(-2 * defaultDeviceTTL)
+	s.mu.Unlock()
+	if ip := s.targetIP(); ip != "" {
+		t.Fatalf("expired selection routed to %s", ip)
 	}
 }
 
@@ -150,7 +341,7 @@ func TestCatalogRoutes(t *testing.T) {
 	// The binary serves the mux through proxyOrLocal. Catalog paths
 	// stay local. A device that refuses the connection must not turn
 	// those paths into a gateway error.
-	srv := httptest.NewServer(proxyOrLocal(mux, func() string { return "127.0.0.1:1" }))
+	srv := httptest.NewServer(proxyOrLocal(mux, mux, func() deviceRoute { return deviceRoute{address: "127.0.0.1:1"} }, http.DefaultTransport))
 	defer srv.Close()
 
 	// Sign-in belongs to the box; the catalog has no stand-in for it.
@@ -227,9 +418,8 @@ func TestCatalogRoutes(t *testing.T) {
 
 func TestOptionsPreflight(t *testing.T) {
 	s := newState(config{DeviceTTL: defaultDeviceTTL, Domain: defaultDomain, DNS: true})
-	mux := http.NewServeMux()
-	register(mux, s)
-	srv := httptest.NewServer(proxyOrLocal(mux, func() string { return "127.0.0.1:1" }))
+	mux := serviceMux(s, 80)
+	srv := httptest.NewServer(proxyOrLocal(mux, mux, func() deviceRoute { return deviceRoute{address: "127.0.0.1:1"} }, http.DefaultTransport))
 	defer srv.Close()
 	req, err := http.NewRequest(http.MethodOptions, srv.URL+"/dns/update", nil)
 	if err != nil {
@@ -267,26 +457,33 @@ func TestOptionsPreflight(t *testing.T) {
 		"/dns/records",
 		"/dns/resolve",
 	}
-	want := map[string]string{
-		"Access-Control-Allow-Origin":      "*",
-		"Access-Control-Allow-Methods":     "GET, POST, PUT, DELETE, OPTIONS",
-		"Access-Control-Allow-Headers":     "Content-Type, Authorization, X-Requested-With",
-		"Access-Control-Allow-Credentials": "true",
-		"Access-Control-Expose-Headers":    "Content-Length",
-		"Access-Control-Max-Age":           "86400",
-	}
 	for _, path := range preflight {
 		req, err = http.NewRequest(http.MethodOptions, srv.URL+path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
+		req.Header.Set("Origin", srv.URL)
 		resp, err = srv.Client().Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
 		raw, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
-		if resp.StatusCode != http.StatusNoContent || len(raw) != 0 {
+		code := http.StatusOK
+		want := map[string]string{
+			"Access-Control-Allow-Origin":      srv.URL,
+			"Access-Control-Allow-Methods":     "GET, POST, PUT, DELETE, OPTIONS",
+			"Access-Control-Allow-Headers":     "Content-Type, Authorization, X-Requested-With, X-Debug-Token, X-Device-Id, Last-Event-ID",
+			"Access-Control-Allow-Credentials": "true",
+			"Access-Control-Expose-Headers":    "Content-Length, Content-Range, X-PC-Service-Error, X-PC-Service-Response-Source",
+			"Access-Control-Max-Age":           "86400",
+		}
+		if strings.HasPrefix(path, "/dns/") || path == "/debug/pprof" || path == "/account/update_wireguard" {
+			code = http.StatusNoContent
+			want["Access-Control-Allow-Headers"] = "Content-Type, Authorization, X-Requested-With"
+			want["Access-Control-Expose-Headers"] = "Content-Length"
+		}
+		if resp.StatusCode != code || len(raw) != 0 {
 			t.Fatalf("preflight %s %d %q", path, resp.StatusCode, raw)
 		}
 		for name, value := range want {
@@ -334,7 +531,7 @@ func TestSelectAndResolveThroughMux(t *testing.T) {
 	defer srv.Close()
 
 	code, body := call(t, srv, http.MethodPost, "/select_device", `{"device_id":"box","local":true}`)
-	if code != 200 || body["status"] != "ok" || body["msg"] != "Selected discovered device for default DNS resolution" || body["local"] != true || body["selected_device_id"] != "box" || body["device_ip"] != "172.29.41.121" || body["device_name"] != "pocket" || body["auto_selected"] != false {
+	if code != 200 || body["status"] != "ok" || body["msg"] != "" || body["local"] != true || body["selected_device_id"] != "box" || body["device_ip"] != "172.29.41.121" || body["device_name"] != "pocket" || body["auto_selected"] != false {
 		t.Fatalf("select %+v", body)
 	}
 	_, statusBody := call(t, srv, http.MethodGet, "/status", "")
@@ -397,7 +594,7 @@ func TestDeviceListWebsocketDiff(t *testing.T) {
 		t.Fatalf("first %+v", first)
 	}
 	s.observe(&device{
-		DeviceID: "box", DeviceName: "pocket",
+		DeviceID: "box", DeviceName: "pocket", lanPeer: "192.0.2.9",
 		IPv4Addresses: []ipOnIface{{Interface: "wlan0", Address: "192.0.2.9"}},
 	})
 	time.Sleep(50 * time.Millisecond)
@@ -425,16 +622,22 @@ func TestDeviceListWebsocketDiff(t *testing.T) {
 	})
 	time.Sleep(50 * time.Millisecond)
 	batch, err = readWSFrames(ws)
-	if err != nil || len(batch) < 2 {
+	if err != nil || len(batch) < 3 {
 		t.Fatalf("update batch %v %v", err, batch)
 	}
 	updated := batch[0]
 	updatedData, _ := updated["data"].(map[string]any)
 	updatedIPv4, _ := updatedData["ipv4"].([]any)
-	if updated["event"] != "device_updated" || updatedData["device_id"] != "box" || updatedData["connection_type"] != "usb" || updatedData["device_ip"] != "172.29.41.121" || updatedData["local"] != true || updatedData["metadata_url"] != "http://172.29.41.121:39218/device.json" || len(updatedIPv4) != 2 || updatedIPv4[0] != "172.29.41.121" || updatedIPv4[1] != "192.0.2.9" {
+	if updated["event"] != "device_added" || updatedData["device_id"] != "box" || updatedData["connection_type"] != "usb" || updatedData["device_ip"] != "172.29.41.121" || updatedData["local"] != true || updatedData["metadata_url"] != "http://172.29.41.121:39218/device.json" || len(updatedIPv4) != 2 || updatedIPv4[0] != "172.29.41.121" || updatedIPv4[1] != "192.0.2.9" {
 		t.Fatalf("updated %+v", updated)
 	}
-	selected = batch[1]
+	networkUpdate := batch[1]["data"].(map[string]any)
+	changedFields := networkUpdate["changed_fields"].([]any)
+	if batch[1]["event"] != "device_updated" || len(changedFields) != 1 || changedFields[0] != "endpoints" ||
+		!reflect.DeepEqual(networkUpdate["endpoints"], updatedData["endpoints"]) {
+		t.Fatalf("network view missed the new USB endpoint: %+v", batch[1])
+	}
+	selected = batch[2]
 	selectedData, _ = selected["data"].(map[string]any)
 	if selected["event"] != "device_selected" || selectedData["local"] != true || selectedData["device_ip"] != "172.29.41.121" {
 		t.Fatalf("reselected %+v", selected)
@@ -453,7 +656,7 @@ func TestDeviceListWebsocketDiff(t *testing.T) {
 	renamed := batch[0]
 	renamedData, _ := renamed["data"].(map[string]any)
 	fields, _ := renamedData["changed_fields"].([]any)
-	if renamed["event"] != "device_updated" || renamedData["device_name"] != "pocket-2" || renamedData["device_ip"] != "172.29.41.121" || len(fields) != 2 || fields[0] != "ipv4" || fields[1] != "device_name" {
+	if renamed["event"] != "device_updated" || renamedData["device_name"] != "pocket-2" || renamedData["device_ip"] != "172.29.41.121" || !reflect.DeepEqual(fields, []any{"ipv4", "device_name", "endpoints"}) {
 		t.Fatalf("renamed %+v", renamed)
 	}
 
@@ -527,12 +730,13 @@ func TestWebsocketAccept(t *testing.T) {
 
 func TestLoadConfig(t *testing.T) {
 	path := t.TempDir() + "/pcsvr-api.yaml"
-	body := []byte("Host: 127.0.0.1\nPort: 60000\nDeviceDiscovery:\n  UDPPort: 39217\n  RequestToken: GADGET_DISCOVER_V1\nDNS:\n  Domain: tiiny.local\n  ListenPort: 60053\n")
+	body := []byte("DeviceDiscovery:\n  UDPPort: 39217\n  RequestToken: GADGET_DISCOVER_V1\nDNS:\n  Domain: tiiny.local\n  ListenHost: 127.0.0.2\n  ListenPort: 60053\nSSHProxy:\n  Host: 127.0.0.3\n  Port: 60222\n  TargetPort: 2022\nHost: 127.0.0.1\nPort: 60100\n")
 	if err := writeFile(path, body); err != nil {
 		t.Fatal(err)
 	}
 	cfg := loadConfig(path)
-	if cfg.Port != 60000 || cfg.Token != "GADGET_DISCOVER_V1" || cfg.Domain != "tiiny.local" || cfg.DNSPort != 60053 {
+	if cfg.Port != 60100 || cfg.Token != "GADGET_DISCOVER_V1" || cfg.Domain != "tiiny.local" ||
+		cfg.dnsAddress() != "127.0.0.2:60053" || cfg.sshAddress() != "127.0.0.3:60222" || cfg.SSHTargetPort != 2022 {
 		t.Fatalf("%+v", cfg)
 	}
 }

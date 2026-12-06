@@ -8,6 +8,39 @@ import (
 	"testing"
 )
 
+func TestUSBNetworkStatusesUseLocalInterfaceSubnets(t *testing.T) {
+	addresses := func(link *net.Interface) ([]net.Addr, error) {
+		if link.Index == 9 {
+			return nil, errors.New("link was detached")
+		}
+		return []net.Addr{&net.IPNet{IP: net.IPv4(172, 29, 41, 122), Mask: net.CIDRMask(30, 32)}}, nil
+	}
+	observed := []published{
+		{DeviceIP: "172.29.41.121", Interface: "usb0"}, {DeviceIP: "192.0.2.10", Interface: "enx1"},
+	}
+	views := discoveryViews(observed)
+	links := []net.Interface{{Name: "detached", Index: 9}, {Name: "enx1", Index: 4, Flags: net.FlagUp}}
+	rows := usbNetworkStatuses(links, views, addresses)
+	if len(rows) != 2 || rows[0].Index != 4 || rows[0].Name != "enx1" || !rows[0].Up ||
+		len(rows[0].Addresses) != 1 || rows[0].Addresses[0] != "172.29.41.122/30" || rows[0].DeviceCount != 1 || rows[1].Up || rows[1].DeviceCount != 0 {
+		t.Fatalf("USB network rows = %+v", rows)
+	}
+	if views[0].Interface != "enx1" || !views[0].InterfaceUp || !views[0].AddressPresent ||
+		views[1].Interface != "" || views[1].InterfaceUp || views[1].AddressPresent ||
+		observed[0].Interface != "usb0" || observed[0].discoveryInterface != nil {
+		t.Fatalf("host interface views = %+v", views)
+	}
+	links[1].Flags = 0
+	down := discoveryViews(observed)
+	usbNetworkStatuses(links, down, addresses)
+	if down[0].InterfaceUp || !down[0].AddressPresent {
+		t.Fatal("assigned subnet on a down link was misreported")
+	}
+	if rows := usbNetworkStatuses(nil, nil, addresses); rows == nil || len(rows) != 0 {
+		t.Fatalf("no USB links = %#v", rows)
+	}
+}
+
 // serverReply turns a client request into the server's reply of msgType
 // carrying yiaddr, mask and server id, in the wire format dnsmasq uses.
 func serverReply(t *testing.T, req []byte, msgType byte) []byte {
