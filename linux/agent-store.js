@@ -743,8 +743,20 @@ function adaptWebDownloads(source) {
         break;
       }
     }
-    if (percent === void 0) return;
+    if (percent === void 0) {
+      if (legacy || !["idle","cancelled","completed","failed","error"].includes(row.status)) return;
+      for (const item of [row,data]) {
+        if (!item) continue;
+        if (hasTransferPercent(item) || ["downloaded_bytes","total_bytes","pull_downloaded_bytes","pull_total_bytes"]
+            .some(key => item[key] != null && count$1(item[key]) === void 0)) return;
+        const done = item.pull_downloaded_bytes ?? item.downloaded_bytes;
+        const total = item.pull_total_bytes ?? item.total_bytes;
+        if (total && done > total) return;
+      }
+    }
     const downloadedBytes = count$1(byteSource.pull_downloaded_bytes ?? byteSource.downloaded_bytes`],
+    ['function webAgentTransferFields({ percent, downloadedBytes, totalBytes, speedBytesPerSecond }) {\n\treturn {\n\t\tpercent,',
+     'function webAgentTransferFields({ percent, downloadedBytes, totalBytes, speedBytesPerSecond }) {\n\treturn {\n\t\t...percent === void 0 ? {} : { percent },'],
     ['const totalBytes = count$1(row.pull_total_bytes ?? row.total_bytes ?? data?.pull_total_bytes ?? data?.total_bytes);',
      'const totalBytes = count$1(byteSource.pull_total_bytes ?? byteSource.total_bytes ?? data?.pull_total_bytes ?? data?.total_bytes);'],
     ['receivedFrame = true;', ''],

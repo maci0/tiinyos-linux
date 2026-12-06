@@ -2263,6 +2263,20 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
   assert.equal(await transport.start({id:"fixture",key:"test"}, "tiinymusic", "latest", new AbortController().signal, () => true,
     value => { streamed.push([value.percent,value.downloadedBytes,value.totalBytes]); return true; }), "complete");
   assert.deepEqual(streamed, [[42,84,200]]);
+  const stateOnly = {app_id:"tiinymusic", service_id:"music-instance", requested_version:null, resumable:false};
+  for (const state of ["idle","cancelled","failed","error","completed"]) {
+    reply = {method:"GET",path:"download/tiinymusic/status",source:"device-upstream",status:200,
+      body:JSON.stringify({...stateOnly, status:state})};
+    const status = await transport.status({id:"fixture",key:"test"}, "tiinymusic", new AbortController().signal, () => true);
+    assert.equal(status?.status, state);
+    assert.equal(status.serviceId, "music-instance");
+    assert.equal(status.percent, undefined);
+  }
+  for (const fields of [{status:"running"}, {app_id:"other"}, {resumable:"false"}, {overall_progress:130},
+    {data:{total_bytes:"bad"}}, {downloaded_bytes:3,total_bytes:2}, {requested_version:17}]) {
+    reply.body = JSON.stringify({...stateOnly, status:"idle", ...fields});
+    assert.equal(await transport.status({id:"fixture",key:"test"}, "tiinymusic", new AbortController().signal, () => true), undefined);
+  }
 });
 
 test("startup publishes installed web agents while another transfer still needs status", async t => {
@@ -2407,7 +2421,7 @@ test("Linux Store reconciles an unanswered Get without issuing a second download
   const source = desktopMain(t);
   if (!source) return;
   const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
-  const gateway = desktopAsset(t, ["dist","main","vault-legacy-stream-types-VSuhQAn9.js"]);
+  const gateway = require("../linux/agent-store").adaptStoreGateway(desktopAsset(t, ["dist","main","vault-legacy-stream-types-VSuhQAn9.js"]));
   const transportSource = between("// src/main/agents/web-agent-download-transport.ts", "// src/main/agents/web-agent-checkpoint-store.ts");
   const transferSource = between("function createWebAgentTransferStream(", "// src/main/agents/web-agent-transfer-checkpoints.ts");
   const reconcileSource = between("async function applyStatus(", "\n\tfunction scheduleRead(");
@@ -2415,6 +2429,7 @@ test("Linux Store reconciles an unanswered Get without issuing a second download
   const task = {appId:"tiinymusic", view:{catalogId:"wa-tiinymusic",phase:"checking"}};
   active.tasks.set(task.view.catalogId, task);
   let requests = 0;
+  let deviceState = "idle";
   const params = {
     require_vault_legacy_stream_types:new Function("exports", gateway + ";return exports;")({}),
     node_crypto:require("node:crypto"), createByteRateMeter:()=>()=>undefined, agentDownloadRateSampleMs:150,
@@ -2422,16 +2437,23 @@ test("Linux Store reconciles an unanswered Get without issuing a second download
     transfers:{forget(){}}, scheduleRead(){}, reconcileDownloadInventory:()=>false,
     isReadyWebAgentInstance:()=>false, findWebAgentInstalledService:()=>undefined,
     update:(_active,task,changes)=>Object.assign(task.view,changes),
-    fetch:async (_url,init)=>{
+    fetch:async (url,init)=>{
+      if (init.method === "GET") {
+        const response = Response.json({app_id:task.appId,status:deviceState,resumable:false,requested_version:null},
+          {headers:{"X-PC-Service-Response-Source":"device-upstream"}});
+        Object.defineProperty(response, "url", {value:url,configurable:true});
+        return response;
+      }
       requests++;
       assert.equal(init.method,"POST");
       return new Promise((_resolve,reject)=>init.signal.addEventListener("abort",()=>reject(init.signal.reason),{once:true}));
     },
   };
-  const {start, reconcile} = new Function(...Object.keys(params),
+  const {start, transport, reconcile} = new Function(...Object.keys(params),
     between("var pcServiceOrigin =", "// src/main/agents/native-agent-model-gateway.ts") +
     transportSource + transferSource + reconcileSource + source.slice(source.lastIndexOf("\nfunction linuxPreviousPull(")) + `
-    return {start:createWebAgentTransferStream({transport:createWebAgentDownloadTransport(pcServiceOrigin,fetch),
+    const transport = createWebAgentDownloadTransport(pcServiceOrigin,fetch);
+    return {transport,start:createWebAgentTransferStream({transport,
       observeSession,update,scheduleRead,transfers}), reconcile:applyStatus};`)(...Object.values(params));
   t.mock.timers.enable({apis:["setTimeout"]});
   const flush = () => new Promise(resolve=>setImmediate(resolve));
@@ -2445,18 +2467,30 @@ test("Linux Store reconciles an unanswered Get without issuing a second download
   assert.equal(task.stream,undefined);
   assert.equal(task.startUnconfirmed,true);
   assert.equal(task.view.phase,"checking");
-  const idle = {status:"idle"};
-  assert.equal(await reconcile(active,task,idle,undefined,[]),true);
+  const poll = async () => {
+    const status = await transport.status(active.authority,task.appId,new AbortController().signal,()=>true);
+    assert.equal(status?.status, deviceState);
+    return status;
+  };
+  assert.equal(await reconcile(active,task,await poll(),undefined,[]),true);
   assert.equal(await reconcile(active,task,undefined,undefined,[]),true);
   const previousPaused = {status:"paused", resumable:true, updatedAt:new Date(task.view.createdAt - 86400000).toISOString()};
   assert.equal(await reconcile(active,task,previousPaused,undefined,[]),true);
   assert.equal(task.startUnconfirmed,true);
   assert.equal(task.controlsAllowed,false);
   assert.equal(task.view.phase,"checking");
-  assert.equal(await reconcile(active,task,idle,undefined,[]),false);
+  assert.equal(await reconcile(active,task,await poll(),undefined,[]),false);
   assert.equal(task.view.phase,"failed");
   assert.equal(task.view.transferFailure,"download-failed");
   assert.equal(active.tasks.get(task.view.catalogId),task);
+  const interrupted = {appId:task.appId,attemptedDownload:true,
+    view:{catalogId:task.view.catalogId,phase:"downloading",percent:38,downloadedBytes:76,totalBytes:200}};
+  active.tasks.set(interrupted.view.catalogId, interrupted);
+  deviceState = "failed";
+  assert.equal(await reconcile(active,interrupted,await poll(),undefined,[]),false);
+  assert.equal(interrupted.view.phase, "failed");
+  assert.equal(interrupted.view.percent, 38);
+  assert.equal(interrupted.view.downloadedBytes, 76);
   assert.equal(requests,1);
 });
 
