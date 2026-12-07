@@ -1516,6 +1516,10 @@ test("Linux Store details use the desktop size formatter and the catalog Like ac
   assert.equal(uninstall.children, "Uninstall launcher copy");
   assert.equal(uninstall["data-action"], "uninstall");
   assert.equal(uninstall["data-linux-agent"], "cline");
+  entry.canOpen = false;
+  assert.deepEqual(native.actions(card, removable).children, [open, uninstall],
+    "disabling native Open hid the launcher copy's uninstall action");
+  assert.equal(native.actions(card, local), "native cline");
   state.pending.push("entry:cline");
   assert.equal(native.actions(card, removable), "native cline");
   state.pending.pop();

@@ -911,7 +911,7 @@ function linuxNativeActions(app, inventory, native, state, actions) {
   if (!linuxInstalled(inventory, app) || nativeActionBusy(native, state, me(state.snapshot.tasks, native.id))) return actions;
   if (app.nativeLinuxOffer && native.canGet && !native.canOpen && native.installed.status !== "present")
     return X.jsxs(X.Fragment, {children:[actions, linuxAction(app, inventory, undefined, true)]});
-  if (!native.canOpen || !inventory.some(row => row.canUninstall && linuxAdapterId(row.catalogId) === linuxAdapterId(app.id))) return actions;
+  if (!inventory.some(row => row.canUninstall && linuxAdapterId(row.catalogId) === linuxAdapterId(app.id))) return actions;
   return X.jsxs(X.Fragment, {children:[actions, X.jsx(s, {variant:"secondary", "data-action":"uninstall",
     "data-linux-agent":app.linuxAgent, children:"Uninstall launcher copy"})]});
 }

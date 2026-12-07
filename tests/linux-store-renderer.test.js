@@ -577,6 +577,10 @@ async function exerciseStore(platform, assets) {
           button("Uninstall launcher copy").dataset.action !== "uninstall") throw Error("Wrong installer owns a Goose action");
       button("Get").click();
       if (nativeGets.join() !== goose.id) throw Error("Get did not reach the native package controller");
+      renderGoose({state:{snapshot:{scope:"1:1",entries:[{...nativeGoose,canGet:false,installed:{status:"present"}}],
+        tasks:[]},pending:[]},controller:{}});
+      await until(() => button("Uninstall launcher copy")?.dataset.linuxAgent === "goose" && !button("Open launcher copy") &&
+        !button("Get"), "installed launcher copy can be removed while native Open is unavailable");
       renderGoose({state:{snapshot:{scope:"1:1",entries:[{...nativeGoose,canGet:false}],
         tasks:[{agentId:goose.id,id:"previous-transfer",phase:"failed"}]},pending:[]},controller:{}});
       await until(() => retained() && !button("Get"), "failed historical transfer does not advertise an unavailable package");
