@@ -1,12 +1,7 @@
 # TiinyOS on Linux
 
-Run Tiiny's official desktop app on Linux with a Tiiny box over USB or Wi-Fi.
-This unofficial project has no affiliation with or endorsement from Tiiny AI.
-
-TiinyOS ships only for Windows and macOS. Wine cannot run its Go service,
-`pcsvr`. On Linux, Electron runs the official app with a from-scratch
-`pcsvr` replacement. The repository and release contain no Tiiny code.
-The launcher downloads the official build from Tiiny on first start and at each new version.
+Run Tiiny’s official desktop app on x86-64 Linux with a Tiiny box over USB or
+Wi-Fi. This unofficial port has no affiliation with or endorsement from Tiiny AI.
 
 ## Install
 
@@ -15,126 +10,25 @@ curl -fLo tiinyos https://github.com/maci0/tiinyos-linux/releases/latest/downloa
 chmod +x tiinyos && ./tiinyos
 ```
 
-The standalone 18 MB x86-64 executable adds TiinyOS to the app menu and downloads
-TiinyOS (140 MB, from Tiiny) and Electron (110 MB) to `~/.local/share/tiinyos`.
-Build it yourself with `pack/build.sh` (Go 1.27, python3, curl, tar).
+The standalone launcher (28 MB in v0.5.0) adds TiinyOS to the app menu. On first
+start it downloads TiinyOS from Tiiny (140 MB) and Electron (110 MB) to
+`~/.local/share/tiinyos`. It checks for app updates at startup. ARM64 is unsupported.
 
 ## What works
 
-| Feature | Linux | Notes |
-|---|:-:|---|
-| Chat, Model Store, Dashboard, Vault, History, Settings | ✅ | |
-| Box over USB | ✅ | without NetworkManager: one password prompt |
-| Box over Wi-Fi | ✅ | |
-| Switching USB ↔ Wi-Fi while running | ✅ | |
-| VPN and manual proxy notices | ✅ | Detects active NetworkManager VPNs, active WireGuard interfaces, and manual proxy settings on KDE Plasma and GNOME. |
-| Box OS update from Settings | ✅ | |
-| Agent Store catalog | ✅ | Linux refreshes its offline copy from the public catalog (23 publisher listings on December 6) and shows published likes on cards and detail pages. |
-| Box apps (TiinyMusic, n8n, Open WebUI, …) | Partial | On box OS 0.1.61, TiinyMusic v1.1.6 generated and played a three-minute song with SongGeneration-v2-large and Qwen3.8-27B. TiinyImage v1.1.2 generated a 512 × 512 PNG with Z-Image-Turbo. |
-| OCR | ✅ | the app's built-in Tesseract |
-| API names for other programs | ✅ | `openai.api.tiiny` etc. via `/etc/hosts`, one password prompt |
-| Agent Store: KiloCode | ✅ | VS Code, Cursor or VSCodium |
-| Agent Store: OpenCode, Pi, OpenClaw | ✅ | open in your terminal or browser |
-| Agent Store: Goose, Cline | ✅ | desktop apps; Cline needs WebKitGTK 4.1 |
-| Agent Store: Hermes Agent | Partial | The Linux Store configures the TiinyOS provider. Hermes 0.23.6 completed a chat request on a physical Tiiny. |
-| Agent Store: TiinyMeeting | Partial | The 1.1.2 app transcribed a synthetic microphone recording on a physical Tiiny with Whisper-large-v3-turbo. The timestamped transcript survived a restart. Synthetic microphone and system playback capture also passed on KDE Wayland. Qwen3.8-27B generated minutes from a saved transcript, and the minutes survived a restart. |
-| Agent Store: Tiiny Studio | ✅ | Installs the community media studio from its Linux AppImage. On first launch, Studio asks for the Tiiny address and API key. [Publisher release](https://github.com/thezolon/tiiny-studio/releases/tag/v0.7.3) |
-| Uninstall Goose and Cline from the Store | ✅ | available for Linux packages installed through the 1.1.2 launcher |
-| Desktop app updates | ✅ | The Linux launcher checks for TiinyOS updates at startup. |
-| ARM64 | ❌ | x86-64 only |
-
-TiinyOS 1.1.2 launches on KDE Wayland and Xvfb and connects to the
-Linux PC service. The TiinyMusic and TiinyImage generation checks used
-box OS 0.1.61. Earlier hardware checks used TiinyOS 1.0.3 and box OS 0.1.39.
-
-Use the launcher for publisher builds that need a separate installer from the built-in TiinyOS Store:
-
-```sh
-./tiinyos agents list
-./tiinyos agents install oh-my-pi
-./tiinyos agents run oh-my-pi
-./tiinyos agents uninstall oh-my-pi
-```
-
-For launcher-managed binaries and AppImages, **Uninstall** on the agent's detail
-page removes the executable and keeps the agent's local data. The progress ring on
-the detail page and in **Recent downloads** lets you pause a transfer and resume
-after reopening TiinyOS. Unread completed installs reappear for the same device
-while the executable matches. Opening Recent downloads marks them read.
-
-**Cancel** works during the catalog check, while waiting for another install of
-the same release, and during download. It discards any partial file. Once
-verification starts, installation continues until completion or error. After
-a quit, crash, or network interruption, open **Recent downloads** and select
-**Resume** to continue from saved bytes, even after restarting TiinyOS.
-A failed download with no saved bytes offers **Retry**.
-If the publisher cannot serve the remaining range, the launcher downloads
-the complete file and checks its SHA-256 before installation.
-After a forced interruption installing OpenCode, Pi or TiinyMeeting, the next
-install or uninstall of that release removes its partial extraction.
-
-For OpenCode, Pi and Oh My Pi, **Get** installs the checksum-verified Linux
-release. **Open** starts the terminal agent with a model grant for the selected
-Tiiny workspace. Launching the CLI directly uses its normal settings.
-The Store offers **Update** for launcher installations of Pi v0.84.4 and
-Oh My Pi 19.4.4. **Open** still launches the installed version while you
-defer the update. From catalog Pi v1.1.0, run
-`tiinyos agents run pi update --self` to install an upstream Pi release. This
-uses Node.js and npm. Subsequent launches open the version Pi selected.
-
-For LearnHarness, Craft Anything and GenOffice, **Open** configures the selected
-Tiiny model through the publisher's provider driver. The launcher bundles the
-driver for offline repair of existing installations. **Uninstall** restores
-settings the driver owns.
-
-TiinyMeeting downloads about 258 MB including its runtime. Opening it
-from the Store supplies the connected workspace's companion handoff. Its SQLite
-meeting library stays in the user's profile after uninstall.
-
-For Goose and Cline, **Get** installs the publisher's Linux desktop package.
-Store **Open** connects both apps to the selected Tiiny. Cline selects
-the TiinyOS provider, the default model and local execution while keeping
-other providers in its settings. If an existing window uses another connection,
-quit the app and select **Open** again. Cline may also ask you to stop its hub.
-**Uninstall** keeps those settings and removes
-the launcher's copy of the app and its menu entry.
-If a launcher update moves either app to a new version directory, installing
-or opening it updates its menu shortcut. Both installers preserve custom
-shortcuts and keep the previous executable if replacement fails.
-If TiinyOS also tracks an installed copy, **Open** uses the desktop controller
-so it can configure the Tiiny model connection. **Uninstall launcher copy**
-removes the separate Linux installation.
-When the live catalog changes or removes either package, **My Agents** keeps
-the installed version's details and its **Open** and **Uninstall** actions.
-If the desktop installer recognizes a different Linux release in the
-current catalog, the Store shows that release's details and **Get**.
-**Open launcher copy** and **Uninstall launcher copy** act on the existing
-installation.
-
-For Hermes, **Open** selects the connected Tiiny as its model provider.
-For copies installed through this launcher, **Uninstall** restores the prior
-provider settings and runs the publisher's data-preserving removal command. Earlier or separately
-installed copies can be removed with `hermes uninstall`.
-
-For fresh Store installs of Memmy, **Uninstall** stops both user services and
-removes the release and launchers. It preserves the memory database, configuration
-and workspaces. Earlier or separately installed copies require manual removal.
-Memmy's 1.2.8 installer requires Node.js and npm. After install, TiinyOS can check
-Memmy and run **Uninstall** with bundled Electron, even if Node.js has since been
-removed. Packages are pinned and verified before installation. Choose a Tiiny
-model provider in the agent's own settings where supported.
-
-<p>
-<img src="docs/img/setup-usb.png" width="360" alt="Connect Tiiny over USB prompt">
-<img src="docs/img/setup-api.png" width="360" alt="Use Tiiny's API in other apps prompt">
-</p>
-
-Architecture and component responsibilities:
-[docs/how-it-works.md](docs/how-it-works.md).
+- **Desktop features** include Chat, Model Store, Dashboard, Vault, History,
+  Settings and built-in Tesseract OCR. Update the box OS from Settings.
+- Switch between **USB and Wi-Fi** while running. USB setup without
+  NetworkManager prompts once for a password. TiinyOS detects active NetworkManager
+  VPNs, active WireGuard interfaces and KDE Plasma or GNOME manual proxy settings.
+- For **API access from other programs**, one password prompt sets up names such as `openai.api.tiiny` in
+  `/etc/hosts`. [Connection and setup guide](docs/how-it-works.md#reaching-the-box)
+- Use the **Agent Store** for desktop, terminal and box apps. Box apps, Hermes
+  Agent and TiinyMeeting have partial support. [Supported agents, downloads and uninstall](docs/agent-store.md)
 
 ## Uninstall
 
-Quit TiinyOS from its tray icon, then:
+Quit TiinyOS from its tray icon, then remove its local files.
 
 ```sh
 rm -rf ~/.local/share/tiinyos ~/.tiinyai
@@ -143,27 +37,21 @@ rm -f ~/.local/share/applications/tiinyos.desktop ~/.config/autostart/tiiny-ai.d
 
 If configured, remove the `tiinyos api names` block from `/etc/hosts` and
 any `tiiny-usb-<mac>` NetworkManager profile. For files each integration leaves behind, see
-[docs/how-it-works.md](docs/how-it-works.md#uninstalling-integrations).
+[uninstalling integrations](docs/how-it-works.md#uninstalling-integrations).
 
 ## Development
+
+Build from source with Go 1.27, python3, curl and tar.
 
 ```sh
 pack/build.sh                                                  # dist/tiinyos
 for m in pcsvr fetch repackage; do (cd $m && go test ./...); done
 ```
 
-| Path | What it is |
-|---|---|
-| `pcsvr/` | Linux PC service |
-| `fetch/` | Downloads and unpacks the official app and Electron |
-| `linux/` | Launcher, Electron entry, setup prompt, integration scripts |
-| `pack/` | Build script; API path tracker |
-| `repackage/` | Self-extractor that is `dist/tiinyos` |
-| `docs/` | How it works, API reference, provenance ledger |
+[Repository layout](docs/how-it-works.md#repository-layout) · [Launcher configuration](linux/README.md) · [PC service API](docs/pcsvr-api.md)
 
 ## License
 
-MIT (`LICENSE`) for this repository; TiinyOS stays under Tiiny's terms.
-The executable includes 7-Zip 26.05 (`7zz`, LGPL-2.1 with BSD parts;
-license in `7zz-License.txt`, source at
-<https://github.com/ip7z/7zip/releases/tag/26.05>).
+This repository uses the [MIT license](LICENSE). TiinyOS remains under Tiiny’s
+terms. The executable bundles 7-Zip 26.05 (`7zz`, LGPL-2.1 with BSD parts).
+See `7zz-License.txt` and the [7-Zip source](https://github.com/ip7z/7zip/releases/tag/26.05).

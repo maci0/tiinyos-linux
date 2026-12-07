@@ -1,5 +1,10 @@
 # How it works
 
+TiinyOS ships only for Windows and macOS. Wine cannot run its Go service,
+`pcsvr`. On Linux, Electron runs the official app with a from-scratch
+`pcsvr` replacement. The repository and release contain no Tiiny code.
+The launcher downloads the official build from Tiiny on first start and at each new version.
+
 ## Reaching the box
 
 pcsvr discovers the box by its gadget protocol (UDP 39217, then HTTP 39218
@@ -24,6 +29,10 @@ unused until the next plug-in; Wi-Fi needs none of this. Hosts that run
 systemd-networkd can instead install `linux/tiiny-usb.network` once and never see
 the prompt.
 
+<p>
+<img src="img/setup-usb.png" width="360" alt="Connect Tiiny over USB prompt">
+</p>
+
 ## API names for other programs
 
 Other programs reach the box's model APIs at the names the app's API Key page and
@@ -46,6 +55,10 @@ App integrations (OpenCode, Goose, KiloCode and others) configure bare
 `openai.api.tiiny`, which requires the setup above.
 
 
+<p>
+<img src="img/setup-api.png" width="360" alt="Use Tiiny's API in other apps prompt">
+</p>
+
 ## Ports
 
 The app hardcodes ports 60000, 60022 and 60053 in Linux's default ephemeral range.
@@ -59,6 +72,10 @@ sudo sysctl --system
 ```
 
 ## Status
+
+TiinyOS 1.1.2 launches on KDE Wayland and Xvfb and connects to the Linux PC
+service. Earlier hardware checks used TiinyOS 1.0.3 and box OS 0.1.39. See the
+[box app checks on OS 0.1.61](agent-store.md#box-apps-partial-support).
 
 Hardware checks with TiinyOS 1.0.3 under Xvfb used mouse and keyboard input: chat
 with streamed replies over USB and over Wi-Fi, switching between them in the same
@@ -151,3 +168,14 @@ bundle and app. These files remain:
 The `tiinyai://` link handler is registered with `xdg-mime`; if
 `xdg-mime query default x-scheme-handler/tiinyai` prints
 `tiinyos.desktop`, remove that line from `~/.config/mimeapps.list`.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `pcsvr/` | Linux PC service |
+| `fetch/` | Downloads and unpacks the official app and Electron |
+| `linux/` | Launcher, Electron entry, setup prompt, integration scripts |
+| `pack/` | Build script; API path tracker |
+| `repackage/` | Self-extractor that is `dist/tiinyos` |
+| `docs/` | How it works, API reference, provenance ledger |
