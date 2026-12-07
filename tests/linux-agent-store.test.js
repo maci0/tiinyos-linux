@@ -732,7 +732,7 @@ case "$2" in
  *) exit 2 ;;
 esac
 `, {mode:0o700});
-  // A desktop distribution can provide Electron without a system Node executable.
+  // A desktop distribution may supply Electron without a system Node executable.
   for (const tool of ["sh","bash","awk","dirname","uname","mkdir","touch","ln","chmod","rm","mv","flock","stat","id","grep","mktemp","sha256sum"]) {
     fs.symlinkSync(execFileSync("sh",["-c",'command -v "$1"',"fixture",tool],{encoding:"utf8"}).trim(),path.join(bin,tool));
   }
@@ -1758,7 +1758,7 @@ test("a failed TiinySound Get follows the active transfer when the device identi
     }
     if (status === "paused" || status === "downloading") assert.equal(recovered.view.createdAt,instance.installedAt);
   }
-  // A transfer can report failure after the server accepted Get but before sending an instance ID.
+  // Get can fail after server acceptance but before the instance ID arrives.
   failed.getRejected = false;
   active.tasks.set(app.id,failed);
   rows=[instance];
@@ -2395,7 +2395,7 @@ test("uncertain agent updates poll until inventory settles and retire only their
     await store.drain();
     assert.deepEqual([...(await reopen().read("fixture")).keys()],[other.appId]);
   }
-  // A restarted Store may first see the new version while the device is still installing it.
+  // After restart, an installing version may be the first the Store sees.
   const app={id:"wa-tiinymusic",platforms:[]}, catalog=new Map([[checkpoint.appId,app]]);
   const row={...instance,status:"installing",cloudVersion:"v2"};
   const restored={authority:{id:"fixture"},tasks:new Map(),controller:new AbortController()};

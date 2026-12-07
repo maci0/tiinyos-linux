@@ -1,5 +1,5 @@
-// The Linux 1.2.8 publisher installer creates two user units and two launchers.
-// Record them on a fresh install so removal can distinguish a later replacement.
+// Record the Linux 1.2.8 publisher installer's two user units and two launchers on fresh
+// install so removal recognizes replacements.
 const fs = require("node:fs");
 const path = require("node:path");
 const {createHash} = require("node:crypto");
@@ -49,7 +49,7 @@ function dataPaths() {
     process.env.MEMMY_MEMORY_DB || path.join(data, "memory-service/memory.sqlite"),
     path.join(data, "systemd/gateway.env")].map(file => path.resolve(file));
 }
-// Receipts from older launchers recorded hashes of the publisher's units, but no data paths.
+// Older launcher receipts recorded publisher unit hashes without data paths.
 function unitDataPaths() {
   const paths = [];
   for (const file of files.slice(0, 2)) {

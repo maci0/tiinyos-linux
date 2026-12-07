@@ -1,11 +1,10 @@
-# Vendor installers. Download these yourself. They are not our code.
+# Vendor code: download installers separately.
 *.pkg
 *.exe
 *.dmg
 *.msi
 
-# Downloaded app and Electron, and the profile, when linux/tiinyos.sh
-# runs from a staged tree.
+# App, Electron and profile for staged linux/tiinyos.sh runs.
 linux/app/
 linux/data/
 __pycache__/

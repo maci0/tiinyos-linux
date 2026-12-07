@@ -1,5 +1,5 @@
 #!/bin/sh
-# Goose is installed when the unpacked app is there.
+# An unpacked app indicates an installed Goose.
 set -eu
 . "$(dirname "$0")/goose.sh"
 test -x "$GOOSE_BINARY"

@@ -1,7 +1,5 @@
-# Shared by the Cline integration's Linux scripts. The bundle's
-# runtime.cjs (Tiiny's) keeps the provider settings in
-# ~/.cline/data/settings; the app itself is this integration's own
-# unpacked .deb.
+# Shared Linux Cline integration. Tiiny's runtime.cjs stores provider settings in
+# ~/.cline/data/settings. This integration unpacks its own .deb for the app.
 HERE=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 CLINE_APP="$TIINY_INSTALL_DIR/app/usr/bin/cline-app"
 CLINE_CLI="$TIINY_INSTALL_DIR/app/usr/bin/cline-cli"
@@ -18,8 +16,7 @@ frontend_action() { ELECTRON_RUN_AS_NODE=1 "$TIINY_NODE_EXECUTABLE" "$HERE/front
 # cline_env runs a command without TiinyOS's Node mode or the Tiiny key.
 cline_env() { env -u ELECTRON_RUN_AS_NODE -u TIINY_AUTH_KEY "$@"; }
 
-# stop_cline ends this install's app (matched by exact executable path,
-# never by name) and its hub daemon.
+# stop_cline stops this install's app (exact executable path, never name) and hub daemon.
 stop_cline() {
   if [ -e "$CLINE_APP" ]; then
     for proc in /proc/[0-9]*; do

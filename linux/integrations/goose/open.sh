@@ -1,6 +1,6 @@
 #!/bin/sh
-# Applies the Tiiny provider (the bundle's configure.sh), then starts
-# Goose detached from TiinyOS.
+# Apply the Tiiny provider with the bundle's configure.sh, then launch Goose detached
+# from TiinyOS.
 set -eu
 here=$(dirname "$0")
 . "$here/goose.sh"

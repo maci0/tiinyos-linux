@@ -1,6 +1,6 @@
 #!/bin/sh
-# Linux open for the OpenCode integration: applies the Tiiny provider
-# (the bundle's configure.sh) and starts opencode in a terminal.
+# Apply the Tiiny provider with the bundle's configure.sh and start opencode in a
+# terminal.
 set -eu
 here=$(dirname "$0")
 sh "$here/../configure.sh"

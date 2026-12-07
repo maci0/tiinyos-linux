@@ -2,65 +2,56 @@
 
 ## Reaching the box
 
-pcsvr discovers the box by its gadget protocol (UDP 39217, then HTTP
-39218 `/device.json`) on every interface, every second, and prefers the
-USB link over Wi-Fi. Electron sends every Tiiny name (`api.tiiny`,
-`kb.api.tiiny`, and the rest) to the same loopback listener as the desktop
-API on port 60000. pcsvr forwards each request, under its own host name, to
-the effective connection for the selected device, so a box plugged in,
-or moved to Wi-Fi, after the app started is used without a restart.
-pcsvr answers locally only where this firmware has no route (a 404 for
-a path it implements) or, for the store and upgrade names, when no box
-is present. Sign-in and the box's lock state always come from the box,
-so after a power cycle the app sees a locked box as locked. Streamed
-chat replies pass through unbuffered.
+pcsvr discovers the box by its gadget protocol (UDP 39217, then HTTP 39218
+`/device.json`) every second on every interface, preferring USB over Wi-Fi.
+Electron sends every Tiiny name (`api.tiiny`, `kb.api.tiiny`, and the rest) to the
+same loopback listener as the desktop API on port 60000. pcsvr forwards each
+request, under its own host name, over the selected device's effective connection.
+Plugging in a box or moving it to Wi-Fi takes effect without restarting. pcsvr
+answers locally only where this firmware has no route (a 404 for a path it
+implements) or, for the store and upgrade names, when no box is present. The box
+always supplies sign-in and lock state, including a lock after a power cycle.
+Streamed chat replies pass through unbuffered.
 
-Over USB the box is a network gadget with its own DHCP server. pcsvr
-notices its link (USB manufacturer `Tiiny`), also when it is plugged in
-while the app runs, and if the link has no address it takes the box's
-lease itself: through a NetworkManager profile when NetworkManager runs
-(no password). Otherwise TiinyOS shows a "Connect Tiiny over USB" screen
-in the app's own style that says the link needs setting up and will ask
-for the administrator password; "Set up USB" runs pcsvr once through
-`pkexec`, whose system prompt takes the password, to bring the link up,
-do the DHCP exchange and set the address. No DHCP client or network
-daemon is needed. "Use Wi-Fi instead" or a cancelled prompt leaves USB
+Over USB the box is a network gadget with its own DHCP server. pcsvr detects its
+link (USB manufacturer `Tiiny`), including hot-plugs. When the link lacks an address,
+pcsvr acquires the box's lease. With NetworkManager running, it uses a profile
+without a password. Otherwise the app's “Connect Tiiny over USB” screen uses its
+usual style and explains why setup requires the administrator password. “Set up USB” runs pcsvr once through `pkexec`. Its system prompt takes the password, then
+pcsvr brings up the link, completes DHCP and sets the address. No DHCP client or
+network daemon is needed. "Use Wi-Fi instead" or a cancelled prompt leaves USB
 unused until the next plug-in; Wi-Fi needs none of this. Hosts that run
-systemd-networkd can instead install `linux/tiiny-usb.network` once and never see the prompt.
+systemd-networkd can instead install `linux/tiiny-usb.network` once and never see
+the prompt.
 
 ## API names for other programs
 
-Other programs reach the box's model APIs at the names the app's API Key
-page and its agent integrations give out: `http://openai.api.tiiny/v1`,
-`http://anthropic.api.tiiny` and `http://ollama.api.tiiny`. The box
-answers those names itself on its port 80; Linux just does not resolve
-them. pcsvr reads `/etc/hosts` first: if it already lists all three
-names (your own entries, any address), TiinyOS leaves them alone and
-never asks. Otherwise, once a box is connected, it offers to set them
-up ("Not now" waits for the next start or a visit to the API Key page;
-"Don't ask again" is final). One `pkexec` prompt writes a marked block
-pointing the names at the box's current address. pcsvr checks the block
-against discovery every 2 s; when the box turns up at another address
-(USB is always 172.29.41.121, Wi-Fi is whatever the router gives it),
-TiinyOS offers to update the block. Nothing listens on port 80 on
-this computer. To undo: delete the `tiinyos api names` block from
-`/etc/hosts`.
+Other programs reach the box's model APIs at the names the app's API Key page and
+its agent integrations give out: `http://openai.api.tiiny/v1`,
+`http://anthropic.api.tiiny` and `http://ollama.api.tiiny`. The box serves those
+names on port 80. Linux needs name resolution. pcsvr reads `/etc/hosts` first: if
+it already lists all three names (your own entries, any address), TiinyOS leaves
+them alone and never asks. Otherwise, once a box is connected, it offers to set
+them up ("Not now" waits for the next start or a visit to the API Key page; "Don't
+ask again" is final). One `pkexec` prompt writes a marked block pointing the names
+at the box's current address. pcsvr checks the block against discovery every 2 s;
+when the box changes address (USB is always 172.29.41.121, the router assigns
+Wi-Fi), TiinyOS offers to update the block. Nothing listens on port 80 on this
+computer. To undo: delete the `tiinyos api names` block from `/etc/hosts`.
 
 Without that setup, the box's own mDNS names work on hosts that resolve
 `.local` (avahi with nss-mdns): `http://openai.api.tiiny.local/v1`,
 `http://anthropic.api.tiiny.local`, `http://ollama.api.tiiny.local`.
-The app's agent integrations (OpenCode, Goose, KiloCode and others)
-write the bare `openai.api.tiiny` into those tools' settings, so they
-need the setup above.
+App integrations (OpenCode, Goose, KiloCode and others) configure bare
+`openai.api.tiiny`, which requires the setup above.
 
 
 ## Ports
 
-The app hardcodes ports 60000, 60022 and 60053, which lie inside the
-default Linux ephemeral port range. A busy machine can briefly hold one
-for an outgoing connection, and a closed connection can keep it for the
-60 s of TIME_WAIT. pcsvr retries for 65 s and the launcher starts the
-app only once 60000 answers. To reserve them:
+The app hardcodes ports 60000, 60022 and 60053 in Linux's default ephemeral range.
+An outgoing connection can hold one briefly and retain it for 60 s in TIME_WAIT
+after closing. pcsvr retries for 65 s and the launcher starts the app only once
+60000 answers. To reserve them:
 
 ```sh
 echo 'net.ipv4.ip_local_reserved_ports = 60000,60022,60053' | sudo tee /etc/sysctl.d/60-tiiny.conf
@@ -69,16 +60,14 @@ sudo sysctl --system
 
 ## Status
 
-Checked with TiinyOS 1.0.3 and a real box, under Xvfb with mouse and
-keyboard input: chat with streamed replies over USB and over Wi-Fi,
-switching between them in the same session within 2 s; model store,
-dashboard (live NPU, SoC and RAM), vault, history and agent store with
-no renderer errors; the box's locked state after power-up reaching the
-app; first-start download and update check; USB set up by the
-NetworkManager profile, by the in-app "Connect Tiiny over USB" screen
-and polkit prompt with no network daemon, and by the systemd-networkd
-file (real networkd in a namespace). Wayland was checked under a
-headless KWin, with chat working; not on a physical Wayland desktop.
+Hardware checks with TiinyOS 1.0.3 under Xvfb used mouse and keyboard input: chat
+with streamed replies over USB and over Wi-Fi, switching between them in the same
+session within 2 s; model store, dashboard (live NPU, SoC and RAM), vault, history
+and agent store with no renderer errors; the box's locked state after power-up
+reaching the app; first-start download and update check; USB set up by the
+NetworkManager profile, by the in-app "Connect Tiiny over USB" screen and polkit
+prompt with no network daemon, and by the systemd-networkd file (real networkd in
+a namespace). Chat worked under headless KWin. Physical Wayland was untested.
 
 Box software 0.1.33 lacks two routes app 1.0.3 calls (the model update
 check and the agent store list; pcsvr answers the second with the box's
@@ -93,9 +82,8 @@ not registered there, and its load warning is harmless. Not ported: text
 selection helpers and the Windows auto-update installer (the launcher
 updates the app instead). Image resizing uses sharp's WebAssembly
 build, fetched from npm, because the native Linux addon crashes
-under Electron. x64 only.  A future TiinyOS release may call pcsvr
-routes this port does not have yet. The launcher keeps the previous
-version for that case: point `~/.local/share/tiinyos/app/current`
+under Electron. x64 only.  Future releases may need unimplemented pcsvr routes. To use the previous
+version retained by the launcher, point `~/.local/share/tiinyos/app/current`
 at the older directory and start with `TIINY_APP_UPDATE=0`, which
 skips the update check.
 
@@ -148,8 +136,8 @@ subsequent user edits. Tiiny Meeting has no Linux build.
 
 ## Uninstalling integrations
 
-Removing `~/.tiinyai` (README, Uninstall) removes each integration's
-bundle and app. Left elsewhere:
+Removing `~/.tiinyai` (README, Uninstall) deletes each integration's
+bundle and app. These files remain:
 
 | Integration | Files |
 |---|---|

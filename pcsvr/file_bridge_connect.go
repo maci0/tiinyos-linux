@@ -129,8 +129,8 @@ func (b *fileBridgeState) bindDevice(ctx context.Context, peer bridgeBinding) er
 	})
 }
 
-// Keep the same PC address across a device's management requests, even if the
-// preferred route changes between USB and LAN. A new connect gets a new route.
+// Keep the same PC address throughout a device's management requests, even after a
+// USB/LAN route change. A new connect gets a new route.
 type bridgeRoute struct {
 	source  atomic.Pointer[net.TCPAddr]
 	initial bridgeFields

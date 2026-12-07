@@ -2,28 +2,27 @@
 
 ## Publication layout
 
-The gitignore excludes the vendor installers, the downloaded app and
-Electron (`linux/app/`), Electron profile data, `dist/`, `.scratch/`,
-and `repackage/payload.zip`. `dist/tiinyos` and `payload.zip` hold this
-project's files only; each user's launcher downloads the official
-TiinyOS installer from Tiiny. The connect stub returns a local user with an
-empty email. Tests use the placeholder device id `TNYM000000000000000`.
+The gitignore excludes vendor installers, downloaded TiinyOS and Electron
+(`linux/app/`), Electron profile data, `dist/`, `.scratch/`, and
+`repackage/payload.zip`. `dist/tiinyos` and `payload.zip` hold this project's
+files only; each user's launcher downloads the official TiinyOS installer from
+Tiiny. The connect stub returns a local user with an empty email. Tests use
+placeholder device ID `TNYM000000000000000`.
 
 ## Agent Store fallback catalog
 
-The Linux PC service includes public listing and integration metadata from
-the November 9, 2026 device catalog. The packaged copy omits a private-network
-carousel image and an internal community URL. It supplies the first-run store
-during upstream catalog failures. The device's successful response takes
-precedence, followed by the profile's saved catalog when present. Publishers
-and Tiiny host the packages referenced by these records.
+The Linux PC service includes public listing and integration metadata from the
+November 9, 2026 device catalog. The packaged first-run fallback omits a
+private-network carousel image and an internal community URL. A successful device
+response takes precedence, followed by the saved profile catalog, then the
+fallback during upstream failures. Publishers and Tiiny host the packages
+referenced by these records.
 
-The Craft Anything listing uses the unmodified 128-pixel Linux application
-icon for its upstream release. The raven artwork belongs to the ArtCraft
-team. [Upstream icon and attribution](https://github.com/storytold/craft-anything/tree/v0.6.1/assets/app-icon)
+Craft Anything uses its upstream release’s unmodified 128-pixel Linux icon. The
+ArtCraft team owns the raven artwork.
+[Upstream icon and attribution](https://github.com/storytold/craft-anything/tree/v0.6.1/assets/app-icon)
 
-OpenCode and Pi use Tiiny's catalog icons. The Pi image was recovered from
-the desktop's artwork cache using its catalog URL. [OpenCode](https://files.tiinycdn.com/aibox-app/blobs/agent_store/opencode.png), [Pi](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Pi.png).
+OpenCode and Pi use Tiiny's catalog icons. Pi’s catalog URL identified its image in the desktop artwork cache. [OpenCode](https://files.tiinycdn.com/aibox-app/blobs/agent_store/opencode.png), [Pi](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Pi.png).
 
 TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [TradingAgents](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/TradingAgents.png),
@@ -33,12 +32,12 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 ## 2026-12-06 (connection warnings)
 
 The 1.1.2 Apple Silicon installer has SHA-256
-`eee7b5214134010d7cd118513617a29751587a9371195fbe3ae81302c0021c77`.
-Its desktop JavaScript lives under `Contents/Resources/app/dist`. Both
-the macOS and Windows builds enable the network observer on Linux. The
-macOS helper reports system VPN status and manual HTTP, HTTPS or SOCKS
-proxy settings over a local pipe. The desktop confirms the findings
-again before showing its notice. [macOS installer](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
+`eee7b5214134010d7cd118513617a29751587a9371195fbe3ae81302c0021c77`. Its desktop
+JavaScript is under `Contents/Resources/app/dist`. Both the macOS and Windows
+builds enable the network observer on Linux. The macOS helper reports system VPN
+status and manual HTTP, HTTPS or SOCKS proxy settings over a local pipe. The
+desktop rechecks the findings before showing its notice.
+[macOS installer](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
 
 The Linux helper speaks protocol 1, reads NetworkManager connection
 types and kernel WireGuard link state, and checks the current KDE Plasma
@@ -60,11 +59,10 @@ the published installer and checks its SHA-256. Version 1.1.2 uses
 supplies a Linux implementation for the state and log ABI while
 keeping the existing Linux PC service.
 
-The app loaded its desktop renderer under Xvfb and KDE Wayland and
-received its device list through the local PC service. No box was
-visible to the service during these checks. The new desktop stores its
-profile under `data/config/TiinyOS Next`. The previous app and profile
-were kept. Account and application data migration was not verified.
+The app loaded its desktop renderer under Xvfb and KDE Wayland and received its
+device list through the local PC service. The service saw no box during these
+checks. The new desktop stores its profile under `data/config/TiinyOS Next`. The
+previous app and profile remained. Account and app data migration went unverified.
 
 ## 2026-11-10 (websocket leak on /devices_list/ws)
 
@@ -88,8 +86,8 @@ seen in 15 s).
 
 ## 2026-11-09 (clean reinstall; tiinyai:// handler, 23:12 to 23:27)
 
-The owner asked to remove the install and every leftover, run the README
-install, then remove their earlier Wine and Faugus attempts. Removed by
+The owner requested a complete uninstall, README reinstall, then cleanup
+of earlier Wine and Faugus attempts. Removed by
 exact path (processes stopped by PID first): `~/.local/share/tiinyos`,
 `~/.tiinyai`, the menu and autostart entries, each integration's files,
 the KiloCode extension and the test-created VSCodium `settings.json`,
@@ -106,13 +104,11 @@ folders, Start Menu link, registry keys via `wine reg delete`), the
 `~/Faugus/tiinyos` prefix and its `games.json` entry (Battle.net kept),
 the Wine menu entries and icons, and both downloaded Windows installers.
 
-The owner asked whether the launcher sets the `tiinyai://` handler: it
-does (`tiinyos.desktop` has `MimeType=x-scheme-handler/tiinyai`;
+The owner asked about `tiinyai://` registration. The launcher sets it (`tiinyos.desktop` has `MimeType=x-scheme-handler/tiinyai`;
 `xdg-mime query default x-scheme-handler/tiinyai` gives
 `tiinyos.desktop` through `mimeinfo.cache`). `xdg-open
 'tiinyai://tray-panel/?presentation=tray-only'` started `tiinyos.sh`
-with the URL, which ran Electron with it; the running app receives it
-through `second-instance`. A fresh profile logs only warnings, so the
+with the URL and passed it to Electron. The running app receives it through `second-instance`. A fresh profile logs only warnings, so the
 hand-over was not seen in the app log.
 
 ## 2026-11-09 (Cline on Linux; README status table, 23:00 to 23:10)
@@ -191,7 +187,7 @@ started from Open; its process had the owner's own XDG environment and
 Goose chat answer was not checked. For desktop apps the app shows
 "Manual uninstall required" instead of uninstalling.
 
-Found on the way: tiinyos.sh's private `XDG_*` reached integration
+Also found: tiinyos.sh's private `XDG_*` reached integration
 scripts and the tools they start (Goose's menu entry landed in the
 profile, Kilo's data dir and the editor settings would have too).
 `main.js` now wraps `child_process.spawn` for `/bin/sh` runs of
@@ -207,7 +203,7 @@ and uses `/Applications`, PlistBuddy and `hdiutil`.
 
 ## 2026-11-09 (owner confirmation: Kilo default model)
 
-The repository owner confirmed that Kilo Code in VSCodium now works
+The owner confirmed that Kilo Code in VSCodium now works
 with the Tiiny provider as the default for new chats, on the v0.1.0
 build running on their desktop.
 
@@ -230,7 +226,7 @@ call OCR missing.
 
 ## 2026-11-09 (self-contained release build, 21:20 to 21:45)
 
-Asked by the repository owner: one executable that needs nothing
+The owner requested one executable that needs nothing
 installed, Go 1.27 idioms, cleaner screenshots, the missing store items
 in the README, a release.
 
@@ -275,7 +271,7 @@ in the README, a release.
 
 ## 2026-11-09 (owner confirmation)
 
-The repository owner confirmed on their desktop that Tiiny Music works
+The owner confirmed on their desktop that Tiiny Music works
 (with a text model loaded) and that KiloCode answers in VSCodium.
 
 ## 2026-11-09 (KiloCode from the desktop app, 21:12)
@@ -377,7 +373,7 @@ clean, screenshot checked). Accepting runs the same pkexec helper.
 
 ## 2026-11-09 (API names: /etc/hosts first, capability kept, 20:50)
 
-Asked by the repository owner: check `/etc/hosts` before asking. pcsvr
+The owner requested an `/etc/hosts` check before prompting. pcsvr
 now reports `external` and never prompts when `/etc/hosts` lists all
 three names outside its block (`TestNamesInHosts`; in `unshare -rnm`
 with them mapped to 172.29.41.121, `/pcsvr/api-names` said `external`
@@ -391,7 +387,7 @@ owner had loaded it; the "Select an LLM model" toast was gone.
 
 ## 2026-11-09 (KiloCode integration, launcher stop fix, 20:40 to 20:47)
 
-The repository owner asked to make the agent integrations work and
+The owner asked to make the agent integrations work and
 chose MIT for the license. The app's integration runner picks
 `manifest.scripts[action][process.platform]` (`J0` in
 `out/main/index.js`) and runs it with `/bin/sh`; the bundle manifests
@@ -403,10 +399,9 @@ reads such a manifest (the darwin `.sh`, or the launcher's
 Store listed KiloCode as the only desktop integration; it showed
 "Open"; clicking it started `cursor --open-url
 cursor:extension/kilocode.kilo-code`; the bundle got `linux/open.sh`;
-the last detect warning was 20:41:37, from the instance before. The
-extension install inside Cursor was not done.
+the last detect warning was 20:41:37, from the instance before. Installation inside Cursor was untested.
 
-Found while restarting: quitting left the API pcsvr (with
+On restart, quitting left the API pcsvr (with
 `cap_net_bind_service`) running, holding 60000. A process with file
 capabilities is not dumpable, so `readlink /proc/<pid>/exe` failed and
 `stop_pids` skipped it. `stop_pids` now matches `/proc/<pid>/cmdline`.
@@ -414,7 +409,7 @@ A quit of the next (capability-less) instance stopped both services.
 
 ## 2026-11-09 (API names on the desktop, 20:33)
 
-The repository owner accepted the API-names prompt and the pkexec password
+The owner accepted the API-names prompt and the pkexec password
 prompt on the KDE desktop. pcsvr logged "configured, restarting" and
 "listening on 127.0.0.1:80" at 20:33:29; `getcap` shows
 `cap_net_bind_service=ep`; `getent hosts openai.api.tiiny` gives
@@ -423,13 +418,13 @@ prompt on the KDE desktop. pcsvr logged "configured, restarting" and
 answered 401 (the box's missing-token reply), `Host: example.com` on
 port 80 answered 404. The box stayed listed (`device_count` 1) and the
 app logged no new warning or error through 20:34 apart from the box's
-KiloCode manifest warning. The restart path was also run in
+KiloCode manifest warning. The restart also ran in
 `unshare -rnm` with a stand-in pkexec (`.scratch/apirestart.sh`): same
 PID after the re-exec, state `ready`.
 
 ## 2026-11-09 (API names for other programs, 20:45)
 
-Asked by the repository owner ("do the api names ... just askpass").
+The owner requested “do the api names ... just askpass”.
 The app's API Key page (`n={openai:"http://openai.api.tiiny/v1",...}` in
 `app.asar`) and the agent integrations' `release.json` files hand out
 `openai`, `anthropic` and `ollama.api.tiiny`. The box answers all three
@@ -444,32 +439,29 @@ them to the box. `linux/usb-setup.html` became `linux/setup.html` with a
 said `ready`, `openai.api.tiiny` reached the proxy (502, no box in the
 namespace), another Host on port 80 got 404. `TestWithHostsBlock`,
 `TestNetBindCapability` and a routing case were added; `go test ./...`
-passed. The pkexec prompt and re-exec on the desktop are not yet
-exercised. Removed `pcsvr/pcsvr-api.yaml` (an unused near-copy of
+passed. The desktop pkexec prompt and re-exec remained untested. Removed `pcsvr/pcsvr-api.yaml` (an unused near-copy of
 Tiiny's macOS config) and the unread `ConnectPage` section of
 `linux/pcsvr-api.yaml`. The README now says the project is unofficial.
 
 ## 2026-11-09 (publication cleanup, 20:30)
 
-Asked by the repository owner before pushing to GitHub. Removed
-`pcsvr/swagger_ui.html` and `pcsvr/connect_page.html` with their routes
-(`GET /docs/swagger-ui`, `GET /connect-page`): line 12 of each file was
-found verbatim in Tiiny's `tiiny_svr` binary (`rg -a -c -F`), so both were
-Tiiny content. The app never requests either path (`rg -a` over
-`app.asar` finds only the bundled `swagger-ui-dist` package). Removed
-`docs/screenshot.png` (it showed Tiiny's welcome photo). Replaced the
-box serial in tests and docs with a placeholder and dropped the owner's
-account name, home path and LAN address from the docs. pcsvr no longer
-logs the expected 404 on aliased routes (`api.tiiny` Wi-Fi status every
-15 s); the alias target still logs its own failures. Added websocket
-session logging: after the 20:21 restart the three startup sockets
-(resource usage, running models, authd heartbeat) each closed once from
-the box side within 8 s, then no websocket closed through 20:23.
+At the owner's request before the GitHub push, removed `pcsvr/swagger_ui.html` and
+`pcsvr/connect_page.html` with their routes (`GET /docs/swagger-ui`,
+`GET /connect-page`): line 12 of each appeared verbatim in Tiiny's `tiiny_svr`
+binary (`rg -a -c -F`), so both were Tiiny content. The app never requests either
+path (`rg -a` over `app.asar` finds only the bundled `swagger-ui-dist` package).
+Removed `docs/screenshot.png` (it showed Tiiny's welcome photo). Replaced the box
+serial in tests and docs with a placeholder and dropped the owner's account name,
+home path and LAN address from the docs. pcsvr no longer logs the expected 404 on
+aliased routes (`api.tiiny` Wi-Fi status every 15 s); the alias target still logs
+its own failures. Added websocket session logging: after the 20:21 restart the
+three startup sockets (resource usage, running models, authd heartbeat) each
+closed once from the box side within 8 s, then no websocket closed through 20:23.
 `go test ./...` in `pcsvr/` passed.
 
 ## 2026-11-09 (physical power cycle, 20:04)
 
-The repository owner power-cycled the box with TiinyOS (`dist/tiinyos`)
+The owner power-cycled the box with TiinyOS (`dist/tiinyos`)
 open on the desktop. Kernel: USB disconnect 20:04:51, reconnect
 20:05:06. device.json was unreachable on USB and Wi-Fi from 20:04:59 to
 20:05:08; at 20:05:08 `/v1/data/state` was `unlocked`, service `ok`
@@ -496,8 +488,7 @@ reproduced on the desktop; its cause is not known.
 
 ## 2026-11-09 (box OS update to 0.1.39, 16:16 to 17:15)
 
-The repository owner approved updating the box from TiinyOS's own
-update screen (Settings, TiinyOS) under Xvfb.
+The owner approved updating the box through TiinyOS (Settings, TiinyOS) under Xvfb.
 
 - The screen's control resumed an OS download already paused on the box
   (`POST /api/upgrade/resume_prepare`, 200). The box stepped through
@@ -526,7 +517,7 @@ update screen (Settings, TiinyOS) under Xvfb.
 
 ## 2026-11-09 (UI sweep, 15:40)
 
-The repository owner asked for every screen and button to be checked.
+The owner requested checks of every screen and button.
 `.scratch/crawl.py` clicked every visible control on each main-window
 route and in the Settings window over DevTools (skipping delete, remove,
 sign out, shutdown, reboot, reset, uninstall, downloads, upgrades and
@@ -568,7 +559,7 @@ from pcsvr's new box log (`catalog.log`).
 
 ## 2026-11-09 (USB without a network daemon, 15:10)
 
-The repository owner asked for USB to work with no network daemon, with
+The owner asked for USB to work with no network daemon, with
 a graphical password prompt as the fallback, announced first by a screen
 in the app's style.
 
@@ -613,7 +604,7 @@ in the app's style.
 
 ## 2026-11-09 (box back online, 14:32)
 
-The repository owner powered the box on and asked for USB without
+The owner powered the box on and asked for USB without
 NetworkManager and for every function to be tested under Xvfb.
 
 - DHCP. The earlier entry's "the gadget runs no DHCP server" was wrong.
@@ -666,14 +657,12 @@ NetworkManager and for every function to be tested under Xvfb.
 
 ## 2026-11-09 (first user run of dist/tiinyos)
 
-The repository owner ran `dist/tiinyos` on KDE Wayland and asked to fix
+The owner ran `dist/tiinyos` on KDE Wayland and asked to fix
 every problem in its output. Checked under Xvfb `:99`.
 
-- Lost services. In that run both pcsvr processes were gone a minute
-  after start (both logs end after their start lines, so they were
+- Lost services. Both pcsvr processes were gone one minute after startup (both logs end after their start lines, so they were
   signalled), while Electron kept running; an earlier launch ran from
-  13:17:45 to 13:17:58. Reproduced here: a second start while the
-  first window was quitting left an Electron holding the profile's
+  13:17:45 to 13:17:58. Reproduction: a second start while the first window was quitting left an Electron holding the profile's
   `SingletonLock` with no launcher and no pcsvr, because the old
   owner stopped the services when its own Electron exited.
   `linux/tiinyos.sh` now takes `flock` on `launcher.lock` (a second
@@ -725,7 +714,7 @@ every problem in its output. Checked under Xvfb `:99`.
 
 ## 2026-11-09 (launcher rework)
 
-Requested by the repository owner: get the Linux version fully working,
+The owner requested a fully working Linux version,
 over USB and Wi-Fi, with a random catalog port, and with the single
 executable downloading the official package instead of shipping it.
 Checked under Xvfb `:99` (screenshots and DevTools on 9222).
@@ -804,11 +793,10 @@ was extracted. `app.asar` was at
 with the paths named by that asar. A second merge kept implemented
 status and did not mark Linux-only routes removed.
 
-The official developer portal is `https://docs.dev.tiiny.ai/`. The
-lookup from this network returned `Name or service not known`. Tiiny
-describes a TiinySDK and OpenAI-compatible device APIs. `pcsvr` is
-the companion PC service and is not part of that public device
-reference.
+Official developer portal: `https://docs.dev.tiiny.ai/`. DNS lookup from this
+network returned `Name or service not known`. Tiiny describes a TiinySDK and
+OpenAI-compatible device APIs. `pcsvr` is the companion PC service and is not part
+of that public device reference.
 
 ## 2026-11-08
 
@@ -831,5 +819,4 @@ and a `connection` websocket frame. The UI process reached
 `StartupVersionReport` version 1.0.3, spawned `pcsvr` on 60000/60022/60053,
 and the renderer logged linux/amd64. The Entry window stayed unmapped
 (`xwininfo` `IsUnMapped`); a plain Electron `BrowserWindow` in the same
-session also reported `visible=false`. No device was plugged in, so
-discovery of a real box was not observed.
+session also reported `visible=false`. No device was plugged in to verify hardware discovery.

@@ -1,30 +1,24 @@
-// Command fetch installs the official TiinyOS app, and Electron, under a
-// data directory.
+// Command fetch installs the official TiinyOS app and Electron under a data directory.
 //
 //	fetch app <dir>       newest TiinyOS app; prints the version directory
 //	fetch electron <dir>  pinned Electron runtime; prints the binary path
 //
-// app asks the endpoint the TiinyOS updater itself asks
-// (/update/check_update) for the newest Windows x64 build, compares it
-// with the version published on Tiiny Help, downloads the newer build
-// from Tiiny's CDN when it is newer than the installed one, and extracts
-// app.asar and app.asar.unpacked into <dir>/<version> with the 7zz next
-// to this executable. <dir>/current points at the version in use; the
-// previous one is kept. When the check or the download fails, the
-// installed version is used. With TIINY_APP_UPDATE=0 and a version
-// installed, no check is made, so current can be pointed at the kept
-// older version. Nothing from the package is redistributed: every user
-// fetches it from Tiiny.
+// app queries TiinyOS's updater (/update/check_update) for the newest Windows x64 build
+// and compares it with Tiiny Help's version. If the newer build exceeds the installed
+// version, app downloads it from Tiiny's CDN and extracts app.asar and app.asar.unpacked
+// into <dir>/<version> with the adjacent 7zz. <dir>/current selects the active version.
+// The previous version stays available. Failed checks or downloads use the installed
+// version. With a version installed, TIINY_APP_UPDATE=0 skips the check, allowing
+// current to select the older version. Each user downloads the package from Tiiny. None
+// is redistributed.
 //
-// Older Windows builds ship sharp without a Linux addon. The native one from npm segfaults
-// under Electron (its bundled GLib clashes with the GLib Electron links),
-// so app adds sharp's WebAssembly build instead: @img/sharp-wasm32 at the
-// asar's sharp version and its @emnapi/runtime, from the npm registry,
-// checked against the registry's sha512, into <dir>/<version>/node_modules,
-// which Node searches after the asar's own. That step is best effort:
-// without it the app's only sharp caller (OcrUtils) logs a warning and
-// uses the original image. The app's logo is copied to
-// <dir>/<version>/icon.png for the desktop entry.
+// Older Windows builds lack a Linux sharp addon. The native npm addon's bundled GLib
+// clashes with Electron's linked GLib and segfaults. app installs sharp's WebAssembly
+// build from npm: @img/sharp-wasm32 at the asar's sharp version and its @emnapi/runtime
+// into <dir>/<version>/node_modules, which Node searches after the asar's modules. Both
+// are checked against the registry's sha512. Installation is best effort. Without it,
+// OcrUtils (the only sharp caller) warns and uses the original image. The desktop entry
+// uses the app logo copied to <dir>/<version>/icon.png.
 package main
 
 import (
@@ -58,8 +52,8 @@ import (
 const (
 	packagePlatform = "windows"
 	packageArch     = "amd64"
-	// A version the service always reports as outdated, used before any
-	// install so the answer carries the download URL.
+	// Before first install, request an always-outdated version so the reply includes the
+	// download URL.
 	noVersion    = "0.0.0"
 	httpTimeout  = 60 * time.Second
 	keepVersions = 2
@@ -85,11 +79,10 @@ var (
 		size:    135407784,
 		sha256:  "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
 	}
-	// No overall timeout (the installer is large); a server that does not
-	// start answering within httpTimeout fails.
+	// No overall timeout for installer size. The server must start responding within httpTimeout.
 	client = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: httpTimeout}}
-	// extractPackage copies app.asar and its unpacked tree from the
-	// installer into stage; tests replace it.
+	// extractPackage stages app.asar and its unpacked tree from the installer. Tests
+	// replace it.
 	extractPackage = extractWindows
 )
 
@@ -102,7 +95,7 @@ func logf(format string, args ...any) {
 	fmt.Fprintf(os.Stderr, "fetch: "+format+"\n", args...)
 }
 
-// versionKey parses 1.0.3 (a leading v and any -/+ suffix ignored).
+// versionKey parses 1.0.3, ignoring a leading v and any -/+ suffix.
 func versionKey(version string) ([]int, error) {
 	core := strings.TrimLeft(strings.TrimSpace(version), "vV")
 	core, _, _ = strings.Cut(core, "-")
@@ -180,7 +173,7 @@ type release struct {
 	sha256       string
 }
 
-// latest is the newer package the update service offers, or nil.
+// latest returns the newer package offered by the update service, or nil.
 func latest(installed string) (*release, error) {
 	body, _ := json.Marshal(map[string]string{
 		"arch": packageArch, "platform": packagePlatform, "now_version": installed,
@@ -281,8 +274,8 @@ func asarFile(asar, inner string) ([]byte, error) {
 		return nil, err
 	}
 	defer f.Close()
-	// Pickle: 4-byte size of the header pickle, then that pickle: 4-byte
-	// payload size, 4-byte JSON length, JSON, padding.
+	// Pickle: 4-byte header pickle size, then its 4-byte payload size, 4-byte JSON length,
+	// JSON and padding.
 	var prefix [16]byte
 	if _, err := io.ReadFull(f, prefix[:]); err != nil {
 		return nil, fmt.Errorf("%s: %w", asar, err)
@@ -400,7 +393,7 @@ func npmInstall(meta *npmPackage, modules string) error {
 	}
 }
 
-// within joins rel under root and refuses a path that leaves root.
+// within joins rel under root and rejects paths outside it.
 func within(root, rel string) (string, error) {
 	clean := path.Clean(rel)
 	if path.IsAbs(rel) || clean == "." || clean == ".." || strings.HasPrefix(clean, "../") {
@@ -719,8 +712,8 @@ func electron(root string) (string, error) {
 	if checkElectron(target) == nil {
 		return binary, nil
 	}
-	// Only a completely verified and extracted runtime is renamed to ready.
-	// An interrupted replacement can then finish on the next start, even offline.
+	// Rename a runtime to ready only after verification and extraction. An interrupted
+	// replacement can finish offline on the next start.
 	ready := filepath.Join(root, ".electron-"+electronVersion+".ready")
 	if checkElectron(ready) != nil {
 		if err := prepareElectron(root, ready); err != nil {
@@ -784,8 +777,8 @@ func prepareElectron(root, ready string) error {
 	return os.Rename(stage, ready)
 }
 
-// unzip extracts a zip archive into dest, keeping file modes and
-// symbolic links, refusing paths that leave dest.
+// unzip extracts into dest, preserves modes and symlinks, and rejects paths outside
+// dest.
 func unzip(archive, dest string) error {
 	zr, err := zip.OpenReader(archive)
 	if err != nil {
@@ -850,8 +843,7 @@ func sevenZip() (string, error) {
 	return filepath.Join(filepath.Dir(self), "7zz"), nil
 }
 
-// run7z runs 7zz; Go has no reader for the NSIS installer format, so this
-// shells out to the 7-Zip binary shipped beside fetch.
+// run7z invokes 7-Zip (7zz) beside fetch because Go has no NSIS reader.
 func run7z(args ...string) error {
 	bin, err := sevenZip()
 	if err != nil {
@@ -864,8 +856,8 @@ func run7z(args ...string) error {
 	return nil
 }
 
-// extractWindows copies app.asar and app.asar.unpacked out of the NSIS
-// installer into stage and describes what it found.
+// extractWindows stages app.asar and app.asar.unpacked from the NSIS installer and
+// reports its findings.
 func extractWindows(pkg, stage string) (map[string]any, error) {
 	head := make([]byte, 2)
 	if f, err := os.Open(pkg); err == nil {
@@ -877,7 +869,7 @@ func extractWindows(pkg, stage string) (map[string]any, error) {
 	} else {
 		return nil, err
 	}
-	// Next to stage, not in /tmp: the installer unpacks to hundreds of MB.
+	// Extract beside stage to keep hundreds of MB out of /tmp.
 	work, err := os.MkdirTemp(filepath.Dir(stage), ".tiiny-extract-")
 	if err != nil {
 		return nil, err

@@ -1,8 +1,8 @@
 # TiinyOS 1.1.2 for macOS arm64
 
-The Agent Store has three owners. The Electron renderer draws the cards, details, model warnings and controls. Electron's main process selects packages, tracks installation state and issues device requests. The PC Service discovers the selected Tiiny and forwards requests to services on that device. A working catalog read and a working agent download exercise different operations. [Official installer examined](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
+The Electron renderer draws Store cards, details, model warnings and controls. Electron main selects packages, tracks installations and issues device requests. The PC Service discovers the selected Tiiny and forwards requests to its services. Catalog reads and agent downloads exercise different operations. [Official installer examined](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
 
-The comparisons below describe the port before the December 6 fixes. Linux now
+The comparisons predate the December 6 fixes. Linux now
 retains per-address dial failures, accepts phase-only download progress, checks
 Store version requirements, configures the three AppImage model providers, and
 installs TiinyMeeting with its matching Linux runtime. The shipped Store renderer
@@ -17,11 +17,11 @@ passed 92 model-state checks on each of the three platform projections.
 | Same app, `dist/renderer/assets/agent-store-entry-DAznUGnv.js` | Agent Store renderer | `fd03896d5358616620c45843c647a911a37077998c7f4c91c36e1d263a489d17` |
 | `pc-service.pkg/Scripts` → `payload/tiiny_svr` | arm64 Mach-O, PC Service `1.0.91.20261204` | `3072c45880b6c2d0baa4e089d79ce0d11aedab560b428568f7cc2e4d9e46efa7` |
 
-The app ships readable bundled JavaScript with module boundaries. The service was built with Go 1.27.1 from revision `c2d5f0d0a8d47ad639ec24be047e195fbbe83be0` and stripped with `-s -w`. Its Mach-O `__gopclntab` still contains Go function names and address ranges. The addresses below are static virtual addresses. Call relationships were checked against arm64 branch instructions. The installer configuration supplies the service defaults.
+The app ships readable JavaScript with module boundaries. The service build used Go 1.27.1 at revision `c2d5f0d0a8d47ad639ec24be047e195fbbe83be0` and stripping flags `-s -w`. Its Mach-O `__gopclntab` still contains Go function names and address ranges. Addresses are static virtual addresses. Arm64 branch instructions verified the calls. The installer configuration supplies the service defaults.
 
 ## Desktop app and service boundaries
 
-The packaged preload exposes `tiinyDesktop` and `tiinyBackupExport`. Main constructs the local service URLs and opens HTTP requests and WebSockets. These callers identify which upstream supplies a given part of the desktop UI.
+The packaged preload exposes `tiinyDesktop` and `tiinyBackupExport`. Main constructs the local service URLs and opens HTTP requests and WebSockets. The callers below identify each feature's upstream.
 
 | Desktop feature | Evidence in the macOS main bundle |
 |---|---|
@@ -31,15 +31,15 @@ The packaged preload exposes `tiinyDesktop` and `tiinyBackupExport`. Main constr
 | Connectors and skills | Lines 148775 and 147702 construct requests for `connector` and `skill-host` respectively. |
 | Hardware upgrade | Line 75534 maps download telemetry to `hardware-upgrade`. The app also packages a separate arm64 Mac updater under `dist/mac-updater`. |
 
-This separation explains how one page can fail while another continues working over the same selected device connection.
+Separate upstreams let pages fail independently on one device connection.
 
 ### Which service triggers the update message
 
-The connection screen and the Agent Store use the word “Service” for two different checks. The connection screen reads the **PC Service on the computer**. A native agent's catalog entry can also require a minimum **service version on the selected Tiiny device**.
+“Service” has two meanings here. The connection screen checks the **PC Service on the computer**. A native catalog entry can require a minimum **service version on the selected Tiiny device**.
 
 The macOS selection method at main bundle line 26506 concurrently reads `GET /version` and `GET /status` on the PC Service. Each response must parse as a JSON object within 65,536 bytes. The method then tests the top-level `status.api_capabilities` array for both `device-proxy-v1` and `service-paths-v1`. Missing either flag produces the renderer notice **Update Tiiny PC Service to connect to your device**. The method does not compare the host's version number. After a successful selection reply it reads `GET /devices_list` and checks the effective device ID, the USB/LAN selection flag and `reachable === true`.
 
-I ran that shipped method with a transport fixture. For the first case I read the running Linux host's actual version and status responses. All selection calls were simulated, so the check left the selected device in place.
+A transport fixture ran the shipped method using the running Linux host’s version and status for the first case. All selection calls were simulated, preserving the selected device.
 
 | Input to the macOS selection method | Result |
 |---|---|
@@ -50,16 +50,16 @@ I ran that shipped method with a transport fixture. For the first case I read th
 | Invalid JSON from the version endpoint, or a status body larger than 65,536 bytes | Connection error before selection |
 | Effective device ID changed, interface changed or effective device unreachable | Target-changed result after selection |
 
-The native Agent Store version check has different inputs. `createNativeAgentMainOptions` at line 17543 supplies the desktop app version and the selected device's current version. The device version reader at line 75489 takes `data.current_version` from the hardware-upgrade service's version catalog or legacy version check. The catalog admission function at line 5990 compares three integer components. In the inspected catalog, LearnHarness requires desktop app 1.0.2 and device service 0.1.36. With desktop 1.1.2, the shipped functions accepted device versions `0.1.36` and `0.1.61`, returned `version-too-old` for `0.1.35`, and returned `version-unavailable` for a missing value or `v0.1.61`. Those Agent Store results came from fixtures. The host compatibility result used the running Linux service's metadata.
+For native Agent Store version checks, `createNativeAgentMainOptions` at line 17543 supplies the desktop app version and the selected device's current version. The device version reader at line 75489 takes `data.current_version` from the hardware-upgrade service's version catalog or legacy version check. The catalog admission function at line 5990 compares three integer components. In the inspected catalog, LearnHarness requires desktop app 1.0.2 and device service 0.1.36. With desktop 1.1.2, the shipped functions accepted device versions `0.1.36` and `0.1.61`, returned `version-too-old` for `0.1.35`, and returned `version-unavailable` for a missing value or `v0.1.61`. Those Agent Store results came from fixtures. The host compatibility result used the running Linux service's metadata.
 
 ## Catalog, details and warnings
 
-* **Catalog.** Main requests `GET /services/agent-services/api/services/apps/metadata` through the loopback PC Service. The metadata reader has a 30-second request budget and a 1 MiB response limit. The catalog parser consumes the `app` array and optional `carousel`. These budgets apply to catalog reads. Downloads have their own timers.
-* **Details.** The parser reads screenshots from `header_pictures`, artwork from `icon` and `small_icon`, and likes from `total_likes`. Platform rows carry `app_type`, `app_size`, `app_version`, `license`, `update_time` in seconds, and `update_description`. The shipped author and avatar keys are spelled `auther` and `auther_avator`. On desktop, the renderer can reuse release notes from another platform row with the same version. The card requests the main icon first and can try the small icon as an alternate.
-* **Model warnings.** The renderer reads `model_type` and falls back to types from `model_list` when the declared list is empty. It compares them with the connected device's model inventory. Missing models lead to a download prompt. Once there are no missing types, an unloaded required type leads to **Load required models to start** and **Manage**. The renderer also tracks whether the catalog omitted `model_type` when choosing recommended downloads.
-* **Linux selection.** The renderer recognizes both `linux-x64` and `linux-arm64`. The bundled artifact selector in main maps only Darwin and Windows targets to package formats. A visible Linux card therefore supplies no evidence by itself that a Linux installer or detector exists for that agent.
+* **Catalog.** Main requests `GET /services/agent-services/api/services/apps/metadata` through the loopback PC Service. Metadata reads allow 30 seconds per request and 1 MiB per response. The catalog parser consumes the `app` array and optional `carousel`. Downloads have separate timers.
+* **Details.** The parser reads screenshots from `header_pictures`, artwork from `icon` and `small_icon`, and likes from `total_likes`. Platform rows carry `app_type`, `app_size`, `app_version`, `license`, `update_time` in seconds, and `update_description`. The shipped author and avatar keys are spelled `auther` and `auther_avator`. On desktop, the renderer can reuse release notes from another platform row with the same version. Cards request the main icon first and can fall back to the small icon.
+* **Model warnings.** The renderer reads `model_type` and falls back to types from `model_list` when the declared list is empty. It compares them with the connected device's model inventory. Missing models lead to a download prompt. If all types are present, an unloaded required type triggers **Load required models to start** and **Manage**. The renderer also tracks whether the catalog omitted `model_type` when choosing recommended downloads.
+* **Linux selection.** The renderer recognizes both `linux-x64` and `linux-arm64`. The bundled artifact selector in main maps only Darwin and Windows targets to package formats. A visible Linux card alone cannot establish installer or detector support.
 
-Main bundle anchors are `agentCatalogLimits` at line 5359, `parseAgentCatalog` at 5574, `selectBundledAgentArtifact` at 14353, and `createAgentMetadataReadOwner` at 64332. The renderer fragment containing the model comparison is searchable by the literal `Load required models to start`.
+Main bundle anchors are `agentCatalogLimits` at line 5359, `parseAgentCatalog` at 5574, `selectBundledAgentArtifact` at 14353, and `createAgentMetadataReadOwner` at 64332. Locate the renderer’s model comparison by the literal `Load required models to start`.
 
 ### Initial catalog comparison
 
@@ -74,9 +74,9 @@ I mounted the Agent Store component from the official macOS installer in isolate
 | Shipped renderer, Linux x64, public feed | 11 | 11 |
 | Linux port, x64 | 25 | 25 |
 
-The 11 cards on stock Linux were the ten device-hosted web agents and the KiloCode editor extension. The port showed **22 of the 23** entries visible on macOS. TiinyMeeting was the missing entry. ZCode, Coopanion and Memmy CLI appeared as additional Linux listings. TiinySound was present under that display name in all four grids, although its catalog name was `TiinyMusic`.
+Stock Linux showed 11 cards: ten device-hosted web agents and KiloCode’s editor extension. The port showed **22 of the 23** macOS entries, missing only TiinyMeeting. ZCode, Coopanion and Memmy CLI appeared as additional Linux listings. TiinySound was present under that display name in all four grids, although its catalog name was `TiinyMusic`.
 
-Seven shared cards displayed different package versions between macOS and the port. Those cards were Hermes Agent, Pi, TradingAgents, omp, Craft Anything, LearnHarness and GenOffice. For example, LearnHarness showed v0.5.0 on macOS and 0.8.0 on Linux. Seeing different release notes for these two builds is consistent with the different artifacts. Opening a detail page exercised catalog navigation only. This test did not install the agents.
+Seven shared cards had different versions on macOS and the port: Hermes Agent, Pi, TradingAgents, omp, Craft Anything, LearnHarness and GenOffice. For example, LearnHarness showed v0.5.0 on macOS and 0.8.0 on Linux. Their different release notes are consistent with distinct artifacts. Opening details tested navigation only, without installing agents.
 
 ### Current Linux catalog
 
@@ -87,17 +87,17 @@ Publisher icon changes use the desktop artwork cache. Bundled artwork
 provides a fallback, including a square replacement for the published
 Craft Anything wordmark.
 
-The Linux build now renders 27 cards. All 23 publisher listings have the same like counts on their cards and detail pages across the Linux, macOS and Windows renderer configurations. Tiiny's statistics service returned no entry for Tiiny Studio, ZCode, Coopanion or Memmy CLI under those names. Both Linux views show a dash with an accessible explanation for those four. A reported zero displays as zero.
+The Linux build now renders 27 cards. All 23 publisher listings show identical like counts on cards and detail pages across Linux, macOS and Windows renderer configurations. Tiiny's statistics service returned no entry for Tiiny Studio, ZCode, Coopanion or Memmy CLI under those names. Both Linux views show a dash with an accessible explanation for those four. A reported zero displays as zero.
 
-The TiinyMeeting 1.1.2 detail page shows 246.1 MB on Linux. This includes the app archive, Electron runtime and SQLite binding fetched by Get. The macOS and Windows pages show 125.9 MB and 110 MB respectively. The Chromium regression checks all three sizes and exercises the model requirements for every publisher listing.
+TiinyMeeting 1.1.2 shows 246.1 MB on Linux, including the app archive, Electron runtime and SQLite binding fetched by Get. The macOS and Windows pages show 125.9 MB and 110 MB respectively. The Chromium regression checks all three sizes and exercises the model requirements for every publisher listing.
 
 ### TiinyMeeting package requirements
 
-Both TiinyMeeting 1.1.2 application archives and their integration bundles were retrievable from the publisher during this inspection. All four matched their published byte sizes and SHA-256 digests. The macOS integration installs an application bundle with `ditto`. The Windows integration extracts and runs the packaged setup executable. The catalog declares neither an installer nor an integration bundle for Linux. [Apple Silicon package](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip) · [Windows x64 package](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd/TiinyMeeting-1.1.2-windows-x64.zip)
+During inspection, both publisher-hosted TiinyMeeting 1.1.2 archives and both integration bundles downloaded and matched their published byte sizes and SHA-256 digests. The macOS integration installs an application bundle with `ditto`. The Windows integration extracts and runs the packaged setup executable. The catalog declares neither an installer nor an integration bundle for Linux. [Apple Silicon package](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip) · [Windows x64 package](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/29d254badbb340f56833031682ce4d8bd78318a6c1af9088aa18edfa2553d9cd/TiinyMeeting-1.1.2-windows-x64.zip)
 
 All 12 compiled application files under `app.asar/out/` are byte-identical between these builds, including Electron main, preload, renderer and the audio worklet. The macOS runtime is Electron 43.1.1. Each release ships a platform-specific `better_sqlite3.node` native module. A Linux desktop package needs a compatible Linux Electron runtime and SQLite binding.
 
-Microphone recording calls `getUserMedia`. System-audio recording calls `getDisplayMedia`. The main process requests Electron loopback audio and the renderer rejects a stream with no audio track. These are separate paths to verify on Linux. In isolation, the shipped worklet processed 100 ms of synthetic stereo input at 48 kHz into one 1,600-sample mono 16-bit PCM frame at 16 kHz and acknowledged the flush. This isolated test covered the shared signal-processing code. The physical-device test below also exercised the Store handoff and transcription.
+Microphone recording calls `getUserMedia`. System-audio recording calls `getDisplayMedia`. The main process requests Electron loopback audio and the renderer rejects a stream with no audio track. Verify both capture paths separately on Linux. In isolation, the shipped worklet processed 100 ms of synthetic stereo input at 48 kHz into one 1,600-sample mono 16-bit PCM frame at 16 kHz and acknowledged the flush. This isolated test covered the shared signal-processing code. The physical-device test below also exercised the Store handoff and transcription.
 
 ## Install, open, sidebar and removal
 
@@ -150,9 +150,9 @@ I connected the macOS download client and the Linux-adapted client to the Linux 
 
 The download decoder in `dist/main/index.js` returns no decoded event for the rejected samples. In `vault-legacy-stream-types-VSuhQAn9.js`, the gateway's `receive` function treats that result as `invalid-response` and ends consumption. The Linux adapter reports the start as unconfirmed. A single incompatible first frame can therefore prevent the UI from seeing valid progress sent later. These 16 fixture runs establish a reproducible failure mode. They do not establish which frames, if any, the physical device sent during the reported hang.
 
-Since those runs, the Linux adapter has changed how it reads transfer progress. It accepts numeric and percentage-string reports from both the stream and status polls. When the percentage is absent, it can derive one from a downloaded and total byte count in the same record. A loopback TiinySound transfer with 84 of 200 bytes now yields 42%, and the Downloads subtitle shows `84 B / 200 B`. A stream update containing only a phase or one byte count lets later progress through.
+The updated Linux adapter accepts numeric and percentage-string reports from both the stream and status polls. Without a percentage, it can use downloaded and total bytes from the same record. A loopback TiinySound transfer with 84 of 200 bytes now yields 42%, and the Downloads subtitle shows `84 B / 200 B`. A stream update containing only a phase or one byte count lets later progress through.
 
-The package ships 16 native inspection profiles. Four directly relevant examples are below. These identities tell the macOS detector what to look for on the computer.
+The package ships 16 native inspection profiles. Four specify these identities for local macOS detection:
 
 | Profile | Shipped macOS identity |
 |---|---|
@@ -165,13 +165,13 @@ The full profile index is `dist/main/native-agents/inspection/catalog.json`. Mai
 
 ### What clicking LearnHarness actually runs
 
-Selecting a card records its catalog ID and the list's scroll position in the Store renderer, then displays the details in the same window. The **Open** button on that page starts a separate native operation. A grey window immediately after selecting a card places the failure earlier than launching the application. The unmodified Store renderer in the installed Linux 1.1.2 package has the same SHA-256 as the macOS renderer above. Linux applies its adapter when serving that JavaScript.
+Selecting a card records its catalog ID and the list's scroll position in the Store renderer, then displays the details in the same window. The **Open** button on that page starts a separate native operation. A grey window immediately after card selection places the failure before app launch. The unmodified Store renderer in the installed Linux 1.1.2 package has the same SHA-256 as the macOS renderer above. Linux applies its adapter when serving that JavaScript.
 
-In the macOS main bundle, `openNativeAgent` at line 8880 checks installation, runs `configure`, then runs `open` for a managed desktop app. The published driver at line 9355 inspects the managed installation and passes its exact path to detection and launch. The LearnHarness driver stops the selected app before configuration. It registers the Tiiny model provider in LearnHarness and assigns it to the strong, cheap and vision model selections. The launch hook runs `/usr/bin/open -a` against the selected application. A successful hook means macOS accepted the open request. The hook does not observe the application's first rendered frame. [Catalog LearnHarness integration, v0.5.0](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/5817c3d23e4d8fcbf3f68ec9bd6f278812a4d1ee989387164f631a87715077c0/learnharness-darwin-arm64-integration-v0.5.0.zip)
+In the macOS main bundle, `openNativeAgent` at line 8880 checks installation, runs `configure`, then runs `open` for a managed desktop app. The published driver at line 9355 inspects the managed installation and passes its exact path to detection and launch. The LearnHarness driver stops the selected app before configuration. It registers the Tiiny model provider in LearnHarness and assigns it to the strong, cheap and vision model selections. The launch hook runs `/usr/bin/open -a` against the selected application. Hook success confirms macOS accepted the request. The first rendered frame is unobserved. [Catalog LearnHarness integration, v0.5.0](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/5817c3d23e4d8fcbf3f68ec9bd6f278812a4d1ee989387164f631a87715077c0/learnharness-darwin-arm64-integration-v0.5.0.zip)
 
 The macOS Craft Anything v0.6.0 and GenOffice v0.12.852 integrations follow the same configure-then-launch sequence. All three archives matched their catalog sizes and SHA-256 digests. Their shared `configure.cjs` digest is `486097046d875f4298ce8a636681dc4b130817a35b10491ed45b60a369bb1b7e`. The module selects different settings for each product. [Craft Anything integration](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/a24c602bc27067f297fd57df913f95c9ec1ab04dbf439d58593b3949de0d1da9/craft-anything-darwin-arm64-integration-v0.6.0.zip) · [GenOffice integration](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/0b0ab4f219da56ee599906f7d0696532576e9ed7b9d2afea58f392f05ab10e23/genoffice-darwin-arm64-integration-v0.12.852.zip)
 
-Linux **Get** verifies the AppImage and prepares the publisher's configuration helper before publishing the executable. For Craft Anything it also extracts the matching credential tool from that AppImage. **Open** runs the prepared helper with the current workspace's model grant. Existing installations that predate this change can still prepare the helper on first use. In isolated Linux profiles, LearnHarness 0.8.0, GenOffice 0.14.96 and Craft Anything 0.6.1 each applied the provider settings and opened a window with external networking disabled.
+Linux **Get** verifies the AppImage and prepares the publisher's configuration helper before publishing the executable. For Craft Anything it also extracts the matching credential tool from that AppImage. **Open** runs the prepared helper with the current workspace's model grant. Older installations can prepare the helper on first use. In isolated Linux profiles, LearnHarness 0.8.0, GenOffice 0.14.96 and Craft Anything 0.6.1 each applied the provider settings and opened a window with external networking disabled.
 
 In the isolated Chromium renderer test, publishing a LearnHarness installation made both **Open** and the sidebar row appear, a transient inventory failure preserved them, and a confirmed removal cleared the row. This exercises selection and sidebar updates with supplied inventory. The check does not launch LearnHarness or explain a historical grey window.
 
@@ -198,19 +198,19 @@ The configured device proxy permits 128 requests, 64 streams, 16 transfers and 6
 
 ### USB and LAN when one address stops answering
 
-The service tracks discovery, device selection and HTTP route health separately. One device ID can have both a USB address and a LAN address. An address in DHCP or discovery is enough to identify a candidate. Serving a request also requires a working connection to the relevant service. In the shared CLI transcript the refused request explicitly targeted `172.29.41.122`, while the scan displayed `172.29.41.121` for USB. That refusal establishes what happened on the former address only. The CLI and the desktop PC Service are also distinct clients.
+The service tracks discovery, device selection and HTTP route health separately. One device ID can have USB and LAN addresses. DHCP or discovery identifies candidates. Serving requests requires a connection to the relevant service. In the shared CLI transcript the refused request explicitly targeted `172.29.41.122`, while the scan displayed `172.29.41.121` for USB. That refusal establishes what happened on the former address only. The CLI and the desktop PC Service are also distinct clients.
 
 * **Address failure.** In the macOS transport, `RoundTrip` calls `unsentDialFailure` at `0x10069c4f8` before recording a failure for a device ID and address. The delay starts at five seconds and doubles to a ceiling of one minute. To check the units, the original arithmetic instructions at `0x100695e8c` through `0x100695ed0` were extracted from the Mach-O and executed in an arm64 harness under QEMU. Prior failure counts 0 through 5 yielded **5, 10, 20, 40, 60 and 60 seconds**. These are deadlines used during route selection. They do not make every request sleep.
 * **Recovery.** `backingOff` at `0x100696320` compares the current time with that address's deadline. A successful HTTP round trip calls `succeed` at `0x10069c38c`, clears the failure entry and records the working address for that device. Receiving an HTTP 502 is a completed HTTP exchange. It does not trigger the unsent-dial retry path.
 * **USB preference.** The binary also stores a short-lived preference for a verified USB target. The update path checks for HTTP 101 or 200–299, adds five seconds to the current time and atomically updates the preference. `applyUSBPreference` at `0x10069daf0` checks the device identity and expiry before applying it. This five-second preference and the address-failure backoff are separate.
 * **Linux implementation.** The Linux transport keeps a connection pool and per-address failure deadlines for the selected device. During backoff it checks the alternate’s identity through `/device.json` before forwarding. The loopback tests exercise the failure deadlines, the five-second USB preference, and an interrupted upload. When the primary returns HTTP 502, it receives the request once.
 
-The arm64 experiment exercised the time calculation. The Linux transport tests exercised request delivery on loopback. Neither experiment changed the physical device’s network configuration.
+The arm64 test exercised timing and the Linux loopback tests exercised delivery. Both preserved the physical device’s network configuration.
 
-Two OpenAPI documents are embedded in the native binary. Both carry the document version `2026.10.29`. The PC Service document lists 375 paths and 446 HTTP operations. The device nginx document lists 348 paths and 394 operations. Their Agent Store coverage is incomplete. For example, the device document lists the metadata endpoint, but the download-stream path above comes directly from the shipped Electron caller. Counts describe documented operations, not the set of endpoints exercised on a live device.
+The native binary embeds two OpenAPI documents at version `2026.10.29`. The PC Service document lists 375 paths and 446 HTTP operations. The device nginx document lists 348 paths and 394 operations. Their Agent Store coverage is incomplete. For example, the device document lists the metadata endpoint, but the download-stream path above comes directly from the shipped Electron caller. Counts describe documented operations, not the set of endpoints exercised on a live device.
 
 ## Cross-platform check and limits
 
-The macOS and Windows 1.1.2 main bundles have different whole-file hashes. Eleven complete function bodies compared byte-for-byte identically, covering catalog reading and publication, bundled artifact selection, published and system installation, native operation ownership, web download transport, stream processing, download ownership, installed inventory and web sidebar membership. Identical functions can still take different OS branches and load different platform assets.
+The macOS and Windows 1.1.2 main bundles have different whole-file hashes. Eleven complete function bodies matched byte for byte. They cover catalog reading and publication, bundled artifact selection, published and system installation, native operation ownership, web download transport, stream processing, download ownership, installed inventory and web sidebar membership. Identical functions can still take different OS branches and load different platform assets.
 
-The initial 0% on TiinySound is fully explained by the client state machine. Determining why a particular transfer stayed there requires its stream response or status read. Likewise, a 502 identifies an HTTP failure along the forwarding path. Assigning it to a particular device process requires runtime evidence. This analysis traces the shipped code on Linux. macOS launchd execution, individual agent installs and a live transfer were outside this static inspection.
+The client state machine explains TiinySound’s initial 0%. Diagnosing a stalled transfer requires its stream response or status read. Likewise, a 502 identifies an HTTP failure along the forwarding path. Assigning it to a particular device process requires runtime evidence. This analysis traces the shipped code on Linux. macOS launchd execution, individual agent installs and a live transfer were outside this static inspection.

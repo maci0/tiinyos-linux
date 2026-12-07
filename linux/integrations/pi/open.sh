@@ -1,6 +1,6 @@
 #!/bin/sh
-# Linux open for the Pi integration: the bundle's runtime.js prepares the
-# managed install and prints Pi's command line, which runs in a terminal.
+# The bundle's runtime.js prepares the managed Pi installation. Run its printed command
+# line in a terminal.
 set -eu
 here=$(dirname "$0")
 runtime="$here/../runtime.js"

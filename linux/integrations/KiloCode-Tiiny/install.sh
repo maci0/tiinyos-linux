@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the KiloCode extension archive into the first editor found.
+# Install the KiloCode extension archive in the first editor found.
 set -eu
 [ -f "$TIINY_APP_ARCHIVE" ]
 mkdir -p "$TIINY_INSTALL_DIR"

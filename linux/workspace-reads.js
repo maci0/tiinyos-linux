@@ -38,14 +38,14 @@ function adaptWorkspaceReads(source) {
       "const startedAt = performance.now();\n\t\tfor (const delay of storeReadRetryDelays) try {"],
     ["if (!canRetryRead(error) && !interrupted || signal.aborted || !current()) throw error;",
       "if (performance.now() - startedAt >= 1000 || error?.kind === 'timeout' || error?.httpStatus === 504 || !canRetryRead(error) && !interrupted || signal.aborted || !current()) throw error;"],
-    // A page joining the prefetch gets the same retry and timeout handling as a direct read.
+    // Prefetch joiners use the same timeout and retry policy as direct page reads.
     ["const response = await requestDirectory(controller.signal);",
       "const response = await readWithRetry(controller.signal, isSourceCurrent ?? isCurrent, () => requestDirectory(controller.signal));"],
     ["if (!controller.signal.aborted) return response;\n\t\t\t\t} catch {}\n\t\t\t\tif (prime === attempt) prime = void 0;",
       "if (!controller.signal.aborted) return response;\n\t\t\t\t} catch (error) {\n\t\t\t\t\tif (prime === attempt) prime = void 0;\n\t\t\t\t\treturn {error};\n\t\t\t\t}\n\t\t\t\tif (prime === attempt) prime = void 0;"],
     ["if (response) {\n\t\t\t\t\tconst age = performance.now() - response.receivedAt;",
       "if (response && 'error' in response) throw response.error;\n\t\t\t\tif (response) {\n\t\t\t\t\tconst age = performance.now() - response.receivedAt;"],
-    // Week navigation reuses recent results. Refresh invalidates just the week being read.
+    // Reuse recent weeks. Refresh invalidates only the requested week.
     ["let cache;\n\tconst scope = () =>", `const weeks = new Map();
     function visibleSnapshot(snapshot, grant) {
       if (!grant || options.metadata.isCurrent(grant)) return snapshot;
@@ -65,7 +65,7 @@ function adaptWorkspaceReads(source) {
       "for (const [date, entry] of weeks) if (!session || !matches(session, entry)) weeks.delete(date);"],
     ["cache = void 0;\n\t\t\tfor (const flight of flights) flight.controller.abort();",
       "weeks.clear();\n\t\t\tfor (const flight of flights) flight.controller.abort();"],
-    // Let a stalled statistics section fail independently of a successful one.
+    // Let one statistics section stall without failing the other.
     ["async function json(flight, url, short = false)", "async function json(flight, url, metadataSignal)"],
     ["const signal = short ? AbortSignal.any([flight.controller.signal, AbortSignal.timeout(2e3)]) : flight.controller.signal;",
       "const signal = AbortSignal.any(metadataSignal ? [flight.controller.signal, metadataSignal, AbortSignal.timeout(2000)] : [flight.controller.signal, AbortSignal.timeout(5000)]);"],
@@ -82,7 +82,7 @@ function adaptWorkspaceReads(source) {
     ['const app = meta.status === "fulfilled" ? object$6(meta.value)?.app : void 0;',
       'const app = applications.status === "fulfilled" && applications.value.rows.length ? object$6(await enrichment)?.app : undefined;\n\t\t\tif (!current(flight)) throw new Error("Dashboard authorization retired.");'],
     ["return snapshot;\n\t\t} finally {\n\t\t\tclearTimeout(timeout);", "return snapshot;\n\t\t} finally {\n\t\t\tmetadataStop.abort();\n\t\t\tclearTimeout(timeout);"],
-    // Dashboard and Store refer to the same publisher-hosted icons.
+    // Dashboard and Store share publisher-hosted icons.
     ['url.protocol === "https:" && ["files.tiinycdn.com", "tiiny-agent-store-preview-public.tiiny.cloud"].includes(url.hostname) && !url.port',
       'publicAgentAssetOrigin(url)'],
     ["\ttry {\n\t\tconst bounded = AbortSignal.any([signal, AbortSignal.timeout(2e3)]);\n\t\tconst response = await request(url.href, {",

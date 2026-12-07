@@ -1,4 +1,3 @@
 #!/bin/sh
-# macOS `open` for the bundle's scripts: opens a URL or file with the
-# desktop's default handler.
+# macOS `open` for bundle scripts: open URLs and files with the desktop default handler.
 exec xdg-open "$@"

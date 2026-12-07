@@ -1,5 +1,5 @@
 #!/bin/sh
-# Removes what a failed install left and undoes its settings changes.
+# Remove failed-install remnants and revert its settings changes.
 set -eu
 . "$(dirname "$0")/cline.sh"
 stop_cline

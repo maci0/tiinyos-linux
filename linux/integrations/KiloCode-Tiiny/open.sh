@@ -1,8 +1,7 @@
 #!/bin/sh
-# Shows the KiloCode extension in a VS Code-family editor: the first one
-# that already has it installed, else the first one find-editor.sh
-# reports (Linux replacement for the bundle's macOS script, which uses
-# /Applications, `open -a` and osascript).
+# Show KiloCode in the first VS Code-family editor with the extension, otherwise in the
+# first editor find-editor.sh reports. Replaces the macOS script using /Applications,
+# `open -a` and osascript.
 set -eu
 extension_id=kilocode.kilo-code
 editors=$(sh "$(dirname "$0")/find-editor.sh")
@@ -32,5 +31,5 @@ case $(basename "$cli") in
   codium) scheme=vscodium ;;
   *) scheme=vscode ;;
 esac
-# The editor CLI starts or reuses the editor and hands it the URL.
+# The editor CLI passes the URL to a new or existing editor.
 "$cli" --open-url "$scheme:extension/$extension_id" >/dev/null 2>&1 &

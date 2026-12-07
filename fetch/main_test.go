@@ -65,7 +65,7 @@ func asarWith(t *testing.T, name string, contents map[string][]byte) {
 
 const fakeInstaller = "MZ fake installer"
 
-// service is a stand-in for the update service and Tiiny's CDN.
+// service simulates the updater and Tiiny's CDN.
 type service struct {
 	mu     sync.Mutex
 	newest string
@@ -174,7 +174,7 @@ func TestAppInstallUpdatePruneOffline(t *testing.T) {
 		t.Fatalf("download left %v", left)
 	}
 
-	// Pinned: current pointed back at the kept version stays there.
+	// Pinned: current stays on the selected older version.
 	os.Remove(filepath.Join(root, "current"))
 	os.Symlink("1.0.10", filepath.Join(root, "current"))
 	t.Setenv("TIINY_APP_UPDATE", "0")
@@ -582,7 +582,7 @@ func TestElectronChecksAndUnpacks(t *testing.T) {
 		}
 	}
 
-	// A previous start verified the archive but stopped before the final rename.
+	// Simulate interruption after archive verification but before the final rename.
 	if err := os.Rename(dir, filepath.Join(root, ".electron-"+electronVersion+".ready")); err != nil {
 		t.Fatal(err)
 	}

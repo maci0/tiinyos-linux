@@ -61,7 +61,7 @@ if not upgrade_installed:
         start = f"return new WebSocket({url}, ["
         patch("out/renderer/assets/" + member, [(start, f"window.electronAPI.prepareModelSocket({url}, authKey);\n  {start}")])
 
-# Linux needs window-manager decorations on both windows, just as Windows does.
+# Both windows need window-manager decorations on Linux as on Windows.
 patch("out/main/index.js", [("} : isWindows ? {\n      frame: true", "} : (isWindows || process.platform === \"linux\") ? {\n      frame: true")], occurrences=2)
 patch("out/renderer/assets/App-BxRQzr34.js", [
     ('standalone && platform === "win32"', 'standalone && (platform === "win32" || platform === "linux")'),

@@ -1,7 +1,6 @@
 #!/bin/sh
-# Linux install for the OpenCode integration: unpacks the official
-# opencode-linux-x64.tar.gz and hands the binary to the bundle's
-# runtime.js, as the macOS script does with its zip.
+# Unpack the official opencode-linux-x64.tar.gz and pass the binary to the bundle's
+# runtime.js, as the macOS installer does with its zip.
 set -eu
 test -f "$TIINY_APP_ARCHIVE"
 tmp=$(mktemp -d "$TIINY_INSTALL_DIR.unpack.XXXXXX")

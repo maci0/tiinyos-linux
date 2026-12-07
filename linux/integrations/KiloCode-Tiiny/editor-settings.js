@@ -1,8 +1,7 @@
-// Sets Kilo Code's default model for new chats to the Tiiny provider
-// (tiiny/default, written to ~/.config/kilo/kilo.jsonc by configure.js)
-// in every VS Code-family editor that has the extension installed. A
-// value the user changed from the extension default is kept, and a
-// settings file that is not plain JSON (comments) is left alone.
+// In every VS Code-family editor with Kilo Code installed, default new chats to
+// tiiny/default (the Tiiny provider configure.js writes to ~/.config/kilo/kilo.jsonc).
+// Preserve user overrides and skip settings files that are not plain JSON, including
+// files with comments.
 "use strict";
 
 const fs = require("node:fs");
@@ -14,7 +13,7 @@ const WANT = { "kilo-code.new.model.providerID": "tiiny", "kilo-code.new.model.m
 const EXTENSION_DEFAULTS = { "kilo-code.new.model.providerID": "kilo", "kilo-code.new.model.modelID": "kilo-auto/free" };
 const home = os.homedir();
 const config = process.env.XDG_CONFIG_HOME || path.join(home, ".config");
-// Extensions directory and user settings directory of each editor.
+// Editor extension and user settings directories.
 const EDITORS = [
   [".vscode", "Code"],
   [".vscode-insiders", "Code - Insiders"],

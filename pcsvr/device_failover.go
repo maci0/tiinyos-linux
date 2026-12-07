@@ -18,8 +18,8 @@ type deviceRoute struct {
 
 type deviceRouteKey struct{}
 
-// A discovery packet lists addresses for both interfaces. Prefer an independently
-// observed second view. A listed address is only a candidate until device.json agrees.
+// Discovery lists both interfaces. Prefer an independently observed second view. Confirm
+// any listed candidate against device.json.
 func (list deviceList) route(port int) deviceRoute {
 	target := list.EffectiveDevice
 	if target == nil || net.ParseIP(target.DeviceIP) == nil {

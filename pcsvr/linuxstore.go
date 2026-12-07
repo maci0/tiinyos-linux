@@ -17,14 +17,11 @@ import (
 	"time"
 )
 
-// Linux entries for Agent Store integrations. The box's store metadata
-// (agent-services /api/services/apps/metadata) lists desktop
-// integrations for macOS and Windows only. For a tool with an official
-// Linux build, pcsvr adds a linux-x86-64 platform: Tiiny's macOS script
-// bundle (the app downloads it from Tiiny, as on macOS) with the tool
-// download pointed at the project's own Linux release. main.js swaps in
-// this launcher's Linux scripts where the macOS ones cannot run. An entry
-// is added only while Tiiny's macOS bundle is for the pinned version.
+// Box metadata (agent-services /api/services/apps/metadata) lists desktop integrations
+// only for macOS and Windows. For official Linux builds matching Tiiny's pinned macOS
+// bundle version, pcsvr adds linux-x86-64: the app downloads Tiiny's macOS script bundle
+// as on macOS, with the tool download set to the project's Linux release. main.js
+// substitutes launcher scripts where the macOS scripts cannot run.
 
 const (
 	storeMetadataHost = "agent-services.api.tiiny"
@@ -39,10 +36,9 @@ const (
 //go:embed store-catalog.json
 var packagedStoreCatalog []byte
 
-// linuxArtifact is a tool's official Linux build. bundleVersion is the
-// version of Tiiny's macOS bundle (its artifact.version) it pairs with;
-// version is the upstream release. An entry without a url reuses the
-// macOS bundle's download, for a platform-neutral installer.
+// linuxArtifact identifies an official Linux build. bundleVersion matches the macOS
+// bundle's artifact.version. version is the upstream release. Without a url, reuse the
+// macOS bundle's platform-neutral installer download.
 type linuxArtifact struct {
 	appID, bundleVersion, version, filename, url, sha256 string
 	size                                                 int64
@@ -72,7 +68,7 @@ var linuxArtifacts = []linuxArtifact{
 	// The Meeting launcher pairs the shared Electron app with its Linux runtime.
 	{appID: "tiiny-meeting", bundleVersion: "1.1.2", version: "1.1.2", filename: "TiinyMeeting-1.1.2-mac-arm64.zip",
 		url: "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip", sha256: "68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292", size: 132001050},
-	// The download is OpenClaw's own install script, which supports Linux.
+	// OpenClaw downloads its own Linux-compatible install script.
 	{appID: "Openclaw", bundleVersion: "v2026.9.9"},
 }
 
@@ -304,8 +300,8 @@ func hostOnly(host string) string {
 	return host
 }
 
-// patchStoreMetadata replaces resp's body with the metadata plus the
-// Linux entries. A body it cannot read as plain JSON passes unchanged.
+// patchStoreMetadata adds Linux entries to plain JSON metadata. Unreadable or
+// non-plain-JSON bodies pass unchanged.
 func patchStoreMetadata(resp *http.Response, legacyBundles bool) error {
 	return patchJSONResponse(resp, maxStoreMetadata, func(raw []byte) []byte {
 		out, added, err := withLinuxIntegrations(raw, legacyBundles)
@@ -444,8 +440,8 @@ func setJSON(m map[string]json.RawMessage, key string, value any) {
 	m[key], _ = json.Marshal(value)
 }
 
-// addLinuxIntegration adds the linux platform to an integration_body
-// entry and returns the publisher manifest used for the listing.
+// addLinuxIntegration adds the linux platform to integration_body and returns the
+// listing's publisher manifest.
 func addLinuxIntegration(body map[string]json.RawMessage, art linuxArtifact, legacyBundles bool) map[string]json.RawMessage {
 	platforms, err := platformList(body)
 	if err != nil {

@@ -103,8 +103,8 @@ func TestSameDeviceFailover(t *testing.T) {
 		t.Fatal("alternate identity check failed")
 	}
 
-	// Once accepted by primary TCP, neither an HTTP failure nor a lost
-	// response after reading the upload may send the request to Wi-Fi.
+	// After primary TCP accepts the request, neither HTTP failure nor a lost upload reply
+	// may trigger Wi-Fi replay.
 	var drop atomic.Bool
 	var primaryRequests atomic.Int32
 	serveOn(t, primary, port, func(w http.ResponseWriter, r *http.Request) {

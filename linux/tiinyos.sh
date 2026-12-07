@@ -1,12 +1,10 @@
 #!/bin/sh
 # Launch TiinyOS on Linux.
 #
-# The UI is Tiiny's own Electron app. fetch (this directory) downloads
-# the newest official Windows x64 build from Tiiny on every start when a
-# newer one exists, and extracts its app.asar under TIINY_APP_DIR with
-# the 7zz beside it. Electron is TIINY_ELECTRON when set, otherwise the
-# pinned official release that fetch downloads. pcsvr, the PC service
-# the UI expects, is the Linux build in this directory.
+# Run Tiiny's official Electron UI. At startup, the local fetch downloads any newer
+# official Windows x64 build from Tiiny and extracts app.asar under TIINY_APP_DIR with
+# the adjacent 7zz. Use TIINY_ELECTRON if set, otherwise fetch downloads pinned official
+# Electron. This directory's Linux pcsvr supplies the expected PC service.
 
 set -eu
 
@@ -38,11 +36,9 @@ if [ ! -x "$ELECTRON" ]; then
 fi
 export TIINY_ELECTRON="$ELECTRON"
 
-# Desktop entry: app menu, icon, Wayland app id (CHROME_DESKTOP), and
-# the tiinyai:// links the app handles (adding a model provider from a
-# web page, the tray panel). Written with the real XDG directories,
-# before the private ones below replace them. TIINY_LAUNCH is the
-# command that starts this launcher (dist/tiinyos sets it to itself).
+# Before switching to private XDG directories, register the app menu, icon, Wayland ID
+# (CHROME_DESKTOP) and tiinyai:// links (web model providers and tray panel) in the real
+# desktop entry. TIINY_LAUNCH starts this launcher (dist/tiinyos sets it to itself).
 LAUNCH=${TIINY_LAUNCH:-$ROOT/tiinyos.sh}
 export TIINY_LAUNCH="$LAUNCH"
 APPLICATIONS=${XDG_DATA_HOME:-$HOME/.local/share}/applications
@@ -84,17 +80,15 @@ esac
 
 export ELECTRON_RUN_AS_NODE=
 export TIINY_ASAR="$APP/app.asar"
-# The bundle loads .env from the working directory before anything
-# else, so a .env wherever the launcher was started would reach the
-# app. Run from the profile, whose .env is empty.
+# The bundle loads .env from its working directory first. Run in the profile with its
+# empty .env to exclude the caller's .env.
 cd "$TIINY_DATA_DIR"
 [ -e .env ] || : >.env
 export DOTENV_CONFIG_QUIET=true
 mkdir -p "$TIINY_DATA_DIR/config" "$TIINY_DATA_DIR/share" "$TIINY_DATA_DIR/state" "$TIINY_DATA_DIR/cache"
-# electron-store and Chromium both follow XDG and ignore app.setPath
-# for at least one directory (tiiny-ai under XDG_CONFIG_HOME).
-# The user's own values stay in TIINY_USER_XDG_*: main.js gives them
-# back to Agent Store integration scripts and the tools they start.
+# electron-store and Chromium use XDG despite app.setPath for at least tiiny-ai under
+# XDG_CONFIG_HOME. main.js restores TIINY_USER_XDG_* for Agent Store scripts and their
+# tools.
 export TIINY_USER_XDG_CONFIG_HOME="${XDG_CONFIG_HOME-}"
 export TIINY_USER_XDG_DATA_HOME="${XDG_DATA_HOME-}"
 export TIINY_USER_XDG_STATE_HOME="${XDG_STATE_HOME-}"
@@ -103,17 +97,15 @@ export XDG_CONFIG_HOME="$TIINY_DATA_DIR/config"
 export XDG_DATA_HOME="$TIINY_DATA_DIR/share"
 export XDG_STATE_HOME="$TIINY_DATA_DIR/state"
 export XDG_CACHE_HOME="$TIINY_DATA_DIR/cache"
-# A Wayland desktop session sets XDG_SESSION_TYPE or WAYLAND_DISPLAY.
-# Electron has to be told on the command line. X11 stays the fallback
-# for an X session and for a session that names neither.
+# Select Electron's platform on the command line. Wayland sessions set XDG_SESSION_TYPE
+# or WAYLAND_DISPLAY. Fall back to X11 for X sessions or if neither is set.
 OZONE=x11
 if [ "${XDG_SESSION_TYPE:-}" = "wayland" ] || [ -n "${WAYLAND_DISPLAY:-}" ]; then
   OZONE=wayland
 fi
 export ELECTRON_OZONE_PLATFORM_HINT="$OZONE"
-# Chromium creates shared-memory files in TMPDIR when
-# --disable-dev-shm-usage is set, so sessions where /dev/shm is not
-# writable still work. Chromium checks the sticky bit on that directory.
+# --disable-dev-shm-usage puts Chromium shared-memory files in TMPDIR for sessions with
+# unwritable /dev/shm. Chromium checks its sticky bit.
 SHM=${TIINY_SHM_DIR:-$TIINY_DATA_DIR/shm}
 case "$SHM" in /*) ;; *) SHM=$PWD/$SHM ;; esac
 # Linux allows 107 pathname bytes for Electron's single-instance socket.
@@ -137,10 +129,9 @@ PIDFILE=$TIINY_DATA_DIR/pcsvr.pids
 PORTFILE=$TIINY_DATA_DIR/catalog.port
 API_PORTFILE=$TIINY_DATA_DIR/pcsvr.port
 
-# One launcher per profile owns the services. A second start leaves
-# them alone and only runs Electron, which hands the start to the
-# running window through its single-instance lock and exits. The lock
-# fd is closed for every child, so only this shell holds it.
+# One launcher per profile owns the services. Later starts only run Electron, which
+# signals the existing window via its single-instance lock and exits. Close the lock fd
+# for every child so only this shell holds it.
 exec 9>"$TIINY_DATA_DIR/launcher.lock"
 if ! flock -n 9; then
   TIINY_CATALOG_PORT=$(cat "$PORTFILE" 2>/dev/null) || TIINY_CATALOG_PORT=60000
@@ -150,11 +141,10 @@ if ! flock -n 9; then
 fi
 
 
-# The pidfile holds the services of the last owner. A launcher killed
-# with SIGKILL leaves them running; the UI will not start against a
-# stale service on 60000, so they go. A PID is signalled only while
-# /proc shows it running a pcsvr from this directory. cmdline, not exe:
-# exe is unreadable for a process that is not dumpable.
+# SIGKILL leaves the previous owner's pidfile services running. The UI rejects a stale
+# service on 60000. Signal only PIDs whose /proc cmdline shows this directory's pcsvr.
+# Use cmdline because
+# exe is unreadable for non-dumpable processes.
 stop_pids() {
   for pid in "$@"; do
     case "$(tr '\0' '\n' <"/proc/$pid/cmdline" 2>/dev/null | head -n 1)" in
@@ -168,9 +158,8 @@ if [ -f "$PIDFILE" ]; then
   sleep 0.3
 fi
 
-# setsid: a terminal's Ctrl+C or hang-up goes to its process group.
-# Electron may stay open in the tray after one; pcsvr must not die
-# under it. The services stop when Electron exits.
+# setsid isolates pcsvr from terminal Ctrl+C and hang-ups sent to the process group.
+# Electron may remain in the tray. Stop services when Electron exits.
 rm -f "$API_PORTFILE" "$PORTFILE"
 setsid "$PCSVR" -f "$ROOT/pcsvr-api.yaml" -port-file "$API_PORTFILE" >"$TIINY_DATA_DIR/pcsvr.log" 2>&1 9>&- &
 API_PID=$!
@@ -180,10 +169,9 @@ stop_services() {
   stop_pids "$API_PID"
   rm -f "$PIDFILE"
 }
-# Electron starts once the listener is ready, so the app's first PC
-# service check finds 60000 answering. 60000 can be held for up to a
-# minute (TIME_WAIT of a connection that used it as its local port);
-# pcsvr retries for 65 s and exits if it still cannot bind.
+# Wait for 60000 to answer before Electron's first PC service check. TIME_WAIT can
+# reserve the local port for a minute. pcsvr retries for 65 s, then exits if binding
+# still fails.
 wait_port() { # portfile pid log name
   waited=0
   until [ -s "$1" ]; do
@@ -204,25 +192,23 @@ TIINY_CATALOG_PORT=$(cat "$API_PORTFILE")
 printf '%s\n' "$TIINY_CATALOG_PORT" >"$PORTFILE"
 export TIINY_CATALOG_PORT
 
-# Electron's sandbox helper needs setuid root, which a user download
-# does not have. --ozone-platform has to be on the command line: set
-# from main.js it is too late. The script path has to be the first
-# argument: Electron treats argv[1] as the app.
+# A user download lacks a setuid-root Electron sandbox helper. Set --ozone-platform on
+# the command line (main.js is too late). Pass the script path first because Electron
+# treats argv[1] as the app.
 # shellcheck disable=SC2086 # ELECTRON_FLAGS is a fixed word list.
 PATH="$ROOT/desktop-bin:$PATH" "$ELECTRON" "$ROOT/main.js" $ELECTRON_FLAGS "$@" 9>&- &
 ELECTRON_PID=$!
-# Ctrl+C, a hang-up, or a TERM to this shell asks Electron to quit;
-# the services stop once it has.
+# Ctrl+C, hang-up or TERM to this shell asks Electron to quit. Stop services after it
+# exits.
 trap 'kill -TERM "$ELECTRON_PID" 2>/dev/null || true' INT TERM HUP
 status=0
 while kill -0 "$ELECTRON_PID" 2>/dev/null; do
   wait "$ELECTRON_PID" && status=0 || status=$?
 done
 
-# A start made while this window was quitting can take over Electron's
-# single-instance lock (SingletonLock -> host-PID in the profile). The
-# services stay up while any Electron holds it, polled every second,
-# with a short grace for a successor still starting.
+# A successor may take Electron's single-instance lock while the window quits (profile
+# SingletonLock -> host-PID). Poll every second and keep services alive while any
+# Electron holds it, allowing a short startup grace.
 singleton_alive() {
   for profile in "$TIINY_DATA_DIR/config/TiinyOS Next" "$TIINY_DATA_DIR"; do
     pid=$(readlink "$profile/SingletonLock" 2>/dev/null) || continue

@@ -1,11 +1,8 @@
 // Linux stand-in for the Tiiny PC service (pcsvr).
 //
-// TiinyOS looks up names such as api.tiiny, then opens
-// ws://127.0.0.1:60000/devices_list/ws and waits for one
-// "connection" message. The Windows and macOS builds ship a
-// closed Go service that does both. This process does the same
-// two jobs on Linux: answer those names from 127.0.0.1:60053,
-// and publish devices found by the gadget discovery protocol
+// TiinyOS resolves names such as api.tiiny, then waits for one "connection" message on
+// ws://127.0.0.1:60000/devices_list/ws. Like the closed Windows/macOS Go service, this
+// Linux service answers names on 127.0.0.1:60053 and publishes gadget discovery results
 // (UDP 39217, token GADGET_DISCOVER_V1, or HTTP :39218/device.json).
 package main
 
@@ -226,8 +223,7 @@ func loadConfig(path string) config {
 		log.Printf("config %s unreadable (%v); using defaults", path, err)
 		return cfg
 	}
-	// The shipped file is a small go-zero yaml. A few integer and string
-	// fields are enough; the rest of the document is ignored.
+	// Read only the required integer and string fields of the shipped go-zero yaml.
 	section := ""
 	for line := range strings.SplitSeq(string(raw), "\n") {
 		trim := strings.TrimSpace(line)
@@ -389,9 +385,8 @@ type wsEvent struct {
 	Data  any    `json:"data"`
 }
 
-// deviceEvent is the 184-byte item those three events carry.
-// Fields the Linux publisher does not have stay empty. omitempty
-// matches the recovered tags on the last four fields.
+// deviceEvent is the 184-byte item for those three events. Unavailable Linux fields stay
+// empty. omitempty matches the last four recovered tags.
 type deviceEvent struct {
 	DeviceID               string           `json:"device_id"`
 	DeviceIP               string           `json:"device_ip"`
@@ -939,9 +934,8 @@ func (s *state) probeUSBHTTP(ctx context.Context) {
 				v4 = append(v4, &net.IPNet{IP: ipnet.IP.To4(), Mask: ipnet.Mask})
 			}
 		}
-		// A CDC NCM gadget link can be up before any address is assigned.
-		// The device still answers device.json on the link-local range
-		// the gadget uses, so probe that from the interface itself.
+		// A CDC NCM link may be up without an address. Probe device.json on the gadget's
+		// link-local range from that interface.
 		if len(v4) == 0 && isGadgetLink(iface.Name) {
 			s.probeGadgetLink(ctx, client, iface.Name)
 			continue
@@ -1061,9 +1055,8 @@ func parseDevice(raw []byte) (*device, bool) {
 	if dev.DeviceID == "" {
 		return nil, false
 	}
-	// /api/v1/connect answers with the serial as device_id. The app
-	// rejects the connection when the selected id differs, so the
-	// published id is the serial when the box has one.
+	// /api/v1/connect returns the serial as device_id. Publish the serial when available:
+	// the app rejects a different selected id.
 	if dev.SerialNumber != "" {
 		dev.DeviceID = dev.SerialNumber
 	}
@@ -1592,11 +1585,10 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-// listenRetry retries a bind that fails with EADDRINUSE for up to
-// bindRetryFor. 60000, 60022 and 60053 are fixed by the app and lie in
-// the default Linux ephemeral range (32768-60999), so an outgoing
-// loopback connection can hold one as its local port for a while.
-// Reserving them with net.ipv4.ip_local_reserved_ports avoids the wait.
+// listenRetry retries EADDRINUSE for up to bindRetryFor. The app fixes 60000, 60022 and
+// 60053 inside Linux's default ephemeral range (32768-60999), so outgoing loopback
+// connections may hold them. Reserve them with net.ipv4.ip_local_reserved_ports to avoid
+// waiting.
 func listenRetry[T any](listen func() (T, error)) (T, error) {
 	deadline := time.Now().Add(bindRetryFor)
 	logged := false

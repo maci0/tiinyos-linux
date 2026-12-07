@@ -1,15 +1,11 @@
 package main
 
-// The box is a USB network gadget (USB manufacturer "Tiiny") with a DHCP
-// server on that link. A fresh link has no address until some DHCP
-// client runs there. usbLinkWatch.watch looks for such a link every few
-// seconds; when it has no IPv4 address it asks NetworkManager for a
-// DHCP profile when NetworkManager runs (no password). Otherwise the
-// link is reported as needs_admin on GET /pcsvr/usb-link; the app's UI
-// (linux/main.js) explains and, if the user agrees, calls
-// POST /pcsvr/usb-link/setup, which runs this binary as root through
-// pkexec with -usb-dhcp to bring the link up, take the lease, assign
-// the address and exit.
+// A Tiiny USB network gadget (manufacturer "Tiiny") serves DHCP. New links need a client
+// to acquire an address. Every few seconds usbLinkWatch.watch checks for links without
+// IPv4 and requests a NetworkManager DHCP profile if NetworkManager runs (no password).
+// Otherwise GET /pcsvr/usb-link reports needs_admin. After explaining and obtaining
+// consent, linux/main.js calls POST /pcsvr/usb-link/setup. pkexec runs this binary as
+// root with -usb-dhcp to bring up the link, acquire and assign the lease, then exit.
 
 import (
 	"context"
@@ -68,9 +64,9 @@ func (u *usbLinkWatch) list() []usbLinkStatus {
 	return out
 }
 
-// watch tracks Tiiny links. A link without IPv4 gets the NetworkManager
-// profile once when NetworkManager runs; otherwise, or when that fails,
-// it is reported as needs_admin for the UI to offer setupWithAdmin.
+// watch tracks Tiiny USB links without IPv4. Try the NetworkManager profile once when
+// NetworkManager runs. If absent or unsuccessful, report needs_admin so the UI can offer
+// setupWithAdmin.
 func (u *usbLinkWatch) watch(ctx context.Context) {
 	tick := time.NewTicker(usbLinkPoll)
 	defer tick.Stop()
@@ -135,9 +131,8 @@ func (u *usbLinkWatch) set(index int, state, errText string) {
 	}
 }
 
-// setupWithAdmin runs this binary as root through pkexec, which shows the
-// desktop's polkit password dialog (no Go API exists for it); the root
-// side (configureUSBLink) brings the link up and takes the DHCP lease.
+// setupWithAdmin uses pkexec's desktop polkit prompt (no Go API) to run this binary as
+// root. configureUSBLink brings up the link and acquires the DHCP lease.
 func (u *usbLinkWatch) setupWithAdmin(name string) (usbLinkStatus, error) {
 	var index int
 	for _, iface := range tiinyLinks() {
@@ -270,9 +265,9 @@ func hasIPv4(iface net.Interface) bool {
 	return false
 }
 
-// networkManagerProfile adds (or updates) a DHCP profile owned by this
-// user and bound to the link's MAC, without the box's route or DNS, and
-// brings it up. nmcli is used because Go has no NetworkManager client.
+// networkManagerProfile uses nmcli (no Go NetworkManager client) to create or update and
+// activate a user-owned DHCP profile bound to the link MAC. Exclude the box's route and
+// DNS.
 func networkManagerProfile(name string) error {
 	if _, err := exec.LookPath("nmcli"); err != nil {
 		return errors.New("NetworkManager is not installed")
@@ -313,9 +308,8 @@ func networkManagerProfile(name string) error {
 	return nil
 }
 
-// configureUSBLink runs as root. It refuses any interface that is not a
-// Tiiny USB link, so the pkexec prompt cannot be used to reconfigure
-// another interface.
+// configureUSBLink runs as root and accepts only Tiiny USB links, preventing pkexec
+// setup from reconfiguring other interfaces.
 func configureUSBLink(name string) error {
 	var iface *net.Interface
 	for _, link := range tiinyLinks() {
@@ -392,8 +386,8 @@ type lease struct {
 	addr, mask, server net.IP
 }
 
-// dhcpLease runs DISCOVER/OFFER/REQUEST/ACK on an AF_PACKET socket, the
-// only way to talk on a link that has no address yet.
+// dhcpLease uses DISCOVER/OFFER/REQUEST/ACK on an AF_PACKET socket, required for a link
+// without an address.
 func dhcpLease(iface *net.Interface) (lease, error) {
 	fd, err := syscall.Socket(syscall.AF_PACKET, syscall.SOCK_DGRAM, int(htons(ethPIP)))
 	if err != nil {

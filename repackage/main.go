@@ -1,10 +1,9 @@
 // TiinyOS Linux, one executable.
 //
-// The payload holds this project's files and a pinned 7-Zip: the
-// launcher, main.js, the Linux pcsvr, fetch and 7zz. On start it unpacks them
-// under ~/.local/share/tiinyos/launcher when they changed, then execs
-// linux/tiinyos.sh, which downloads the official TiinyOS app (and
-// Electron) on first run and on every newer release.
+// The payload contains the launcher, main.js, Linux pcsvr, fetch and pinned 7-Zip (7zz).
+// At startup, extract changed files under ~/.local/share/tiinyos/launcher, then exec
+// linux/tiinyos.sh. It downloads official TiinyOS and Electron on first run and each
+// newer release.
 package main
 
 import (

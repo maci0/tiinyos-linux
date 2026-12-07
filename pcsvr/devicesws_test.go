@@ -9,10 +9,8 @@ import (
 	"time"
 )
 
-// The app reads the device list by opening /devices_list/ws, taking the
-// first frame and closing (main process, every poll). The server must
-// answer the close frame and drop the connection, or one socket leaks
-// per poll.
+// Each main-process poll opens /devices_list/ws, reads one frame, then closes. Answer
+// the close frame and drop the connection to avoid leaking one socket per poll.
 func TestDevicesWSClosesOnClientClose(t *testing.T) {
 	srv := newTestServer(t)
 	defer srv.Close()

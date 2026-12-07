@@ -1,9 +1,8 @@
-// Cline desktop on Linux keeps its UI state in WebKitGTK localStorage
-// (SQLite, ItemTable key TEXT / value BLOB of UTF-16 JSON). configure
-// makes the Tiiny provider the selected model, the local machine the
-// execution target, and marks onboarding done, keeping the previous
-// and applied values in TIINY_INSTALL_DIR/frontend-baseline.json. Restore
-// keeps later user edits. Run only while Cline is stopped.
+// Linux Cline stores UI state in WebKitGTK localStorage (SQLite ItemTable, key TEXT,
+// value BLOB of UTF-16 JSON). configure selects the Tiiny provider and local execution,
+// then marks onboarding complete. TIINY_INSTALL_DIR/frontend-baseline.json records
+// previous and applied values so restore preserves later user edits. Run only while
+// Cline is stopped.
 "use strict";
 
 const fs = require("node:fs");

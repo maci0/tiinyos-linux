@@ -16,7 +16,7 @@ release_root="$data_home/tiinyos/linux-agents/$name"
 if [ "$action" = install ]; then mkdir -p -- "$TIINY_INSTALL_DIR"; fi
 if [ -d "$TIINY_INSTALL_DIR" ]; then
   if [ "${TIINY_INSTALL_DIR%/*}" = "$release_root" ]; then
-    # All version directories for this launcher share one applications menu entry.
+    # All launcher versions share one applications menu entry.
     exec 7<"$release_root"
     flock -x 7
   fi

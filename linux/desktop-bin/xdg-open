@@ -1,5 +1,5 @@
 #!/bin/sh
-# Electron invokes xdg-open with TiinyOS's private profile. Hand off to the desktop.
+# Electron uses TiinyOS's private profile for xdg-open. Delegate to the desktop.
 set -eu
 restore() {
   if [ -n "$2" ]; then export "$1=$2"; else unset "$1"; fi

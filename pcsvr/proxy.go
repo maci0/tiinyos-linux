@@ -50,17 +50,13 @@ func localServiceAccess(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// proxyOrLocal sends every Tiiny name to the box at the address
-// discovery selected. The route has an empty address when
-// no box answers and is read on every request, so a box that appears
-// or changes link after start is followed without a restart.
+// proxyOrLocal forwards each Tiiny request to the box selected by discovery. An empty address means no
+// box answered. Plug-in and link changes take effect without restarting.
 //
-// The local catalog fills two gaps: a 404 from the box on a path the
-// catalog implements (routes this firmware does not serve), and, for
-// the catalog names, no box at all. Sign-in, unlock and model names
-// (deviceName) are never answered locally: the box's own state, such
-// as a locked data volume after power-up, has to reach the app.
-// Requests without a Tiiny name (the PC service routes) stay local.
+// The local catalog answers a box 404 on a path it implements, or a catalog name when no
+// box is present. Sign-in, unlock and model names (deviceName) always use the box's
+// state, including a data volume locked after power-up. Requests without a Tiiny name
+// (PC service routes) stay local.
 func proxyOrLocal(pcService http.Handler, catalog *http.ServeMux, device func() deviceRoute, transport http.RoundTripper) http.Handler {
 	proxy := deviceProxy(catalog, transport)
 	cache := &boxCache{
@@ -193,11 +189,10 @@ func legacyStoreMetadata(r *http.Request) bool {
 	return isStoreMetadata(r) || (r.Method == http.MethodGet && r.Host == "api.tiiny" && r.URL.Path == "/api/v1/apps")
 }
 
-// deviceProxy forwards a request whose URL already names the box.
-// FlushInterval -1 writes every chunk at once, so streamed chat
-// completions reach the UI token by token. Websocket upgrades are
-// passed through by ReverseProxy. Every non-2xx box reply and every
-// local answer is logged with method, host and path.
+// deviceProxy forwards requests whose URL names the box. FlushInterval -1 flushes each
+// chunk so streamed chat reaches the UI token by token. ReverseProxy forwards WebSocket
+// upgrades. Log method, host and path for every non-2xx box reply and every local
+// answer.
 func deviceProxy(local *http.ServeMux, transport http.RoundTripper) *httputil.ReverseProxy {
 	var proxy *httputil.ReverseProxy
 	proxy = &httputil.ReverseProxy{

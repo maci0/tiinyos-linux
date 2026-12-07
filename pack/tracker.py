@@ -49,8 +49,8 @@ def main():
         if row.get("removed") and row.get("source") == "package":
             row["removed"] = False
     for path, row in paths.items():
-        # A Linux handler that the app bundle does not spell stays.
-        # A path that came from an earlier package and is absent now is removed.
+        # Keep Linux handlers absent from the app bundle. Remove paths from earlier
+        # packages missing in the current package.
         if (
             path not in seen
             and row.get("source") == "package"

@@ -8,10 +8,8 @@ import (
 	"time"
 )
 
-// The device firmware on port 80 does not serve the agent catalog, the
-// upgrade version API, or the NPU status socket. The app waits out each
-// of those and logs a failure. These handlers answer the shapes the
-// app already accepts, so the waits stop.
+// Port 80 firmware lacks the agent catalog, upgrade version API and NPU status socket.
+// Return shapes the app accepts to avoid its timeout and failure log for each.
 func registerCompat(mux *http.ServeMux) {
 	emptyApps := func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"app": []any{}, "categories": []any{}, "carousel": []any{}})
@@ -52,17 +50,14 @@ func registerCompat(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/v1/mcp/servers", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, []any{})
 	})
-	// DashboardPage fetches these two and throws when the status is not
-	// 200. week_usage is an object keyed by date. Each date maps model
-	// names to objects with total_tokens. app_week_usage is parsed as
-	// JSON and may be empty.
+	// DashboardPage requires HTTP 200 on both routes. week_usage maps dates to model names
+	// to objects with total_tokens. app_week_usage accepts empty JSON data.
 	mux.HandleFunc("GET /api/v1/statistics/week_usage", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{})
 	})
 	mux.HandleFunc("GET /api/v1/statistics/app_week_usage", func(w http.ResponseWriter, r *http.Request) {
-		// DashboardPage reads this as an object keyed by app id.
-		// Each value has models and total_tokens. An empty object
-		// has nothing to draw. A list makes Object.entries throw.
+		// DashboardPage expects an object keyed by app id with models and total_tokens per
+		// value. An empty object draws nothing. A list makes Object.entries throw.
 		writeJSON(w, map[string]any{})
 	})
 	mux.HandleFunc("GET /api/v1/models/running/ws", runningModels)

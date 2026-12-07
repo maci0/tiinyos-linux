@@ -10,7 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-// The schema has required nullable fields. A missing field is different from null.
+// Required nullable fields distinguish missing from null.
 type bridgeFields map[string]any
 
 // Schema 3 uses exact field names and rejects duplicate keys at every depth.

@@ -1,9 +1,9 @@
-// Adapter for the desktop catalog component shipped in TiinyOS 1.1.2.
+// Adapt the TiinyOS 1.1.2 desktop catalog component.
 const fs = require("node:fs");
 const path = require("node:path");
 const {createHash} = require("node:crypto");
 
-// The desktop protocol serves these packaged rasters through its regular /assets/ route.
+// The desktop protocol serves bundled rasters under /assets/.
 function bundledAssetPath(reference) {
   const match = /^\/assets\/tiiny-linux-([a-z0-9-]+)\.(png|webp)$/.exec(reference);
   if (match) return path.join(__dirname, match[2] === "png" ? "agent-icons" : "agent-previews", match[1] + "." + match[2]);
@@ -35,7 +35,7 @@ function adaptStoreArtwork(source, catalog) {
     }
   }
   const assets = [...references].map(ref => [ref, catalogArtwork(ref)]).filter(([,asset]) => asset);
-  // The normal image lease replaces the placeholder as soon as the original is ready.
+  // The image lease replaces the placeholder when the original is ready.
   const render = '):a?(0,l.jsx)(`span`,{"aria-hidden":`true`,className:`agent-artwork-fallback`';
   const open = 'disabled:!r,"aria-label":a.text(`openScreenshot`,{n:_+1})';
   if (source.split(render).length !== 2 || source.split(open).length !== 2) throw Error("Unrecognized TiinyOS catalog artwork");
@@ -114,7 +114,7 @@ function LinuxStoreIcon({app, ...props}) {
   return X.jsx(G, {...props, fallback:undefined, placeholder:bundled});
 }
 
-// Runs in the renderer. Prefer the live listing whenever Tiiny supports it on Linux.
+// In the renderer, prefer a live listing that supports Linux.
 function mergeLinuxAgents(apps, visible, releases, inventory, downloads, nativeOffer) {
   // Keep each publisher slot when its Linux launcher supplies the visible card.
   const result = apps.map(app => app.platforms.some(p => p.name === "web") || !visible || visible(app) ? app : null);
@@ -147,7 +147,7 @@ function mergeLinuxAgents(apps, visible, releases, inventory, downloads, nativeO
       continue;
     }
     if (result[index] && !managed) {
-      // The published Craft Anything wordmark is cropped by the square Store tile.
+      // The square Store tile crops the published Craft Anything wordmark.
       if (release.linuxAgent === "craft-anything") result[index] = {...match, linuxIcon:release.linuxIcon};
       continue;
     }
@@ -210,7 +210,7 @@ function adaptStore(source, releases, promotions = []) {
         W.text("serviceUnavailable"),X.jsx(s,{variant:"secondary",onClick:v.refresh,children:"Retry"})]}):(0,X.jsx)(O,{})`],
     ["(0,X.jsx)(`span`,{children:W.text(`serviceHelp`)})", "(0,X.jsx)(`span`,{children:W.text(`serviceHelp`)}),t===`desktop`&&X.jsx(s,{variant:'secondary',onClick:v.refresh,children:'Retry'})"],
     ["ref:F,hidden:q,inert:q,children:[y.catalog?", "ref:F,hidden:q,inert:q,children:[y.catalog||V.length?"],
-    // The desktop can refresh a device catalog for 30 seconds while the displayed cards are fully usable.
+    // Device catalog refresh can take 30 seconds. Displayed cards remain usable.
     ["y.pending&&y.catalog&&", "t!==`desktop`&&y.pending&&y.catalog&&"],
     ["o?.community?.(H)", "(!H.linuxAgent||H.catalogBacked)&&o?.community?.(H)"],
     ["catalogCount:e.catalogLikes,icon:o", "catalogCount:e.catalogLikes,local:!!e.linuxAgent,icon:o"],
@@ -250,7 +250,7 @@ function isTerminalAgent(key) {
   return ["opencode", "pi", "oh-my-pi", "tradingagents", "memmy"].includes(key);
 }
 
-// curl's bar uses carriage returns and can split a line across pipe reads.
+// curl separates progress lines with carriage returns. Pipe reads can split a line.
 function trackLinuxDownload(stream, publish, resumeProgress) {
   let partial = "", status, phase, awaitingResumeProgress = false;
   let lastPercent = resumeProgress;
@@ -339,7 +339,7 @@ function superviseLinuxDownload(child, publish, resumeProgress) {
   };
 }
 
-// At most one recent transfer per locally supported agent, for this desktop session.
+// Keep at most one recent transfer per locally supported agent per desktop session.
 function createLinuxDownloads(publish) {
   const tasks = new Map();
   let revision = 0;
@@ -382,7 +382,7 @@ function linuxPreviousPull(task, status) {
         before.serviceId !== status.serviceId || before.version !== status.version) return false;
     if (["completed","cancelled","failed","error"].includes(status.status)) return true;
   }
-  // Allow for the device and PC clocks when age is the only evidence.
+  // Allow clock skew when age alone identifies a previous pull.
   return updated < task.view.createdAt - 5 * 60 * 1000;
 }
 
@@ -788,7 +788,8 @@ function adaptWebDownloads(source) {
         if (checkingNewGet && [400, 401, 403, 404, 422, 429].includes(result.httpStatus)) return "get-rejected";
         if (checkingNewGet && ["timeout", "network", "stream-interrupted", "invalid-response"].includes(result.error)) return "start-unconfirmed";
         if (action === "resume" && !updateId) {`],
-    // A versionless completion can still be the previous install. Confirm on a later inventory poll.
+    // Versionless completion may belong to the previous install. Confirm on a later
+    // inventory poll.
     ['task.checkpoint = void 0;\n\t\t\tpublishInstalled(active, task, instance);',
       `if (task.legacyCompletion?.checkpoint !== checkpoint) {
             task.legacyCompletion = {checkpoint, observedAt:Date.now()};
@@ -1234,7 +1235,7 @@ function adaptSidebar(source) {
     ['function qw({entries:e,inventory:t=', 'function qw({entries:e,linuxInventoryFailed,inventory:t='],
     ['L&&t===`ready`&&!e.length&&d&&', 'L&&!R&&linuxInventoryFailed&&!e.length&&(0,Y.jsx)(`button`,{type:`button`,className:`workspace-nav-row my-agents-browse`,onClick:()=>window.dispatchEvent(new Event("tiiny-linux-inventory-changed")),children:Uw.text(`retry`)}),L&&t===`ready`&&!e.length&&d&&'],
     ['Uw=y({sidebar:`Sidebar`','Uw=y({retry:`Retry`,sidebar:`Sidebar`'],
-    // The device inventory and the Get reply can reach the renderer in either order.
+    // Inventory and Get replies can arrive in either order.
     ['function g(e){u=e;let t=e.snapshot;', `function g(e){
       const feedback=e.feedback, snapshot=e.snapshot;
       if(feedback?.catalogId && snapshot && snapshot.inventoryStatus!=="denied"){

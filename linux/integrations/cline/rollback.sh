@@ -1,5 +1,5 @@
 #!/bin/sh
-# Undoes a failed install or update's settings changes.
+# Revert settings changed by a failed install or update.
 set -eu
 . "$(dirname "$0")/cline.sh"
 stop_cline

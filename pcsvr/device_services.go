@@ -47,8 +47,8 @@ var deviceServiceHosts = map[string]string{
 
 type controlCenterProbeKey struct{}
 
-// Each browser app gets its own origin so its documents and cookies stay
-// separate from local PC service pages and other devices' apps.
+// Per-app browser origins isolate documents and cookies from local PC service pages and
+// other devices' apps.
 func agentOriginHost(device, id string) string {
 	digest := sha256.Sum256([]byte(device + "\x00" + id))
 	return "agent-" + hex.EncodeToString(digest[:16]) + ".localhost"
@@ -152,8 +152,8 @@ func deviceRequestClass(r *http.Request) proxyClass {
 
 func (s *state) registerDeviceServices(mux *http.ServeMux, transport *deviceTransport) http.HandlerFunc {
 	port := transport.port
-	// Browsers request /assets and /api from the page's origin. Remember the
-	// canonical mount only after a request on that origin passes the device check.
+	// Browsers fetch /assets and /api from the page origin. Remember its canonical mount
+	// only after a request there passes the device check.
 	var originsMu sync.Mutex
 	mounts := make(map[string]string)
 	proxy := &httputil.ReverseProxy{

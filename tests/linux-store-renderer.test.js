@@ -1012,7 +1012,7 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
     const url = new URL(req.url, "http://localhost");
     const file = url.pathname.slice(1);
     const platform = url.searchParams.get("platform");
-    // Keep --dump-dom waiting for the real renderer and image decoder to finish.
+    // Keep --dump-dom waiting for the renderer and image decoder to finish.
     if (finished.has(platform) && file === "wait") {
       finished.get(platform).promise.then(() => res.writeHead(204).end());
       return;

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Stops Cline, puts the user's own provider and UI settings back, and
-# removes the app and its menu entry.
+# Stop Cline, restore the user's provider and UI settings, and remove the app and menu
+# entry.
 set -eu
 . "$(dirname "$0")/cline.sh"
 stop_cline

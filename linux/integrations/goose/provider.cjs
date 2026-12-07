@@ -16,7 +16,7 @@ function prepareGoose(env, connection) {
   if (settings?.externalGoosed?.enabled && settings.externalGoosed.url)
     throw Error("Goose is using an external backend. Select its local backend before opening it with Tiiny.");
 
-  // A second Goose process forwards Open to its existing window without forwarding the environment.
+  // A second Goose process forwards Open to its existing window without the environment.
   const marker = "--tiiny-model-connection=" + createHash("sha256")
     .update(connection.endpoint).update("\0").update(connection.apiKey).digest("hex");
   const owner = optional(() => fs.readlinkSync(path.join(profile, "SingletonLock")));

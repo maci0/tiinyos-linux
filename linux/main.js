@@ -1,9 +1,7 @@
 // Electron entry for the packaged TiinyOS bundle on Linux.
 //
-// The bundle's main process reads process.resourcesPath for app.asar
-// and for resources/pcsvr/linux/pcsvr. A stock Electron binary has its
-// own resourcesPath, so this entry points it at a directory that holds
-// the extracted asar plus the Linux pcsvr before the bundle loads.
+// The main process reads process.resourcesPath for app.asar and resources/pcsvr/linux/pcsvr.
+// Before loading the bundle, point stock Electron's resourcesPath at their directory.
 "use strict";
 
 const dns = require("node:dns");
@@ -14,15 +12,11 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { app, dialog, ipcMain, session } = require("electron");
 
-// The UI calls http://api.tiiny and the other names below from the main
-// process through Node and from the renderer through Chromium. The
-// system resolver knows none of them. Every name resolves to this
-// machine and is sent to the shared pcsvr port (TIINY_CATALOG_PORT)
-// with its hostname kept.
-// pcsvr forwards them to the box at the address discovery currently
-// reports (USB first, then Wi-Fi), so a box plugged in or moved after
-// launch needs no restart, and answers locally only where the box has
-// no route (proxyOrLocal in pcsvr/proxy.go).
+// The UI calls http://api.tiiny and the other names below through Node in main and
+// Chromium in the renderer. The system resolver knows none. Route each to local pcsvr
+// (TIINY_CATALOG_PORT), preserving the hostname. proxyOrLocal in pcsvr/proxy.go follows
+// the discovered box address (USB first, then Wi-Fi) without restarting after plug-in or
+// a move. It answers locally only for missing box routes.
 const TIINY_NAMES = new Set([
   "api.tiiny",
   "kb.api.tiiny",
@@ -43,10 +37,9 @@ if (!catalogPort) {
   process.exit(1);
 }
 
-// --host-rules rewrites host and port where Chromium opens the socket,
-// websockets included, and keeps the Host header. --host-resolver-rules
-// would drop the port, and webRequest redirects do not apply to a
-// websocket handshake.
+// --host-rules rewrites host and port at Chromium socket creation, preserving the Host
+// header even for websockets. --host-resolver-rules drops the port. webRequest redirects
+// cannot affect websocket handshakes.
 app.commandLine.appendSwitch(
   "host-rules",
   [...TIINY_NAMES].map((name) => `MAP ${name} ${LOOPBACK}:${catalogPort}`).join(", "),
@@ -69,10 +62,9 @@ dns.lookup = function (hostname, options, callback) {
 };
 
 // Every main-process client ends in net.connect or net.createConnection:
-// Node's fetch and WebSocket, the undici copy bundled in the app, the
-// ws package, and http.Agent (which keeps its own reference, so it is
-// pointed at the patched function). dns.lookup above supplies the
-// address; the port is set here. The request keeps its Host header.
+// Node fetch and WebSocket, bundled undici, ws, and http.Agent (redirect its cached
+// reference to the patched function). dns.lookup supplies the address. Set the port here
+// and preserve Host.
 function toCatalog(options) {
   if (options && typeof options === "object" && TIINY_NAMES.has(options.host) && String(options.port) !== catalogPort) {
     return { ...options, port: Number(catalogPort) };
@@ -88,9 +80,8 @@ for (const name of ["connect", "createConnection"]) {
 }
 http.Agent.prototype.createConnection = net.createConnection;
 
-// Must run before app ready. Chromium otherwise creates shared-memory
-// files in /dev/shm, which is not writable in every session, and the
-// GPU and network processes abort.
+// Run before app ready: unwritable /dev/shm makes Chromium GPU and network processes
+// abort when creating shared-memory files.
 app.commandLine.appendSwitch("disable-dev-shm-usage");
 app.commandLine.appendSwitch("no-sandbox");
 app.commandLine.appendSwitch(
@@ -98,10 +89,9 @@ app.commandLine.appendSwitch(
   process.env.ELECTRON_OZONE_PLATFORM_HINT === "wayland" ? "wayland" : "x11",
 );
 
-// Chromium keeps only the last value of a repeated switch. The bundle
-// appends enable-features twice on Wayland, and the second call drops
-// GlobalShortcutsPortal, so its global shortcuts never register. Merge
-// repeated feature lists instead.
+// Chromium keeps the last repeated switch. On Wayland, the bundle's second
+// enable-features drops GlobalShortcutsPortal, preventing global shortcut registration.
+// Merge repeated feature lists.
 const FEATURE_SWITCHES = new Set(["enable-features", "disable-features"]);
 const features = new Map();
 const appendSwitch = app.commandLine.appendSwitch.bind(app.commandLine);
@@ -118,25 +108,22 @@ app.commandLine.appendSwitch = (name, value) => {
   features.set(name, merged);
   return appendSwitch(name, [...merged].join(","));
 };
-// KWin advertises wp_color_manager_v1 but rejects the sRGB image
-// description Chromium asks for, and Chromium logs that for every
-// window. The app does no HDR or wide-gamut work.
+// KWin advertises wp_color_manager_v1 but rejects Chromium's sRGB image description,
+// logging an error per window. The app uses neither HDR nor wide gamut.
 app.commandLine.appendSwitch("disable-features", "WaylandWpColorManagerV1");
 
-// The launcher registers tiinyai:// with the desktop (a desktop entry
-// and the x-scheme-handler default). Electron's own registration runs
-// xdg-mime against the private XDG directories the launcher sets and
-// always fails, so report the launcher's result instead.
+// The launcher registers tiinyai:// via a desktop entry and x-scheme-handler default.
+// Electron's xdg-mime always fails under the launcher's private XDG directories. Report
+// the launcher's result.
 if (process.env.TIINY_PROTOCOL_REGISTERED === "1") {
   app.setAsDefaultProtocolClient = (protocol) => protocol === "tiinyai";
   app.isDefaultProtocolClient = (protocol) => protocol === "tiinyai";
 }
 
-// "Auto start" on Linux writes ~/.config/autostart/tiiny-ai.desktop with
-// Exec=app.getPath("exe"), which here is the bare Electron binary: at
-// login that starts Electron with no app. The launcher command starts
-// the whole stack. (APPIMAGE, the bundle's other source for Exec, would
-// also arm its AppImage updater, which deletes that file on install.)
+// Linux "Auto start" writes Exec=app.getPath("exe") to
+// ~/.config/autostart/tiiny-ai.desktop. Return the launcher so login starts the whole
+// stack instead of an empty Electron. Using APPIMAGE (the bundle's other Exec source)
+// would arm its AppImage updater, which deletes that file on install.
 const realGetPath = app.getPath.bind(app);
 app.getPath = (name) => (name === "exe" && process.env.TIINY_LAUNCH ? process.env.TIINY_LAUNCH : realGetPath(name));
 
@@ -146,10 +133,8 @@ process.noDeprecation = true;
 
 require("./preload.js");
 
-// The packaged bundle sets the name itself once it loads. userData is
-// set here so the first mkdir (it runs at load, before the bundle's
-// own setName) lands somewhere writable. XDG config is not writable
-// from every session that launches this.
+// The bundle sets its name after loading. Set userData before its load-time mkdir and
+// setName: some launching sessions cannot write XDG config.
 app.setName("TiinyOS");
 const dataHome =
   process.env.TIINY_DATA_DIR ||
@@ -162,35 +147,29 @@ if (!asar) {
   process.exit(1);
 }
 
-// Running under a stock Electron looks unpackaged, so the bundle loads
-// renderer files from a directory that does not exist. Packaged mode
-// loads the renderer inside the asar. A stock Electron reports
-// its own version, which the bundle rejects, so the version is the one
-// in the installed app's package.json.
+// Stock Electron appears unpackaged, so the bundle looks in a nonexistent renderer
+// directory. Packaged mode reads the asar renderer. Use the installed package.json
+// version because the bundle rejects Electron's version.
 const { main: appMain, version: appVersion } = require(path.join(asar, "package.json"));
 Object.defineProperty(app, "isPackaged", { get: () => true });
 app.setVersion(appVersion);
 app.getVersion = () => appVersion;
 app.getAppPath = () => asar;
 
-// Agent integrations. A store script bundle (under
-// ~/.tiinyai/desktop-agents/<app>/bundle) names its scripts per platform
-// ({darwin, win32}) or, in a macOS-only bundle that pcsvr offers on Linux
-// (see pcsvr/linuxstore.go), as plain names; the app runs the one for
-// process.platform with /bin/sh. When the app reads a bundle manifest,
-// this launcher's integrations/common/ and integrations/<app>/ are copied
-// into the bundle as linux/ (the scripts call each other there). A script
-// that folder has replaces the bundle's; otherwise a darwin shell script
-// is used as is.
+// Under ~/.tiinyai/desktop-agents/<app>/bundle, manifests name scripts by platform
+// ({darwin, win32}) or as plain names for macOS-only bundles offered on Linux
+// (pcsvr/linuxstore.go). The app runs the process.platform script with /bin/sh. On
+// manifest read, copy integrations/common/ and integrations/<app>/ into the bundle's
+// linux/ so scripts can call each other. Prefer its replacement script, otherwise use
+// the unchanged darwin shell script.
 const AGENT_MANIFEST = /\/\.tiinyai\/desktop-agents\/([^/]+)\/bundle\/(?:[^/]+\/)?manifest\.json$/;
 const INTEGRATIONS = path.join(__dirname, "integrations");
 // Integration scripts that unpack a .deb use the launcher's 7-Zip.
 process.env.TIINY_7ZZ = path.join(__dirname, "7zz");
 
-// The app runs with private XDG directories (tiinyos.sh); integration
-// scripts, and the tools they configure and start, get the user's own
-// (TIINY_USER_XDG_*, unset when the user had none). The app's runner
-// starts each script as /bin/sh <bundle script>.
+// tiinyos.sh isolates the app's XDG directories. Give integration scripts and the tools
+// they configure and start the user's TIINY_USER_XDG_* values, unset if originally
+// unset. The app invokes /bin/sh <bundle script>.
 const childProcess = require("node:child_process");
 function agentEnvironment(base) {
   const env = { ...base };
@@ -710,11 +689,9 @@ extensions[".js"] = function (module, file) {
 };
 try { require(vendorMain); } finally { extensions[".js"] = loadJS; }
 
-// Setup prompts. pcsvr reports what it could not set up without admin
-// rights: a Tiiny USB link (/pcsvr/usb-link) and the API names other
-// programs use (/pcsvr/api-names). Each prompt explains that first, and
-// only its primary button runs pcsvr's setup, which raises the desktop's
-// polkit password prompt; the password never passes through this app.
+// pcsvr reports USB links (/pcsvr/usb-link) and external API names (/pcsvr/api-names)
+// requiring admin setup. Each prompt explains the need. Only its primary button runs
+// pcsvr setup and opens the desktop polkit prompt. The app never handles the password.
 const { BrowserWindow } = require("electron");
 const PC_SERVICE = "http://127.0.0.1:60000";
 const SETUP_POLL_MS = 3000;
@@ -761,9 +738,8 @@ async function setUpAPINames() {
   return result.state === "configured" ? waitForAPINames() : result;
 }
 
-// offerAPINames opens the prompt once per run, never after "Don't ask
-// again" (remembered in apiNamesDismissed). Without force it waits for a
-// connected box.
+// offerAPINames prompts once per run unless apiNamesDismissed records "Don't ask again".
+// Without force, wait for a connected box.
 async function offerAPINames(force) {
   if (setupWindow || apiNamesOffered || fs.existsSync(apiNamesDismissed)) {
     return;
@@ -777,8 +753,8 @@ async function offerAPINames(force) {
   } catch {
     return;
   }
-  // needs_update: the /etc/hosts block points at an address the box
-  // no longer has (it moved between USB and Wi-Fi).
+  // needs_update: after a USB/Wi-Fi move, /etc/hosts still points to the box's previous
+  // address.
   const mode = { needs_admin: "api", needs_update: "api-update" }[status.state];
   if (mode) {
     apiNamesOffered = true;
@@ -857,8 +833,8 @@ function openSetup(mode, run, onNever = () => {}) {
   });
 }
 
-// The app's API Key page lists the API names; visiting it offers the
-// setup again after "Not now" (not after "Don't ask again").
+// Visiting the API Key page, which lists the API names, offers setup again after "Not
+// now" but never after "Don't ask again".
 app.on("web-contents-created", (_event, contents) => {
   contents.on("did-navigate-in-page", (_e, url) => {
     if (url.includes(API_KEY_ROUTE)) {

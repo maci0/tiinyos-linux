@@ -8,10 +8,9 @@ import (
 	"strings"
 )
 
-// serveDNS answers A queries for the tiiny.local zone from the selected
-// device address. TiinyOS calls http://api.tiiny and the other *.tiiny
-// names; the system resolver has to be pointed at this listener (see
-// the launcher) or those names never reach the device.
+// serveDNS answers A queries for tiiny.local with the selected device address. TiinyOS
+// calls http://api.tiiny and other *.tiiny names. Point the system resolver at this
+// listener (see launcher) or requests never reach the device.
 func serveDNS(ctx context.Context, cfg config, s *state) {
 	pc, err := listenRetry(func() (net.PacketConn, error) {
 		return net.ListenPacket("udp4", cfg.dnsAddress())
@@ -80,8 +79,7 @@ func answerDNS(req []byte, domain string, ttlSeconds uint32, address func(string
 	if qclass != 1 {
 		return nil
 	}
-	// A and ANY only. Anything else gets an empty NOERROR so the
-	// resolver does not wait out the timeout.
+	// Answer A and ANY only. Empty NOERROR for other types avoids resolver timeouts.
 	if qtype != 1 && qtype != 255 {
 		return dnsHeader(id, 0x8400, req[:off+4])
 	}

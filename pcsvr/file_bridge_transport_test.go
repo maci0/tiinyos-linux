@@ -121,7 +121,7 @@ func TestBridgeMountedTransfer(t *testing.T) {
 	ft, err := sftp.NewClient(client)
 	must(err)
 	defer ft.Close()
-	// Some clients finish inspecting the mount before they start the event subsystem.
+	// Some clients inspect the mount before starting the event subsystem.
 	early := make(chan error, 1)
 	go func() {
 		f, err := ft.Open(bridgeManifestPath)

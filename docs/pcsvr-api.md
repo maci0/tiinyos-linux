@@ -2,27 +2,25 @@
 
 ## TiinyOS 1.1.2
 
-The Windows x64 and macOS arm64 service binaries include the same PC-Svr
-OpenAPI document, version `2026.10.29`, from commit
-`76195131f27cd17c3073f09c3014e88be1196dbb`. Its
-`x-device-proxy-routes` table specifies 18 device services. Linux forwards
-all 18 through `/services/<service>/…` and
-`/device-proxy/v1/services/<service>/…`. The latter requires the selected
-device ID in `X-Device-Id`.
+The Windows x64 and macOS arm64 services embed the same PC-Svr OpenAPI document,
+version `2026.10.29`, from commit `76195131f27cd17c3073f09c3014e88be1196dbb`. Its
+`x-device-proxy-routes` table specifies 18 device services. Linux forwards all 18
+through `/services/<service>/…` and `/device-proxy/v1/services/<service>/…`. The
+versioned route requires the selected device ID in `X-Device-Id`.
 
 The Windows 1.1.2 service advertises `agent-model-grants-v1` through
-`GET /status`. Linux publishes the same capability for its scoped agent
-model gateway. Control Center browser requests can send `Last-Event-ID`
-when reconnecting to the status stream. File Bridge uses a separate
-preflight with the request, runtime and pairing ID headers.
+`GET /status`. Linux advertises it for its scoped agent model gateway. Control
+Center browser requests can send `Last-Event-ID` when reconnecting to the status
+stream. File Bridge uses a separate preflight with the request, runtime and
+pairing ID headers.
 
-Linux advertises the Presenton and title-model routes, HTTP, SSE,
-WebSocket and streaming upload in the `api_capabilities` field of `GET /status`. These are
-properties of the PC proxy. Each device reports its own service availability.
-On device selection the shipped 1.1.2 desktop reads both `/version` and
-`/status`. Its “Update Tiiny PC Service to connect to your device” branch
-checks for `device-proxy-v1` and `service-paths-v1` in the status response.
-The installed Linux service advertises both.
+Linux advertises the Presenton and title-model routes, HTTP, SSE, WebSocket and
+streaming upload in the `api_capabilities` field of `GET /status`. These describe
+the PC proxy. Each device reports its own service availability. On device
+selection the shipped 1.1.2 desktop reads both `/version` and `/status`. Its
+“Update Tiiny PC Service to connect to your device” branch checks for
+`device-proxy-v1` and `service-paths-v1` in the status response. The installed
+Linux service advertises both.
 
 The Apple Silicon installer ships service build `1.0.91.20261204`.
 Its Mach-O build metadata identifies revision
@@ -31,57 +29,54 @@ embedded contract revision. The service binary's SHA-256 is
 `3072c45880b6c2d0baa4e089d79ce0d11aedab560b428568f7cc2e4d9e46efa7`.
 [TiinyOS 1.1.2 macOS installer](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
 
-The 1.1.2 desktop discovery client sends `{"event":"heartbeat"}` every
-five seconds and gives the service 30 seconds to produce a fresh
-observation. Linux answers immediately with a timestamped heartbeat.
-A JSON ping receives a pong. The initial WebSocket snapshot uses the
-same device list as HTTP, including the USB and network view count.
+The 1.1.2 desktop discovery client sends `{"event":"heartbeat"}` every five
+seconds and allows 30 seconds for a fresh observation. Linux answers immediately
+with a timestamped heartbeat. A JSON ping receives a pong. The initial WebSocket
+snapshot uses the same device list as HTTP, including the USB and network view
+count.
 
-The macOS `pcsvr/internal/deviceproxy.classify` function at
-`0x10069af80` classifies upstream paths after removal of the service
-prefix. The Linux service uses the shipped limits of 128 ordinary
-requests, 64 streams, 16 transfers and 64 WebSockets. A full queue
-waits up to three seconds before returning `503 DEVICE_PROXY_BUSY`.
-The ordinary request timeout is 310 seconds. For example, a binary
-upload occupies a transfer slot, while a download status poll can
-use an ordinary slot. A Go integration test fills the transfer pool
-and checks that the status poll still reaches the upstream service.
+The macOS `pcsvr/internal/deviceproxy.classify` function at `0x10069af80`
+classifies upstream paths after stripping the service prefix. The Linux service
+uses the shipped limits of 128 ordinary requests, 64 streams, 16 transfers and 64
+WebSockets. A full queue waits up to three seconds before returning
+`503 DEVICE_PROXY_BUSY`. The ordinary request timeout is 310 seconds. A binary
+upload occupies a transfer slot. A download status poll can use an ordinary slot.
+A Go integration test fills the transfer pool and checks that the status poll
+still reaches the upstream service.
 
-Both the desktop API and legacy Tiiny hostnames use the same selected
-device. If the first connection fails to dial, Linux checks the alternate
-interface's device ID through discovery before forwarding the request.
-An HTTP error or a connection lost after the request starts ends the
-operation. After an unsent dial failure, Linux prefers a verified alternate
-for 5, 10, 20, 40 and then 60 seconds on successive failures. A completed
-HTTP exchange clears that address's failure count. A successful USB response
-keeps the verified USB route preferred for five seconds. The guarded proxy,
-legacy hostnames and model gateway share route health for the selected device.
-An explicit interface preference survives temporary link loss.
-LAN discovery uses the IPv4 source address of a recent device reply even if
-the device still advertises its previous DHCP address. USB discovery preserves
-that observation until its original expiry.
-The discovery WebSocket reports the effective interface when the service
-switches between USB and LAN. It announces the new selection before the
-old interface disappears from the desktop list. The 1.1.2 desktop discovery
-controller followed both handoffs and returned to its preferred interface
-over one WebSocket in a simulated two-link test.
+The desktop API and legacy Tiiny hostnames share the selected device. If the first
+connection fails to dial, Linux checks the alternate interface's device ID through
+discovery before forwarding the request. An HTTP error or a connection lost after
+the request starts ends the operation. After an unsent dial failure, Linux prefers
+a verified alternate for 5, 10, 20, 40 and then 60 seconds on successive failures.
+A completed HTTP exchange clears that address's failure count. A successful USB
+response keeps the verified USB route preferred for five seconds. The guarded
+proxy, legacy hostnames and model gateway share route health for the selected
+device. An explicit interface preference survives temporary link loss. LAN
+discovery uses the IPv4 source address of a recent device reply even if the device
+still advertises its previous DHCP address. USB discovery preserves that
+observation until its original expiry. The discovery WebSocket reports the
+effective interface when the service switches between USB and LAN. It announces
+the new selection before the old interface disappears from the desktop list. The
+1.1.2 desktop discovery controller followed both handoffs and returned to its
+preferred interface over one WebSocket in a simulated two-link test.
 
-Linux serves the release's interactive Swagger UI at `GET /docs`.
-The host contract at `/docs/openapi` describes 375 paths, and the device
-contract at `/docs/box-openapi` describes 348. `/docs/swagger` is the
-host's Swagger 2.0 export. The three documents in the 1.1.2 macOS and
-Windows service binaries are byte-identical. They describe the vendor
-API, including features the Linux service still needs to implement.
+Linux serves the release's interactive Swagger UI at `GET /docs`. The host
+contract at `/docs/openapi` describes 375 paths, and the device contract at
+`/docs/box-openapi` describes 348. `/docs/swagger` is the host's Swagger 2.0
+export. All three documents match byte for byte across the 1.1.2 macOS and Windows
+services. They describe the vendor API, including features the Linux service still
+needs to implement.
 
 The 1.1.2 host contract documents HTTP 200 for OPTIONS on `/docs`,
 `/docs/swagger`, `/docs/openapi` and `/docs/box-openapi`. Linux handles
 these requests locally before loading the contract files. All four returned
 200 to the local Control Center origin on the installed service.
 
-New installs extract the contracts from the official package. Existing
-1.1.2 installs recover them on the first docs request using the installer
-hash in the installed manifest. Subsequent visits use local copies of the
-documents, stylesheet and JavaScript. Desktop startup does not fetch docs.
+New installs extract the contracts from the official package. Existing 1.1.2
+installs recover them on the first docs request using the installer hash in the
+installed manifest. Later visits use local documents, stylesheet and JavaScript.
+Desktop startup does not fetch docs.
 
 The separate PC Service Control Center on port 60001 uses a Go-embedded
 `static/index.html`, `app.js`, `styles.css` and two favicons. The page
@@ -100,29 +95,28 @@ Linux supports the File Bridge workspace registry through
 `POST /file_bridge/update_workspace` and `DELETE /file_bridge/workspaces`.
 It persists names, modes, device bindings and stable virtual paths in the
 private profile. Registration and re-enabling use the selected device.
-Revocation and removal also work while the device is offline. Removing a
-registration leaves the original directory and its contents in place.
+Revocation and removal also work offline. Removing a registration preserves the original
+directory and its contents.
 
 The Linux service records workspace additions, updates and deletions in
-`$TIINY_DATA_DIR/audit/file_bridge.jsonl`. The macOS 1.1.2 logger
-(`0x1007161d0`) and a matching Windows fixture established the JSONL
-format. A deletion has operation `workspaces`. Each record includes a UTC
-timestamp, request ID, source, workspace ID and result code. Rejected edits
-are recorded too. Paths, names and account keys are excluded. A storage
-failure appears in the File Bridge status warnings with code 56004. The next
-successful record reports how many records were dropped. Linux rotates the
-private log at 8 MiB or one hour and prunes archives after seven days or when
-the total exceeds 64 MiB.
+`$TIINY_DATA_DIR/audit/file_bridge.jsonl`. The macOS 1.1.2 logger (`0x1007161d0`)
+and a matching Windows fixture established the JSONL format. A deletion has
+operation `workspaces`. Each record, including a rejected edit, contains a UTC
+timestamp, request ID, source, workspace ID and result code. Paths, names and
+account keys are excluded. A storage failure appears in the File Bridge status
+warnings with code 56004. The next successful record reports how many records were
+dropped. Linux rotates the private log at 8 MiB or one hour and prunes archives
+after seven days or when the total exceeds 64 MiB.
 
-For SFTP, Linux records file opens, reads, writes, directory listings and
-file commands with the device and SSH session identifiers. The virtual path
-is represented by its SHA-256 digest. Read and write entries carry a byte
-count. The Windows 1.1.2 fixture recorded a directory listing as `unknown`,
-a successful upload as `open` and `write`, and a rejected read-only upload
-as `open` with `result: denied` and SFTP error code 3. An isolated OpenSSH
-comparison against the Linux executable matched the 13 writable-workspace
-and nine read-only-workspace records after normalizing generated identifiers,
-timestamps and durations. The uploaded and downloaded bytes matched.
+For SFTP, Linux records file opens, reads, writes, directory listings and file
+commands with the device and SSH session identifiers. Records identify the virtual
+path by SHA-256. Reads and writes include byte counts. The Windows 1.1.2 fixture
+recorded a directory listing as `unknown`, a successful upload as `open` and
+`write`, and a rejected read-only upload as `open` with `result: denied` and SFTP
+error code 3. An isolated OpenSSH comparison against the Linux executable matched
+the 13 writable-workspace and nine read-only-workspace records after normalizing
+generated identifiers, timestamps and durations. The uploaded and downloaded bytes
+matched.
 
 The macOS 1.1.2 service selects the default filename `file_bridge.json` at
 `0x100765ef4`. The shipped Windows service also created that filename on
@@ -131,16 +125,16 @@ revision sequence, workspace entries and verified device mappings.
 Linux stores it at `$TIINY_DATA_DIR/file_bridge.json`.
 
 When that file is absent, Linux reads the previous Linux
-`file-bridge/config.json`, then `file-bridge/workspaces.json` if needed.
-The first successful change writes the new filename and keeps the original
-files. A damaged higher-priority file reports a configuration error.
-The macOS field validator at `0x1006a4f80` requires a boolean `enabled`
-and checks the type of an optional `needs_confirmation`. Linux checks
-those fields before admitting a saved folder and rejects duplicate
-JSON keys, missing revision fields and ambiguous field names.
+`file-bridge/config.json`, then `file-bridge/workspaces.json` if needed. The first
+successful change writes the new file and preserves the originals. A damaged
+higher-priority file reports a configuration error. The macOS field validator at
+`0x1006a4f80` requires a boolean `enabled` and checks the type of an optional
+`needs_confirmation`. Linux checks those fields before admitting a saved folder
+and rejects duplicate JSON keys, missing revision fields and ambiguous field
+names.
 
-In an isolated Linux service run, the registry created by the Windows
-1.1.2 installer’s service loaded with its recorded revision. Replacing
+An isolated Linux service loaded the Windows 1.1.2 installer's service registry
+at its recorded revision. Replacing
 the sequence with JSON null produced a configuration error. Restoring
 the original bytes cleared the error on the next status read.
 
@@ -156,7 +150,7 @@ Linux validates the opened directory the same way and applies Linux path
 restrictions. Each management request needs its own Bearer header.
 Credentials are excluded from the workspace registry and its responses.
 
-Re-enabling a disabled workspace validates its registered directory again.
+Re-enabling a workspace revalidates its registered directory.
 A moved or disallowed directory returns 46001, and the previous revision
 remains available. An unknown workspace returns 46006, including when
 the device is offline.
@@ -165,7 +159,7 @@ The macOS service checks the encoded size of each device's complete
 `workspaces_updated` event at `0x1006a3d10`. It reserves 128 characters
 for each service version and the largest signed 64-bit sequence number.
 The transmitted workspace fields are ID, name, virtual path, mode and
-enabled. Local filesystem paths only appear in the PC's registry.
+enabled. Only the PC registry contains local filesystem paths.
 A Windows reference run with 1,136 registered directories and a Linux
 HTTP test accepted an event of 1,048,576 bytes. Adding one byte to a
 name returned 46001 and allowed a smaller edit on the next request.
@@ -177,11 +171,11 @@ disconnected SSH, unknown peer state and the saved config sequence.
 Each service process has a new runtime ID. A damaged registry reports a
 config error while preserving the file.
 
-In an isolated test, the Windows and Linux services both advanced the
-sequence to 1 on registration, 2 on a mode change and 3 on removal.
-Repeating the same edit or removal kept the sequence stable. On both services,
-`POST /file_bridge/disconnect` with an empty object and a Bearer header
-returns idle when no connection is running. Invalid JSON returns HTTP 400.
+In isolation, both Windows and Linux services advanced the sequence to 1 on
+registration, 2 on a mode change and 3 on removal. Repeating the same edit or
+removal kept the sequence stable. On both services, `POST /file_bridge/disconnect`
+with an empty object and a Bearer header returns idle when no connection is
+running. Invalid JSON returns HTTP 400.
 
 `POST /file_bridge/connect` accepts an empty JSON object and checks the
 selected device's Compose Manager at `GET /file_bridge/status`. The
@@ -197,14 +191,13 @@ Windows/Linux comparison, each service made at most three GETs, one second
 apart. HTTP 503 and an invalid schema each ended the request after one GET.
 Each Linux attempt has a ten-second timeout within the connection deadline.
 
-File Bridge records the discovery ID, device ID and serial in its private
-registry after validating the peer and preparing its host identity. Recording
-a mapping leaves existing workspace paths and their revision intact. The
-macOS mapping check starts at `0x1006a86d0`. The Windows and Linux services
-both accepted a changed display name for an existing mapping and returned
-46003 when the same discovery ID reported a different serial. Restoring the
-original identity allowed the next attempt to proceed. The Linux registry
-also accepts profiles written before device mappings were added.
+File Bridge records the discovery ID, device ID and serial in its private registry
+after validating the peer and preparing its host identity. Recording a mapping
+preserves existing workspace paths and their revision. The macOS mapping check
+starts at `0x1006a86d0`. The Windows and Linux services both accepted a changed
+display name for an existing mapping and returned 46003 when the same discovery ID
+reported a different serial. Restoring the original identity allowed the next
+attempt to proceed. Linux also accepts profiles predating device mappings.
 
 The macOS device-selection check at `0x1006a6908` rejects a discovery ID
 that equals an existing mapping's device ID but differs from its discovery
@@ -218,11 +211,10 @@ check at `0x10072fff0` accepts loopback, private IPs and IPv4 link-local
 addresses. With a public IPv4 source address, Windows and Linux both
 returned 56004 and left the device mapping empty.
 
-The macOS management dialer at `0x1006bdc00` binds subsequent requests to
-the first connection's local IP. Linux also pins that IP for the lifetime
-of a connect attempt. In a loopback test, the simulated device received
-all three status requests from the pinned address after dropping the first
-two connections.
+The macOS management dialer at `0x1006bdc00` binds subsequent requests to the
+first connection's local IP. Linux also pins that IP throughout each connect
+attempt. In a loopback test, the simulated device received all three status
+requests from the pinned address after dropping the first two connections.
 
 The macOS target validator at `0x100732730` looks up the captured device
 and route again. The host network revision at `0x100767cd0` is a SHA-256
@@ -274,18 +266,17 @@ each workspace's ID, name, virtual path, mode and enabled flag. The host's
 local path was absent. This exercised the Windows file server under Wine
 with a simulated mount report.
 
-With the 1.1.2 Windows service, an authenticated OpenSSH SFTP client read
-the manifest, uploaded and retrieved a fixture in a writable workspace,
-and removed it before opening an event channel. Linux also serves the
-saved workspace revision to the authenticated device during this interval.
-Read-only registrations still reject writes. On greeting, the device receives a `subscribed` frame
-followed by `workspaces_updated`. The host reports ready once the device
-acknowledges the revision and reports both an applied configuration and
-a ready mount. Management status is polled every five seconds. A report
-older than fifteen seconds is stale. When either service version changes,
-the macOS greeting handler at `0x1006ad7f0` persists the new version pair
-with sequence zero. Linux uses that revision for the manifest, events and
-Control Center status.
+With the 1.1.2 Windows service, an authenticated OpenSSH SFTP client read the
+manifest, uploaded and retrieved a fixture in a writable workspace, and removed it
+before opening an event channel. Linux also serves the saved workspace revision to
+the authenticated device during this interval. Read-only registrations still
+reject writes. On greeting, the device receives a `subscribed` frame followed by
+`workspaces_updated`. The host reports ready once the device acknowledges the
+revision and reports both an applied configuration and a ready mount. Management
+status polls run every five seconds. Reports older than fifteen seconds are stale.
+When either service version changes, the macOS greeting handler at `0x1006ad7f0`
+persists the new version pair with sequence zero. Linux uses that revision for the
+manifest, events and Control Center status.
 
 On a physical Tiiny running firmware 0.1.61, the device mounted a disposable
 read-only workspace, applied a name change while connected, and returned
@@ -387,17 +378,17 @@ the desktop settings cannot be applied. The packaged Linux desktop showed
 the selected provider and model in an isolated profile. Its bundled CLI used
 that profile to receive a reply from Qwen3.8-27B on the physical Tiiny.
 
-The disk-based Cline integration initializes the same WebKitGTK preferences
-during configuration, including on a fresh profile with no display. It
-records the model, execution target and onboarding values it applied.
-Rolling back an update restores the preferences from the start of that
-installation transaction. Uninstall restores the original values and keeps
-later user edits, including other model choices in the same preference.
+The disk-based Cline integration initializes the same WebKitGTK preferences during
+configuration, including on a fresh profile with no display. It records the model,
+execution target and onboarding values it applied. Update rollback restores
+preferences from the start of that installation transaction. Uninstall restores
+the original values and keeps later user edits, including other model choices in
+the same preference.
 
-The macOS 1.1.2 package contains PC Service build 1.0.91.20261204.
-Its agent model HTTP handler is at `0x100377490` and its grant manager
-is at `0x100377cd0` in the Apple Silicon binary. Linux implements the
-following behavior checked against the shipped Windows service.
+The macOS 1.1.2 package contains PC Service build 1.0.91.20261204. Its agent model
+HTTP handler is at `0x100377490` and its grant manager is at `0x100377cd0` in the
+Apple Silicon binary. Linux implements the behavior below, verified against the
+shipped Windows service.
 
 - `POST /agent-model/grants` takes an account Bearer credential and a JSON
   object containing `agentId`, `deviceId` and `local`. A successful response
@@ -469,14 +460,14 @@ health checks answered in about 10 ms. The device accepted a graceful reboot
 and reappeared over USB. The Linux desktop reader then returned 108 models in
 0.26 seconds and both Dashboard usage sections in 1.48 seconds.
 
-In a separate test through the running 1.1.2 Linux desktop, the Model Store
+In a separate live Linux desktop 1.1.2 test, the Model Store
 showed recommended models within 0.36 seconds of a sidebar click. Opening a
 model displayed its Information and Introduction sections. Dashboard showed
 device resources and the current week's token usage within 0.55 seconds.
 Selecting the previous week displayed its empty usage state. Returning to
 the current week restored the populated agent usage table.
 
-A Model Store page that joins a startup prefetch shares its result. The
+Model Store shares the result of any startup prefetch it joins. The
 prefetch retries a short transient gateway error once after 250 ms. A timeout,
 a slow failure or HTTP 504 ends the read and leaves Retry available.
 Reopening Model Store within five seconds of a successful catalog or category
@@ -518,19 +509,18 @@ from the previous week to the populated current week took 6 ms and sent
 zero statistics requests. Refresh then sent two requests and displayed the
 updated sections in 409 ms.
 
-The macOS 1.1.2 `SelectDevice` function at `0x1007790e0` trims the
-device ID and passes the requested `local` flag to
-`FindDiscoveredDeviceViewByID` at `0x10076b370`. In an isolated USB
-network, the packaged Windows service returned the advertised Wi-Fi address
-for a default selection. Its device list still contained only the USB view,
-and its effective route used USB. With no Wi-Fi address in discovery, the
-same request returned the USB address with `local: false`, and the effective
-route identified it as USB. Linux follows both cases. Clearing a selection
-leaves both selection fields empty until another selection is made.
-The Windows and Linux services matched on the selection replies and route
-fields for all 12 tested requests across these two simulated USB networks.
-The shipped 1.1.2 desktop selection code selected USB and released it on
-Linux while the box remained discoverable.
+The macOS 1.1.2 `SelectDevice` function at `0x1007790e0` trims the device ID and
+passes the requested `local` flag to `FindDiscoveredDeviceViewByID` at
+`0x10076b370`. In an isolated USB network, the packaged Windows service returned
+the advertised Wi-Fi address for a default selection. Its device list still
+contained only the USB view, and its effective route used USB. With no Wi-Fi
+address in discovery, the same request returned the USB address with
+`local: false`, and the effective route identified it as USB. Linux follows both
+cases. Clearing a selection empties both selection fields until the next
+selection. The Windows and Linux services matched on the selection replies and
+route fields for all 12 tested requests across these two simulated USB networks.
+The shipped 1.1.2 desktop selection code selected USB and released it on Linux
+while the box remained discoverable.
 
 TiinyOS 1.1.2 checks each discovery view's `endpoints` before using its
 `ipv4` fallback. The macOS service builds that list in `DirectEndpoints`
@@ -542,22 +532,20 @@ both the selected interface's discovery view and the effective device IP
 takes precedence. This covers a DHCP renewal when the older Wi-Fi
 address is still listed on the same subnet.
 
-Linux reports the list on HTTP and WebSocket discovery. A change to the
-addresses or their reachability emits `device_updated` for the affected
-views. The service checks LAN IPv4 against active local interface subnets,
-as the macOS `HostIPv4OnLink` function does at `0x1007371a0`. A matching
-subnet alone does not establish a TCP connection. Linux leaves advertised
-VPN addresses unverified and excludes link-local addresses from this list.
-An older object-shaped `preferred_endpoints` field is ignored while the
-rest of the discovery record is still used. On firmware 0.1.61 the
-shipped desktop chose the USB IPv4 address for a physical USB selection.
-The box also advertised Wi-Fi IPv4 on the PC's subnet. A direct check
+Linux reports the list on HTTP and WebSocket discovery. An address or reachability
+change emits `device_updated` for the affected views. The service checks LAN IPv4
+against active local interface subnets, as the macOS `HostIPv4OnLink` function
+does at `0x1007371a0`. A matching subnet alone does not establish a TCP
+connection. Linux leaves advertised VPN addresses unverified and excludes
+link-local addresses from this list. Linux ignores the older object-shaped
+`preferred_endpoints` field and uses the rest of the discovery record. On firmware
+0.1.61 the shipped desktop chose the USB IPv4 address for a physical USB
+selection. The box also advertised Wi-Fi IPv4 on the PC's subnet. A direct check
 returned `EHOSTUNREACH` and the Linux neighbor entry read `FAILED`.
 
-The Agent Store uses `agent-services.api.tiiny` on the device for both
-catalog and package requests. A cached catalog lets the client show
-listings during a cloud outage. Package installation still requires a
-successful device response.
+The Agent Store uses `agent-services.api.tiiny` on the device for both catalog and
+package requests. Cached listings remain visible during a cloud outage. Package
+installation still requires a successful device response.
 
 If the authenticated metadata request returns 404, 502, 503 or 504, the
 Linux service issues a separate anonymous request to the publisher's
@@ -593,14 +581,14 @@ Chromium test with TiinyOS 1.1.2, TiinySound appeared while another inventory
 was pending. Moving TiinySound above LearnHarness and hiding LearnHarness
 survived reloading the sidebar.
 
-If the local inventory read fails, the sidebar and Store keep the last
-confirmed installations. On a first-read failure the agent detail page and
-the empty sidebar offer Retry. Browse agents appears once the launcher and
-device inventories have both confirmed the list is empty. A successful scan
-also retires completed Downloads rows for removed or replaced installations.
+If the local inventory read fails, the sidebar and Store keep the last confirmed
+installations. On a first-read failure the agent detail page and the empty sidebar
+offer Retry. Browse agents appears once both launcher and device inventories
+confirm an empty list. A successful scan also retires completed Downloads rows for
+removed or replaced installations.
 
-On startup, My Agents lists installed browser agents as soon as the device
-inventory and saved transfer records have been read. TiinyOS checks pending
+At startup, My Agents lists installed browser agents as soon as it reads the
+device inventory and saved transfer records. TiinyOS checks pending
 transfers in the background. Opening an installed agent rechecks its device
 instance independently of other agents’ download status requests.
 
@@ -610,24 +598,23 @@ detail page if the agent is still listed. Reopening the Store can show
 that copy while a device refresh is pending. Identical listings send no
 update to the renderer.
 
-Launcher installs appear in the desktop's Downloads panel and on the
-agent detail page. Both use the same transfer ID and progress from the
-installer. Cancellation is available during the download and ends when
-verification begins. Pausing saves the transfer's ID and progress alongside
-its partial package and releases the installation lock. Normal desktop
-shutdown also pauses active launcher downloads. Before receiving package
-bytes, the launcher saves the transfer ID under the release lock. After a
-process crash, Downloads can restore the transfer as paused once that
-lock is free. The percentage can be unknown until the publisher responds
-to Resume. When a percentage was saved, it stays visible during the catalog
-check and the range request. If the publisher requires a fresh download, the
-progress ring resets to the beginning of that part. Resume checks the saved
-ID under the release lock and requests the remaining bytes. Cancel removes the saved transfer. Retrying creates a
-new ID, so an old Cancel action cannot stop the retry. The panel keeps the
-latest transfer for each local agent until TiinyOS exits. Installed entries
-in My Agents come from the installation inventory.
-While a launcher update is paused, the detail page can still open or
-uninstall the installed version. Uninstall also discards the paused update.
+Launcher installs appear in the desktop's Downloads panel and on the agent detail
+page. Both use the same transfer ID and progress from the installer. Downloads
+allow cancellation until verification begins. Pausing saves the transfer's ID and
+progress alongside its partial package and releases the installation lock. Normal
+desktop shutdown also pauses active launcher downloads. Before receiving package
+bytes, the launcher saves the transfer ID under the release lock. After a process
+crash, Downloads can restore the transfer as paused once that lock is free. The
+percentage can be unknown until the publisher responds to Resume. When a
+percentage was saved, it stays visible during the catalog check and the range
+request. If the publisher requires a fresh download, the progress ring resets to
+the beginning of that part. Resume checks the saved ID under the release lock and
+requests the remaining bytes. Cancel removes the saved transfer. Retrying creates
+a new ID, so an old Cancel action cannot stop the retry. The panel keeps the
+latest transfer for each local agent until TiinyOS exits. Installed entries in My
+Agents come from the installation inventory. While a launcher update is paused,
+the detail page can still open or uninstall the installed version. Uninstall also
+discards the paused update.
 
 In an isolated Linux profile, Tiiny Studio v0.7.3 paused at 6%, resumed,
 and passed the release checksum. Its AppImage opened the device setup
@@ -750,25 +737,24 @@ Compose Manager uses `https://webagent.tiinycdn.com` as its cloud server.
 [Tiiny firmware service manifest](https://files.tiinycdn.com/update/blobs/docker-compose.v0.1.61.yml)
 
 On December 6, the device reported Wi-Fi connected and Compose Manager's
-`GET /health` returned 200. Its read-only `GET /api/services/cloud/apps`
-and a new TiinySound download both returned `502 CloudUnavailable` after
-22 seconds. The installed inventory stayed empty. The cloud host answered
-an HTTPS request from the Linux PC. This check established reachability
-only from the PC.
+`GET /health` returned 200. Its read-only `GET /api/services/cloud/apps` and a new
+TiinySound download both returned `502 CloudUnavailable` after 22 seconds. The
+installed inventory stayed empty. An HTTPS reply from the cloud host confirmed
+reachability only from the Linux PC.
 
-In a later USB check, the device's agent-services and KB health endpoints
-each returned HTTP 504 after 60 seconds. The connector and hardware-upgrade
-health checks returned HTTP 200 in about 10 ms. An anonymous request to
-the agent inventory returned HTTP 401 immediately. This narrows the delay
-to particular device routes. Its root cause remains undetermined.
+In a later USB check, the device's agent-services and KB health endpoints each
+returned HTTP 504 after 60 seconds. The connector and hardware-upgrade health
+checks returned HTTP 200 in about 10 ms. An anonymous inventory request
+immediately returned HTTP 401. The delay was route-specific. Its root cause
+remains unknown.
 
-After a graceful device reboot, the cloud app list returned HTTP 200. A single
-Get using the Linux desktop download transport for TiinyMusic v1.1.6 completed
-in 30.5 seconds and delivered 27 progress updates. The device listed the new
-instance as stopped. The desktop start operation brought it to running, and
-Chromium rendered **New song** and the model selector on its advertised port.
-Stopping and removing the test instance returned the installed inventory to
-empty. The download status still reported completed after removal.
+After a graceful device reboot, the cloud app list returned HTTP 200. A single Get
+using the Linux desktop download transport for TiinyMusic v1.1.6 completed in 30.5
+seconds and delivered 27 progress updates. The device listed the new instance as
+stopped. The desktop start operation brought it to running, and Chromium rendered
+**New song** and the model selector on its advertised port. Stopping and removing
+the test instance emptied the installed inventory. The download status still
+reported completed after removal.
 
 TiinySound v1.1.6 required both SongGeneration-v2-large and a text model,
 even with Instrumental selected. With Qwen3.8-27B loaded, a single song
@@ -845,16 +831,16 @@ The Linux desktop reads the device's cloud error through the gateway's
 existing bounded JSON reader. Fixed-length, chunked and gzip replies show
 the same message. A download stream that ends before reporting usable
 progress triggers a status check. If the device explicitly rejects Get with
-`CloudUnavailable`, the Store stops polling that attempt and shows the
-device error in both the agent detail and the downloads panel. A retained
+`CloudUnavailable`, the Store stops polling that attempt and shows the device error in agent
+details and the downloads panel. A retained
 status from an earlier pull cannot restart the rejected task. Inventory can
 still confirm an installation, and selecting Get starts one fresh request.
 An initial Get rejected with HTTP 400, 401, 403, 404, 422 or 429 also
 returns the detail page to a retryable failure without polling. Only the
 specific device cloud error displays the cloud dependency message.
 
-If a failed Get never received an instance ID, a later inventory refresh
-can identify the transfer by a unique matching catalog app. The Store
+After a failed Get without an instance ID, a later inventory refresh can
+identify the transfer by a unique catalog app match. The Store
 then shows the device's transfer state and clears the failure notice
 when the transfer pauses or reports download progress. It does not send
 another Get.
@@ -867,22 +853,21 @@ If the device rolls back, Open uses the installed version, Update offers
 the target again, and Downloads keeps the earlier installation time and size
 when available.
 
-If an initial Get returns HTTP 504 before sending progress, the Linux
-desktop checks the existing download. This covers HTML gateway timeouts
-from the box and JSON timeouts from the PC proxy. The status and installed
-inventory reads start together. A confirmed installation ends the
-outstanding status read. While confirmation is pending, the Store and
-Downloads panel show “Checking download on device…” and hold the Get
-action. Two idle observations with an empty inventory make Get available
-again. The client never resubmits the download automatically.
+If an initial Get returns HTTP 504 before sending progress, the Linux desktop
+checks the existing download. This covers HTML gateway timeouts from the box and
+JSON timeouts from the PC proxy. The status and installed inventory reads start
+together. A confirmed installation ends the outstanding status read. While
+confirmation is pending, the Store and Downloads panel show “Checking download on
+device…” and hold the Get action. Two idle observations with empty inventory
+re-enable Get. The client never resubmits the download automatically.
 
 A transient failure refreshing an open Store keeps the visible catalog for
 the current device and session. Get still performs its fresh validation.
 Losing account or device access invalidates the display cache.
 
-For a stream that ended without a definitive response, a status from a
-previous pull counts toward the same two idle observations before Get
-becomes available again. These checks do not issue another download.
+When a stream ends without a definitive response, a previous pull’s status counts
+toward the two idle observations required to re-enable Get. These checks do not
+issue another download.
 
 Linux reads the existing device status alongside the catalog or inventory
 check for Get. If the read finishes before submission, it compares the
@@ -892,27 +877,25 @@ Submitting Get never waits for this extra read. On the physical device,
 TiinyMusic and Tiiny Image returned retained completed pulls while n8n and
 Odysseus returned idle.
 
-In Chromium, the TiinyOS 1.1.2 detail controls and download transport were
-tested with a simulated device. The controls showed the pending request,
+A Chromium test exercised the TiinyOS 1.1.2 detail controls and download
+transport with a simulated device. The controls showed the pending request,
 displayed the cloud error alongside Get, then showed progress and Open on
 a successful retry.
 
-For an installed browser agent, the 1.1.2 desktop's
-`web-agent-instance-open` code waits for the instance to run, rechecks the
-selected device and opens its IP with the instance's advertised port.
-On Linux the Open button looks up the HTTP handler using the user's desktop
-settings. On KDE the private TiinyOS profile reported Google Chrome while
-the desktop opened HTTP links in Brave Origin. The shipped renderer updates
-the icon when focus returns after a browser change.
-The PC service also supports the documented `/agents/{appId}/` gateway.
-Direct HTTP clients receive the device response. A browser opening an agent
-on Linux gets a loopback hostname specific to that device and app. This
-keeps the app's scripts and cookies on a separate origin from the PC
-service. Once that page has opened, the Linux proxy also forwards absolute
-paths on its origin under the same device and app prefix. In Chromium,
-the TiinySound frontend loaded its JavaScript, stylesheet, and model list
-from a simulated device and displayed the New song screen. A request from
-the old page after switching devices is rejected.
+For an installed browser agent, the 1.1.2 desktop's `web-agent-instance-open` code
+waits for the instance to run, rechecks the selected device and opens its IP with
+the instance's advertised port. On Linux the Open button looks up the HTTP handler
+using the user's desktop settings. On KDE the private TiinyOS profile reported
+Google Chrome while the desktop opened HTTP links in Brave Origin. The shipped
+renderer updates the icon when focus returns after a browser change. The PC
+service also supports the documented `/agents/{appId}/` gateway. Direct HTTP
+clients receive the device response. A browser opening an agent on Linux gets a
+loopback hostname specific to that device and app. This keeps the app's scripts
+and cookies on a separate origin from the PC service. Once that page has opened,
+the Linux proxy also forwards absolute paths on its origin under the same device
+and app prefix. In Chromium, the TiinySound frontend loaded its JavaScript,
+stylesheet, and model list from a simulated device and displayed the New song
+screen. Switching devices invalidates requests from the old page.
 
 In an isolated network, the shipped 1.1.2 Windows service and the Linux
 service both forwarded a web agent page, storage status, a KB file, upgrade
@@ -922,10 +905,10 @@ request.
 
 ## Earlier releases
 
-Recovered from the shipped binaries and the Electron client. The Windows
-and Apple builds are the same git revision. Function bodies are stripped,
-so a path below is a route the binary registers or the app calls. The
-method is listed only where the client or a script states it.
+Sources: shipped binaries and Electron client. The Windows and Apple builds
+share a git revision. With function bodies stripped, listed paths come from
+binary route registrations or app calls. Methods appear only where the
+client or a script states them.
 
 ## Builds
 
@@ -935,7 +918,7 @@ method is listed only where the client or a script states it.
 | `tiiny_svr` (macOS arm64) | darwin, CGO on | 1.27.1 | `1.0.7.20261022` | same revision, built 5 seconds earlier |
 | `pcsvr` (macOS x86_64) | darwin | 1.24.0 | not the same build | module `pcsvr v0.0.0-20251215101532-8b01b3945d73+dirty`, December 2025 |
 
-Source tree on the build machine: `/Users/syn/work/Tiiny/02-pc/pc-service`.
+Build machine source tree: `/Users/syn/work/Tiiny/02-pc/pc-service`.
 Module path `pcsvr`. Framework `github.com/zeromicro/go-zero v1.9.2`.
 WebSocket library `github.com/gorilla/websocket v1.5.3`. JWT library
 `github.com/golang-jwt/jwt/v4`.
@@ -991,7 +974,7 @@ response omits DNS.
 
 ## Device discovery
 
-UDP request body is the literal `GADGET_DISCOVER_V1`. The reply is JSON.
+The UDP request body is exactly `GADGET_DISCOVER_V1`. The reply is JSON.
 Fields named by the binary and the app:
 
 ```json
@@ -1020,10 +1003,9 @@ Fields named by the binary and the app:
 }
 ```
 
-A live box on this machine answered with both a Wi-Fi address and the
-USB `/30`. The USB reply is the one that carries `host_mac`. The host
-must assign `usb.host_ip` to the interface with that MAC before
-`usb.device_ip` answers.
+A live box on this host returned a Wi-Fi address and the USB `/30`. The USB reply
+is the one that carries `host_mac`. The host must assign `usb.host_ip` to the
+interface with that MAC before `usb.device_ip` answers.
 
 The devices websocket writes `device_added`, `device_updated`,
 `device_unreachable`, and `device_selected`. The string `device_removed`
@@ -1277,9 +1259,8 @@ named nearby: `default_ipv4`, `metadata_url`, `include_body`.
 | `/debug/unlock` | `DebugUnlock` |
 | `/debug/pprof` | Go's standard pprof tree, plus `/debug/vars` and `/debug/events`. There is no separate guard API |
 
-Request traces go to `logs/requests.jsonl`. Events go to
-`logs/events.jsonl`. Both are under `FileLog` in the Apple config
-(`EventsPath`, `RequestsPath`).
+Request traces go to `logs/requests.jsonl`. Events use `logs/events.jsonl`. Both
+are under `FileLog` in the Apple config (`EventsPath`, `RequestsPath`).
 
 Pprof is off until toggled, then it stays up for `PprofTTLSeconds` on
 `PprofPort`.
@@ -1297,16 +1278,14 @@ port (`apiPort`, default 60000).
 
 ## Box HTTP API that pcsvr does not serve
 
-These are on the device. On Windows and macOS they are reached through
-the DNS names. On Linux every name goes to the catalog listener, which
-forwards it to the discovered device. The catalog answers only a box
-404 on a path it implements (empty lists only, never a fake success or
-state), and, for `p8800`, `agent-services`, `chat-history` and `wifi`,
-the case of no box
-(`proxyOrLocal` in `pcsvr/proxy.go`). After power-up the box reports
-`data_state: locked` until the user unlocks it; its other services
-answer 502 until then. Confirmed against a live box on
-`172.29.41.121` unless noted.
+These are on the device. Windows and macOS reach them by DNS name. On Linux every
+name goes to the catalog listener, which forwards it to the discovered device. The
+catalog answers only a box 404 on a path it implements (empty lists only, never a
+fake success or state), and, for `p8800`, `agent-services`, `chat-history` and
+`wifi`, the case of no box (`proxyOrLocal` in `pcsvr/proxy.go`). After power-up
+the box reports `data_state: locked` until the user unlocks it; its other services
+answer 502 until then. Confirmed against a live box on `172.29.41.121` unless
+noted.
 
 | Host | Method | Path | Result seen |
 |---|---|---|---|
@@ -1368,7 +1347,7 @@ The renderer client is `PcServiceDeviceWebSocketService`. It opens
 except to keep the socket alive. The service builds that frame as
 `{"event":"heartbeat","timestamp":"<RFC3339>"}`. A client text frame
 whose payload is the 9-byte word `heartbeat` gets the same reply.
-Every other event is logged with `event` and `data`.
+The client logs every other event with `event` and `data`.
 
 `connection` replaces the whole snapshot. `data.status` other than
 `"ok"` or empty is logged as a warning, and the snapshot is still
@@ -1387,14 +1366,13 @@ applied. The snapshot object is:
 `local` defaulting to false for `devices` and forced true for
 `local_devices`. A cable device is `local === true` or `usb === true`.
 
-`device_added` appends `data` to `local_devices` when it is a cable
-device, otherwise to `devices`. `device_updated` moves the item between
-those two lists when its cable flag changes. `device_selected` sets
-`selected_device` from `data`. `device_unreachable` drops that
-`device_id` out of both lists and clears `selected_device` when it
-matches.
+`device_added` appends `data` to `local_devices` when it is a cable device,
+otherwise to `devices`. `device_updated` moves the item between those two lists
+when its cable flag changes. `device_selected` sets `selected_device` from `data`.
+`device_unreachable` removes that `device_id` from both lists and clears
+`selected_device` when it matches.
 
-Fields read off a device item:
+Device fields read:
 
 | Field | Use |
 |---|---|
@@ -1433,7 +1411,7 @@ not on the UI path.
 
 ## Linux port
 
-The Linux port implements the following portions of the earlier service:
+Linux implements these earlier service features:
 
 - discovery, device list, device websocket (including `heartbeat`), select
 - DNS records, resolve, and update
@@ -1446,8 +1424,7 @@ The Linux port implements the following portions of the earlier service:
 WireGuard itself is not brought up. `UpdateWireGuard` validates the
 action, then a missing manager returns error 50020,
 `wireguard manager is unavailable`, with `wireguard_status`
-`Unavailable`. The start and stop failures (50022 and 50023) are the
-branches after a manager exists.
+`Unavailable`. Start and stop errors (50022 and 50023) require an existing manager.
 USB storage blocking records the decision and posts `{"active":0}` to
 the selected device when one is selected. The host cannot eject a Linux
 volume without privileges the service does not have. The temporary-key

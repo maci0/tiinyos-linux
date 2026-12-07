@@ -1,11 +1,9 @@
 // Runs in the main process before the packaged TiinyOS bundle.
 //
-// The bundle was built for Windows and macOS. On Linux a handful of
-// calls throw before the UI is up: the Windows auto-launch path, the
-// registry-backed PC id, and AppImage-only updater install. Each one
-// already has a failure return in the bundle (false, "absent", or a
-// thrown error the caller catches). This preload makes those calls
-// take that path instead of spawning powershell, reg, or cscript.
+// On Linux, Windows auto-launch, registry PC ID, and AppImage-only updater installation
+// throw before the Windows/macOS bundle shows the UI. Use the bundle's existing failure
+// paths (false, "absent", or a caught error) without spawning powershell, reg, or
+// cscript.
 "use strict";
 
 const childProcess = require("node:child_process");

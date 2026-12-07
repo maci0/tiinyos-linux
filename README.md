@@ -1,14 +1,12 @@
 # TiinyOS on Linux
 
-Run Tiiny's official TiinyOS desktop app on Linux, with a Tiiny box on
-USB or Wi-Fi. Unofficial; not affiliated with or endorsed by Tiiny AI.
+Run Tiiny's official desktop app on Linux with a Tiiny box over USB or Wi-Fi.
+This unofficial project has no affiliation with or endorsement from Tiiny AI.
 
-TiinyOS ships for Windows and macOS only: an Electron app plus a Go
-service, `pcsvr`, that Wine cannot run. This project runs the official
-app under Electron and replaces `pcsvr` with a Linux service written
-from scratch. No Tiiny code is in this repository or the release: the
-launcher downloads the official build from Tiiny on first start and on
-every new version.
+TiinyOS ships only for Windows and macOS. Wine cannot run its Go service,
+`pcsvr`. On Linux, Electron runs the official app with a from-scratch
+`pcsvr` replacement. The repository and release contain no Tiiny code.
+The launcher downloads the official build from Tiiny on first start and at each new version.
 
 ## Install
 
@@ -17,10 +15,9 @@ curl -fLo tiinyos https://github.com/maci0/tiinyos-linux/releases/latest/downloa
 chmod +x tiinyos && ./tiinyos
 ```
 
-One 18 MB x86-64 executable, nothing else to install. It adds TiinyOS
-to the app menu and downloads TiinyOS (140 MB, from Tiiny) and Electron
-(110 MB) to `~/.local/share/tiinyos`. Build it yourself with
-`pack/build.sh` (Go 1.27, python3, curl, tar).
+The standalone 18 MB x86-64 executable adds TiinyOS to the app menu and downloads
+TiinyOS (140 MB, from Tiiny) and Electron (110 MB) to `~/.local/share/tiinyos`.
+Build it yourself with `pack/build.sh` (Go 1.27, python3, curl, tar).
 
 ## What works
 
@@ -32,7 +29,7 @@ to the app menu and downloads TiinyOS (140 MB, from Tiiny) and Electron
 | Switching USB ↔ Wi-Fi while running | ✅ | |
 | VPN and manual proxy notices | ✅ | Detects active NetworkManager VPNs, active WireGuard interfaces, and manual proxy settings on KDE Plasma and GNOME. |
 | Box OS update from Settings | ✅ | |
-| Agent Store catalog | ✅ | The December 6 catalog has 23 publisher listings. Linux refreshes its offline copy from the public catalog and displays published like counts on the cards and details. |
+| Agent Store catalog | ✅ | Linux refreshes its offline copy from the public catalog (23 publisher listings on December 6) and shows published likes on cards and detail pages. |
 | Box apps (TiinyMusic, n8n, Open WebUI, …) | Partial | On box OS 0.1.61, TiinyMusic v1.1.6 generated and played a three-minute song with SongGeneration-v2-large and Qwen3.8-27B. TiinyImage v1.1.2 generated a 512 × 512 PNG with Z-Image-Turbo. |
 | OCR | ✅ | the app's built-in Tesseract |
 | API names for other programs | ✅ | `openai.api.tiiny` etc. via `/etc/hosts`, one password prompt |
@@ -50,8 +47,7 @@ TiinyOS 1.1.2 launches on KDE Wayland and Xvfb and connects to the
 Linux PC service. The TiinyMusic and TiinyImage generation checks used
 box OS 0.1.61. Earlier hardware checks used TiinyOS 1.0.3 and box OS 0.1.39.
 
-The Linux launcher also supports publisher builds that need a separate
-installation path from the built-in TiinyOS Store:
+Use the launcher for publisher builds that need a separate installer from the built-in TiinyOS Store:
 
 ```sh
 ./tiinyos agents list
@@ -60,39 +56,41 @@ installation path from the built-in TiinyOS Store:
 ./tiinyos agents uninstall oh-my-pi
 ```
 
-For launcher-managed binaries and AppImages, **Uninstall** on the agent's
-detail page removes the executable and keeps the agent's local data.
-The progress ring on the detail page and in **Recent downloads** lets
-you pause a transfer and resume it after reopening TiinyOS. An unread
-completed install also reappears for the same device while its installed
-executable still matches. Opening Recent downloads marks it as read.
-**Cancel** is available during the catalog check, while waiting for another
-installation of the same release, and during the download. Cancelling a
-download removes its partial file. Once verification starts, installation
-continues to completion or an error. If TiinyOS quits or crashes during a
-package download, reopen **Recent downloads** and select **Resume**.
-If a network interruption leaves part of a package on disk, **Resume**
-continues from the saved bytes, including after a desktop restart.
-**Cancel** discards those bytes. A failed download with no saved bytes offers **Retry**.
+For launcher-managed binaries and AppImages, **Uninstall** on the agent's detail
+page removes the executable and keeps the agent's local data. The progress ring on
+the detail page and in **Recent downloads** lets you pause a transfer and resume
+after reopening TiinyOS. Unread completed installs reappear for the same device
+while the executable matches. Opening Recent downloads marks them read.
+
+**Cancel** works during the catalog check, while waiting for another install of
+the same release, and during download. It discards any partial file. Once
+verification starts, installation continues until completion or error. After
+a quit, crash, or network interruption, open **Recent downloads** and select
+**Resume** to continue from saved bytes, even after restarting TiinyOS.
+A failed download with no saved bytes offers **Retry**.
 If the publisher cannot serve the remaining range, the launcher downloads
 the complete file and checks its SHA-256 before installation.
-If an OpenCode, Pi or TiinyMeeting installation is forcibly interrupted, the
-next install or uninstall of that release cleans up its partial extraction.
+After a forced interruption installing OpenCode, Pi or TiinyMeeting, the next
+install or uninstall of that release removes its partial extraction.
+
 For OpenCode, Pi and Oh My Pi, **Get** installs the checksum-verified Linux
 release. **Open** starts the terminal agent with a model grant for the selected
 Tiiny workspace. Launching the CLI directly uses its normal settings.
 The Store offers **Update** for launcher installations of Pi v0.84.4 and
 Oh My Pi 19.4.4. **Open** still launches the installed version while you
-defer the update. Starting with the catalog’s Pi v1.1.0, you can also run
+defer the update. From catalog Pi v1.1.0, run
 `tiinyos agents run pi update --self` to install an upstream Pi release. This
 uses Node.js and npm. Subsequent launches open the version Pi selected.
+
 For LearnHarness, Craft Anything and GenOffice, **Open** configures the selected
-Tiiny model through the publisher's provider driver. The Linux launcher includes
-the driver, so it can repair an existing installation offline. **Uninstall**
-restores settings the driver owns.
-TiinyMeeting downloads approximately 258 MB including its runtime. Opening it
+Tiiny model through the publisher's provider driver. The launcher bundles the
+driver for offline repair of existing installations. **Uninstall** restores
+settings the driver owns.
+
+TiinyMeeting downloads about 258 MB including its runtime. Opening it
 from the Store supplies the connected workspace's companion handoff. Its SQLite
 meeting library stays in the user's profile after uninstall.
+
 For Goose and Cline, **Get** installs the publisher's Linux desktop package.
 Store **Open** connects both apps to the selected Tiiny. Cline selects
 the TiinyOS provider, the default model and local execution while keeping
@@ -100,10 +98,9 @@ other providers in its settings. If an existing window uses another connection,
 quit the app and select **Open** again. Cline may also ask you to stop its hub.
 **Uninstall** keeps those settings and removes
 the launcher's copy of the app and its menu entry.
-When a launcher update moves Goose or Cline to a new version directory,
-installing or opening it updates its applications menu shortcut. Both
-installers preserve custom shortcuts. A failed package replacement
-keeps the previous executable available.
+If a launcher update moves either app to a new version directory, installing
+or opening it updates its menu shortcut. Both installers preserve custom
+shortcuts and keep the previous executable if replacement fails.
 If TiinyOS also tracks an installed copy, **Open** uses the desktop controller
 so it can configure the Tiiny model connection. **Uninstall launcher copy**
 removes the separate Linux installation.
@@ -113,26 +110,26 @@ If the desktop installer recognizes a different Linux release in the
 current catalog, the Store shows that release's details and **Get**.
 **Open launcher copy** and **Uninstall launcher copy** act on the existing
 installation.
+
 For Hermes, **Open** selects the connected Tiiny as its model provider.
 For copies installed through this launcher, **Uninstall** restores the prior
 provider settings and runs the publisher's data-preserving removal command. Earlier or separately
 installed copies can be removed with `hermes uninstall`.
-For a fresh Memmy installation made through the Store, **Uninstall** stops
-its two user services and removes that release and its launchers. Its memory
-database, configuration and workspaces are kept. Earlier or separately
-installed copies require manual removal.
-Memmy's 1.2.8 installer requires Node.js and npm. Once Memmy is installed,
-TiinyOS can check its installation and run **Uninstall** using its bundled
-Electron runtime, even if Node.js has since been removed from the system.
-Packages are pinned and verified before installation. Choose a Tiiny model
-provider in the agent's own settings where supported.
+
+For fresh Store installs of Memmy, **Uninstall** stops both user services and
+removes the release and launchers. It preserves the memory database, configuration
+and workspaces. Earlier or separately installed copies require manual removal.
+Memmy's 1.2.8 installer requires Node.js and npm. After install, TiinyOS can check
+Memmy and run **Uninstall** with bundled Electron, even if Node.js has since been
+removed. Packages are pinned and verified before installation. Choose a Tiiny
+model provider in the agent's own settings where supported.
 
 <p>
 <img src="docs/img/setup-usb.png" width="360" alt="Connect Tiiny over USB prompt">
 <img src="docs/img/setup-api.png" width="360" alt="Use Tiiny's API in other apps prompt">
 </p>
 
-How it works, and what each part does:
+Architecture and component responsibilities:
 [docs/how-it-works.md](docs/how-it-works.md).
 
 ## Uninstall
@@ -144,9 +141,8 @@ rm -rf ~/.local/share/tiinyos ~/.tiinyai
 rm -f ~/.local/share/applications/tiinyos.desktop ~/.config/autostart/tiiny-ai.desktop
 ```
 
-Also remove the `tiinyos api names` block from `/etc/hosts` if you set
-it up, and the `tiiny-usb-<mac>` NetworkManager profile if there is
-one. What each Agent Store integration leaves behind is listed in
+If configured, remove the `tiinyos api names` block from `/etc/hosts` and
+any `tiiny-usb-<mac>` NetworkManager profile. For files each integration leaves behind, see
 [docs/how-it-works.md](docs/how-it-works.md#uninstalling-integrations).
 
 ## Development

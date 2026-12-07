@@ -1,29 +1,25 @@
 # Launcher
 
-`tiinyos.sh` installs or updates the official TiinyOS app and Electron
-with `fetch` (Go, in `../fetch/`; it unpacks Tiiny's installer with the
-`7zz` beside it), starts the Linux `pcsvr` on port 60000 for both
-the desktop API and catalog, and runs Electron with
-`main.js`. It also writes `~/.local/share/applications/tiinyos.desktop`
-(app menu, icon, and the `tiinyai://` link handler) and runs from the
-profile directory, whose `.env` is empty: the app loads `.env` from the
-working directory. `pack/build.sh` stages this directory with the built
-`pcsvr`, `fetch` and `7zz`; `dist/tiinyos` unpacks it to
-`~/.local/share/tiinyos/launcher` and runs it.
+`tiinyos.sh` installs or updates official TiinyOS and Electron with `fetch` (Go,
+in `../fetch/`), which unpacks Tiiny's installer with the adjacent `7zz`. It
+starts Linux `pcsvr` on port 60000 for the desktop API and catalog, runs Electron
+with `main.js`, and writes `~/.local/share/applications/tiinyos.desktop` (app
+menu, icon, and the `tiinyai://` link handler) and runs from the profile
+directory, whose `.env` is empty: the app loads `.env` from the working directory.
+`pack/build.sh` stages this directory with the built `pcsvr`, `fetch` and `7zz`;
+`dist/tiinyos` unpacks it to `~/.local/share/tiinyos/launcher` and runs it.
 
-Concurrent launches share one installer download. If a cached installer fails
-validation, the launcher fetches it again. The update check times out after
-10 seconds, including the response body. If the latest update fails, an
-existing installation opens its current version. On a first install, the
-launcher can fall back to the release pinned by SHA-256.
+Concurrent launches share one installer download. Failed cache validation triggers
+a fresh download. The update check times out after 10 seconds, including the
+response body. If the latest update fails, existing installs open their current
+version. First installs can fall back to the release pinned by SHA-256.
 
-One launcher per profile owns the services (`flock` on
-`launcher.lock`). A second start only runs Electron, which hands the
-start to the open window. pcsvr runs in its own session, so Ctrl+C or
-closing the terminal cannot stop it under a window that stays open in
-the tray; the launcher forwards those to Electron instead. The services
-stop when no Electron holds the profile's `SingletonLock` any more,
-which covers a start made while the previous window was quitting.
+One launcher owns each profile’s services (`flock` on `launcher.lock`).
+Subsequent launches run only Electron, which hands off to the open window.
+pcsvr has its own session. The launcher forwards Ctrl+C and terminal closure
+to Electron, so pcsvr survives while the window stays in the tray. Services
+stop when the last Electron releases the profile's `SingletonLock`, even if
+a new window opened while the previous one was quitting.
 
 | Variable | Default (`dist/tiinyos`) | Meaning |
 |---|---|---|
@@ -42,28 +38,27 @@ The window uses Wayland when `XDG_SESSION_TYPE` is `wayland` or
 | File | What it does |
 |---|---|
 | `main.js` | Electron entry. Maps every Tiiny name to the catalog port: `--host-rules` for Chromium, `dns.lookup` plus a `net.connect` port rewrite for every main-process client (fetch, WebSocket, the bundled undici, `ws`, `http`). Merges repeated `enable-features`/`disable-features` (the bundle's second call dropped `GlobalShortcutsPortal` on Wayland), turns off `WaylandWpColorManagerV1`, takes the app version from the asar, answers `app.getPath("exe")` with `TIINY_LAUNCH` (the Linux "Auto start" entry then starts the launcher), marks the app packaged, and loads the bundle entry from `package.json`. |
-| `desktop-bin/xdg-open` | Opens browser agents and external links with the desktop user’s browser, profile, and download preferences. |
+| `desktop-bin/xdg-open` | Opens browser agents and external links with the desktop user’s browser, profile and download preferences. |
 | `local-log-files.js` | Linux implementation of the 1.1.2 state and log addon, loaded only for the matching module in the vendor bundle. |
-| `setup.html` | The setup prompt in two modes. `usb`: `main.js` polls `GET 127.0.0.1:60000/pcsvr/usb-link` and opens it once per attempt for a link in `needs_admin` (a new attempt starts when a link appears or loses its address); "Set up USB" calls `POST /pcsvr/usb-link/setup?name=<link>`. `api`: with a box connected and `GET /pcsvr/api-names` in `needs_admin` (mode `api`) or `needs_update` (mode `api-update`: the hosts block points at an address the box no longer has), it opens once per run; "Not now" skips that run (the API Key page offers it again), "Don't ask again" is remembered in `api-names-dismissed` in the profile (delete the file to be asked again). "Set up API names" calls `POST /pcsvr/api-names/setup`. Both raise the polkit password prompt (pkexec). |
+| `setup.html` | Two setup prompts. `usb`: `main.js` polls `GET 127.0.0.1:60000/pcsvr/usb-link` and opens it once per attempt for a link in `needs_admin` (a new attempt starts when a link appears or loses its address); "Set up USB" calls `POST /pcsvr/usb-link/setup?name=<link>`. `api`: with a box connected and `GET /pcsvr/api-names` in `needs_admin` (mode `api`) or `needs_update` (mode `api-update`: the hosts block points at an address the box no longer has), it opens once per run; "Not now" skips that run (the API Key page offers it again), "Don't ask again" is remembered in `api-names-dismissed` in the profile (delete the file to be asked again). "Set up API names" calls `POST /pcsvr/api-names/setup`. Both request the administrator password through polkit (pkexec). |
 | `integrations/` | Linux scripts for Agent Store integrations that `main.js` puts into their bundles: `common/terminal.sh` (start a CLI in a terminal), `KiloCode-Tiiny/` (editor search with VSCodium, default model), `opencode/`, `pi/`, `Openclaw/` (`open` via `xdg-open`), `goose/` and `cline/` (unpack the `.deb`, menu entry; Cline also `frontend.js` for its WebKitGTK settings). |
-| `preload.js` | Makes Windows-only calls (powershell, reg, schtasks, and others) fail the way the bundle already handles. |
+| `preload.js` | Uses the bundle’s existing failure handling for Windows-only calls (powershell, reg, schtasks and others). |
 | `pcsvr-api.yaml` | PC service: API 60000, Control Center 60001, DNS 60053, discovery, SSH forward 60022, `USBLink` (gives the box's USB link its DHCP address: NetworkManager profile, else `pkexec pcsvr -usb-dhcp <link>`) and `APINames` (keeps the `/etc/hosts` block for the API names pointed at the box: `pkexec pcsvr -api-names <address>`). |
 | `compat.yaml` | Standalone catalog configuration: port 0 (free port), discovery on, no DNS or SSH. |
 | `tiiny-usb.network` | systemd-networkd DHCP config for that link (`Property=ID_VENDOR=Tiiny`), for hosts without NetworkManager. |
 
 ## Control Center
 
-Open the [PC Service Control Center](http://127.0.0.1:60001/) to inspect
-devices, network status and logs. It runs on loopback while the desktop
-app is running. The API port also serves the [control center](http://127.0.0.1:60000/webui).
+Open the [PC Service Control Center](http://127.0.0.1:60001/) to inspect devices,
+network status and logs. It listens on loopback while the desktop app runs. The
+API port also serves the [control center](http://127.0.0.1:60000/webui).
 
 ## API documentation
 
 Open [the local API browser](http://127.0.0.1:60000/docs) with TiinyOS
-1.1.2 running. The selector switches between the PC service and device
-contracts. A fresh install includes both. On an existing install the
-first visit downloads the recorded desktop package once, verifies its
-SHA-256 and caches the contracts.
+1.1.2 running. Select the PC service or device contract. Fresh installs include both. On
+existing installs the first visit downloads the recorded desktop package once,
+verifies its SHA-256 and caches the contracts.
 
 ## Testing without the box
 
@@ -75,7 +70,7 @@ env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 DISPLAY=:99 dist/tiinyos --remote-de
 ```
 
 With no box, `fetch("http://api.tiiny/v1/models")` in the renderer
-returns 502 `no device` from pcsvr, which shows the name reached pcsvr.
+returns pcsvr’s 502 `no device`, confirming the name reached the service.
 
 ## Log lines that remain
 

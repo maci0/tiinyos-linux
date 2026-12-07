@@ -9,10 +9,8 @@ import (
 	"time"
 )
 
-// serveSSH accepts local connections on 127.0.0.1:60022 and copies
-// them to port 22 on the selected device. The official service does
-// the same so host tools can reach the box without knowing which
-// address discovery just found.
+// serveSSH forwards 127.0.0.1:60022 to port 22 on the selected box, like the official
+// service. Host tools need no discovery address.
 func serveSSH(ctx context.Context, cfg config, s *state) {
 	ln, err := listenRetry(func() (net.Listener, error) {
 		return net.Listen("tcp", cfg.sshAddress())

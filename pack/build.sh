@@ -1,11 +1,9 @@
 #!/bin/sh
 # Build dist/tiinyos, one Linux executable.
 #
-# The executable holds this project's files and a pinned 7-Zip: the
-# launcher, the Linux pcsvr, fetch (downloads and unpacks the official
-# app) and 7zz (reads Tiiny's NSIS installer). On first run it downloads
-# the official TiinyOS app from Tiiny and Electron from its GitHub
-# release. It needs nothing installed beyond a Linux desktop.
+# Bundle the launcher, Linux pcsvr, fetch (downloads and unpacks the official app), and
+# pinned 7-Zip (7zz reads Tiiny's NSIS installer). First run downloads official TiinyOS
+# from Tiiny and Electron from its GitHub release. Only a Linux desktop is required.
 #
 # Usage: pack/build.sh
 # Output: dist/tiinyos

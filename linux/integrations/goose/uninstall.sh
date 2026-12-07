@@ -1,6 +1,6 @@
 #!/bin/sh
-# Stops Goose, puts the user's own Goose configuration back (the bundle's
-# rollback.sh), and removes the app and its menu entry.
+# Stop Goose, restore the user's configuration with the bundle's rollback.sh, and remove
+# the app and menu entry.
 set -eu
 here=$(dirname "$0")
 . "$here/goose.sh"

@@ -12,13 +12,12 @@ import (
 	"path/filepath"
 )
 
-// extractPayload writes over the previous tree. A file whose content is
-// unchanged is left alone, a changed one is replaced by rename (a
-// running pcsvr cannot be written in place), and a file the payload no
-// longer has is removed.
+// extractPayload updates the previous tree: retain identical files, replace changed
+// files by rename (a running pcsvr cannot be overwritten), and remove files absent from
+// the payload.
 //
-// payload.zip is produced by pack/build.sh. It holds this project's
-// linux/ files and the pinned 7-Zip, never Tiiny's app or Electron.
+// pack/build.sh creates payload.zip from this project's linux/ files and pinned 7-Zip.
+// It never includes Tiiny's app or Electron.
 //
 //go:embed payload.zip
 var payload []byte

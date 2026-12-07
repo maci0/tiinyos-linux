@@ -1,7 +1,6 @@
-# Sourced by the CLI integrations' open.sh. run_in_terminal starts the
-# command given as arguments in a new terminal window: $TERMINAL when
-# set, else the first of the common Linux terminals on PATH. Each takes
-# the command as separate arguments, so nothing is re-quoted.
+# CLI integrations source this from open.sh. run_in_terminal opens the supplied command
+# in a new window using $TERMINAL if set, otherwise the first common Linux terminal on
+# PATH. Pass separate arguments without re-quoting.
 run_in_terminal() (
   unset ELECTRON_RUN_AS_NODE
   set -f
@@ -31,7 +30,7 @@ run_in_terminal() (
       sleep 0.1
       tries=$((tries + 1))
     done
-    # Claiming the ticket also prevents a late delivery from starting a second agent after retry.
+    # Claim the ticket so late delivery cannot launch a second agent after retry.
     if rmdir -- "$ticket" 2>/dev/null; then
       printf '%s %s. Check the terminal and try Open again.\n' "$term" "$failure" >&2
       return 1

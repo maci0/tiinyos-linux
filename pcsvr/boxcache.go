@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	// Box OS 0.1.33 takes 7 to 14 s to answer POST /api/upgrade/check
-	// (a 1.2 MB document); the app gives up after 5 s and polls again.
+	// Box OS 0.1.33 answers POST /api/upgrade/check (1.2 MB) in 7 to 14 s. The app gives up
+	// after 5 s and polls again.
 	slowBoxTimeout   = time.Minute
 	slowBoxCacheTTL  = time.Minute
 	slowBoxMaxAnswer = 16 << 20
@@ -26,10 +26,9 @@ var slowBoxRoutes = map[string]bool{
 	"POST hardware-upgrade.api.tiiny/api/upgrade/check": true,
 }
 
-// boxCache fetches a slow box answer to the end even when the caller
-// gives up, and serves the box's own answer to callers for
-// slowBoxCacheTTL. Concurrent callers share one fetch. The key includes
-// the Authorization header, so one token never sees another's answer.
+// boxCache finishes slow box requests even after callers leave. Concurrent callers share
+// one fetch. Serve the box's reply for slowBoxCacheTTL, keyed by Authorization so tokens
+// never share answers.
 type boxCache struct {
 	mu        sync.Mutex
 	entries   map[string]*boxAnswer

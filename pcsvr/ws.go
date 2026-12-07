@@ -8,9 +8,8 @@ import (
 	"io"
 )
 
-// RFC 6455 magic. The Electron client speaks a normal WebSocket; the
-// handshake is small enough to do by hand and keeps the binary free of
-// a websocket dependency.
+// RFC 6455 magic. Electron uses standard WebSocket. A small inline handshake avoids a
+// websocket dependency.
 const wsGUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 
 // wsOpClose is the close frame opcode; wsCloseNormal is its payload for

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Local Linux releases for agents that TiinyOS's built-in installer cannot install.
+# Local Linux releases unsupported by TiinyOS's built-in installer.
 set -eu
 umask 077
 
@@ -331,7 +331,7 @@ publish_tree() {
 discard_stage() {
     previous="$1/.incomplete-$tree"
     target="$release_dir/$tree"
-    # A failed rename or an interrupted repair can leave the original tree here.
+    # A failed rename or interrupted repair can leave the original tree here.
     if [ -d "$previous" ] && [ ! -L "$previous" ] && [ ! -e "$target" ] && [ ! -L "$target" ]; then
         mv -T -- "$previous" "$target" || return 1
     fi
@@ -408,7 +408,7 @@ if [ "$action" = install ] && [ "${TIINY_STORE_CONTROL:-}" = 1 ]; then
         elif [ -z "$control" ] && [ -n "$task_id" ]; then
             signal=USR2
         fi
-        # Signal the installer only while it is still this reader's parent.
+        # Signal the installer only while it remains this reader's parent.
         IFS= read -r stat < /proc/self/stat || exit 130
         fields=${stat##*) }
         fields=${fields#* }
@@ -640,6 +640,6 @@ if [ "$name" = hermes ]; then
     hermes_launcher_identity > "$temp"
     mv -fT -- "$temp" "$release_dir/launcher.receipt"
 fi
-# Wake an open Store after the executable has been published.
+# Wake an open Store after publishing the executable.
 touch "$root/.inventory-changed"
 printf 'Installed %s %s. Run: tiinyos agents run %s\n' "$name" "$version" "$name"

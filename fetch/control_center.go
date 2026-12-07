@@ -8,8 +8,8 @@ import (
 	"fmt"
 )
 
-// The Windows Go build stores its embed.FS names, file records and data
-// in .rdata. Each record starts with two 64-bit Go strings (name, data).
+// Windows stores embed.FS names, file records and data in .rdata. Each record begins
+// with two 64-bit Go strings (name, data).
 func controlCenterFiles(image []byte) (map[string][]byte, error) {
 	exe, err := pe.NewFile(bytes.NewReader(image))
 	if err != nil {

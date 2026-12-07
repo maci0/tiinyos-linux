@@ -13,12 +13,11 @@ import (
 	"time"
 )
 
-// API names. The app's API Key page and its agent integrations give other
-// programs http://openai.api.tiiny/v1, http://anthropic.api.tiiny and
-// http://ollama.api.tiiny. The box answers those names itself on its port
-// 80, so on Linux a marked block in /etc/hosts points them at the box's
-// current address. One pkexec call (-api-names <address>) writes it;
-// pcsvr asks again only when discovery finds the box at another address.
+// The API Key page and agent integrations give other programs
+// http://openai.api.tiiny/v1, http://anthropic.api.tiiny and http://ollama.api.tiiny.
+// The box serves them on port 80. On Linux, one pkexec call (-api-names <address>)
+// writes a marked /etc/hosts block pointing to the box. pcsvr asks again only when
+// discovery finds its address has changed.
 
 var apiNames = []string{"openai.api.tiiny", "anthropic.api.tiiny", "ollama.api.tiiny"}
 
@@ -73,8 +72,8 @@ func blockAddress(hosts string) string {
 	return fields[0]
 }
 
-// namesInHosts reports whether every API name has a line in hosts outside
-// the block, comments aside: set up by hand or by another tool.
+// namesInHosts checks whether manual or external entries list every API name outside the
+// block, ignoring comments.
 func namesInHosts(hosts string) bool {
 	listed := map[string]bool{}
 	inside := false

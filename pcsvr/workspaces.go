@@ -156,8 +156,8 @@ func decodeWorkspaceRegistry(raw []byte, legacy bool) (workspaceRegistry, error)
 	return reg, nil
 }
 
-// Status streams share validated registry reads. Atomic replacement changes the
-// inode and in-place edits change ctime, including edits preserving mtime.
+// Status streams share validated registry reads. Atomic replacement changes inode.
+// In-place edits change ctime even when mtime is preserved.
 func (b *fileBridgeState) readRegistry(f *os.File) (workspaceRegistry, error) {
 	info, err := f.Stat()
 	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0077 != 0 ||
@@ -368,8 +368,8 @@ func workspaceDirectory(path, profile string) (string, os.FileInfo, error) {
 	return physical, current, nil
 }
 
-// Each mutation reloads under a directory lock shared by service processes.
-// Atomic replacement leaves readers on a complete revision after a crash.
+// Each mutation reloads under a directory lock shared across service processes. Atomic
+// replacement preserves a complete revision for readers after a crash.
 func (b *fileBridgeState) workspaceTransaction(profile string, mutate bool, apply func(*workspaceRegistry) (bool, error)) error {
 	return editProfileFile(profile, "file_bridge.json", mutate, func(f *os.File, err error) ([]byte, error) {
 		var reg workspaceRegistry
