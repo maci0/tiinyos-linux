@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 112" width="480" height="112" role="img" aria-label="tiiny">
+  <title>tiiny</title>
+  <g transform="translate(4 4) scale(0.40625)">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#192136"/>
+      <stop offset="100%" stop-color="#0b0f1b"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.38"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="45%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#tile)"/>
+  <rect x="14" y="14" width="228" height="228" rx="54" fill="url(#glow)"/>
+  <rect x="15.5" y="15.5" width="225" height="225" rx="52.5" fill="none" stroke="url(#rim)" stroke-width="2.5"/>
+  <!-- Pocket-sized Tiiny AI hardware cube -->
+  <rect x="64" y="64" width="128" height="128" rx="28" fill="#1e293b" stroke="#94a3b8" stroke-width="6"/>
+  <rect x="82" y="82" width="92" height="92" rx="16" fill="#0f172a"/>
+  <!-- Glowing status LED bar -->
+  <rect x="98" y="118" width="60" height="20" rx="10" fill="#38bdf8"/>
+  <rect x="108" y="123" width="40" height="10" rx="5" fill="#e0f2fe"/>
+
+  </g>
+  <text x="128" y="75" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="52" letter-spacing="-1.2"><tspan font-weight="750" fill="#0284c7">TiinyOS</tspan><tspan dx="12" font-weight="400" fill="#334155">Linux</tspan></text>
+</svg>
