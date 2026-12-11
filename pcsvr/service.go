@@ -298,7 +298,7 @@ func (s *state) statusSnapshot() map[string]any {
 			"running":        sshRunning,
 			"listen_address": sshAddr,
 			"target_port":    s.cfg.SSHTargetPort,
-			"command":        sshCommand(target),
+			"command":        sshCommand(target, s.cfg.SSHTargetPort),
 			"msg":            "",
 		},
 		"usb_auto_eject": map[string]any{
@@ -891,16 +891,15 @@ func usbAutoEjectBody(code int, msg string, enabled bool) map[string]any {
 	}
 }
 
-// sshCommand is the string StatusHandler builds. An empty target is
-// empty. A target containing ":" is wrapped in brackets, using the
-// 11-byte prefix "ssh tiiny@[" and a closing "]". Any other target
-// uses the 10-byte prefix "ssh tiiny@".
-func sshCommand(target string) string {
+func sshCommand(target string, port int) string {
 	if target == "" {
 		return ""
 	}
 	if strings.Contains(target, ":") {
-		return "ssh tiiny@[" + target + "]"
+		target = "[" + target + "]"
+	}
+	if port > 0 && port != 22 {
+		return fmt.Sprintf("ssh -p %d tiiny@%s", port, target)
 	}
 	return "ssh tiiny@" + target
 }

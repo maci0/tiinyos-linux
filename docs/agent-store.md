@@ -33,6 +33,17 @@ removes the executable and keeps local agent data.
 
 ## Terminal, editor and browser agents
 
+**Microagent.** **Open** starts a terminal session with the connected Tiiny's
+default model. Its search, syntax-tree and Git tools use `rg`, `ast-grep`
+and `git` from your system. Run `tiinyos agents run microagent` with
+Microagent's own arguments to use your usual CLI provider settings.
+
+**Gauntlet.** Install Gauntlet and OpenCode from the Store. Select **Open**
+on Gauntlet, enter a Git repository path, then select only OpenCode to run
+reviews with the connected Tiiny's default model. The Store connection
+applies to that launch. For your usual CLI configuration, run
+`tiinyos agents run gauntlet` with Gauntlet's own arguments.
+
 KiloCode works with VS Code, Cursor and VSCodium. OpenCode, Pi and OpenClaw
 open in your terminal or browser.
 

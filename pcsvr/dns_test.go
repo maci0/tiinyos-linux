@@ -519,7 +519,7 @@ func TestUSBAutoEjectNilMonitor(t *testing.T) {
 
 func TestSelectAndResolveThroughMux(t *testing.T) {
 	host := localIPv4(t)
-	s := newState(config{DeviceTTL: defaultDeviceTTL, Domain: defaultDomain, DNS: true})
+	s := newState(config{DeviceTTL: defaultDeviceTTL, Domain: defaultDomain, DNS: true, SSHTargetPort: deviceSSHPort})
 	s.observe(&device{
 		DeviceID: "box", DeviceName: "pocket",
 		IPv4Addresses: []ipOnIface{{Interface: "wlan0", Address: "192.0.2.9"}},
@@ -536,7 +536,7 @@ func TestSelectAndResolveThroughMux(t *testing.T) {
 	}
 	_, statusBody := call(t, srv, http.MethodGet, "/status", "")
 	sshBody, _ := statusBody["ssh_proxy"].(map[string]any)
-	if sshBody["command"] != "ssh tiiny@172.29.41.121" {
+	if sshBody["command"] != "ssh -p 3588 tiiny@172.29.41.121" || sshBody["target_port"] != float64(3588) {
 		t.Fatalf("ssh command %+v", sshBody)
 	}
 	_, body = call(t, srv, http.MethodPost, "/dns/resolve", `{"hosts":["api.tiiny.local"]}`)

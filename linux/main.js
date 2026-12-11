@@ -10,7 +10,7 @@ const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { app, dialog, ipcMain, session } = require("electron");
+const { app, dialog, ipcMain, nativeImage, session } = require("electron");
 
 // The UI calls http://api.tiiny and the other names below through Node in main and
 // Chromium in the renderer. The system resolver knows none. Route each to local pcsvr
@@ -146,6 +146,21 @@ if (!asar) {
   process.stderr.write("tiinyos: TIINY_ASAR is not set\n");
   process.exit(1);
 }
+
+// Stock Electron resets CHROME_DESKTOP to "electron.desktop" before main.js runs,
+// emitting app_id/WM_CLASS "electron".
+if (typeof app.setDesktopName === "function") {
+  app.setDesktopName("tiinyos.desktop");
+}
+const windowIconPath = path.join(path.dirname(asar), "icon.png");
+let windowIcon;
+app.on("browser-window-created", (_event, win) => {
+  if (windowIcon === undefined) {
+    const icon = nativeImage.createFromPath(windowIconPath);
+    windowIcon = icon.isEmpty() ? null : icon;
+  }
+  if (windowIcon) win.setIcon(windowIcon);
+});
 
 // Stock Electron appears unpackaged, so the bundle looks in a nonexistent renderer
 // directory. Packaged mode reads the asar renderer. Use the installed package.json
@@ -487,7 +502,7 @@ async function startLinuxAgent(event, owner, action, name, operation) {
     }
   }
   let gooseConnectionMarker;
-  if (action === "run" && ["opencode","pi","oh-my-pi","tradingagents","learnharness","genoffice","craft-anything","hermes","goose"].includes(name)) {
+  if (action === "run" && ["opencode","pi","oh-my-pi","gauntlet","microagent","tradingagents","learnharness","genoffice","craft-anything","hermes","goose"].includes(name)) {
     let connection;
     try { connection = await require.cache[vendorMain]?.linuxCliModel?.(name, event.senderFrame); }
     catch { /* The session or service can retire while the grant is issued. */ }
@@ -499,13 +514,16 @@ async function startLinuxAgent(event, owner, action, name, operation) {
     if (name === "goose") {
       try { gooseConnectionMarker = require("./integrations/goose/provider.cjs").prepareGoose(env, connection); }
       catch (error) { dialog.showErrorBox(linuxAgentLabels[name][0], error.message); return; }
-    } else if (name === "opencode") {
+    } else if (name === "opencode" || name === "gauntlet") {
       env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
         model: "hardware-box/default",
         provider: {"hardware-box": {npm:"@ai-sdk/openai-compatible", name:"Tiiny",
           options:{baseURL:connection.endpoint, apiKey:"{env:TIINY_CLI_MODEL_KEY}"},
           models:{default:{name:"default"}}}},
       });
+    } else if (name === "microagent") {
+      env.MICROAGENT_BASE_URL = connection.endpoint;
+      env.MICROAGENT_MODEL = "default";
     } else if (name === "tradingagents") {
       env.TRADINGAGENTS_BASE_URL = connection.endpoint;
       env.TRADINGAGENTS_MODEL = "default";
@@ -515,6 +533,7 @@ async function startLinuxAgent(event, owner, action, name, operation) {
       env.TIINY_PROVIDER_NODE = process.execPath;
     }
     if (name === "tradingagents") env.TRADINGAGENTS_MODEL_API_KEY = connection.apiKey;
+    else if (name === "microagent") env.MICROAGENT_API_KEY = connection.apiKey;
     else if (name !== "goose") env.TIINY_CLI_MODEL_KEY = connection.apiKey;
   }
   const cwd = action === "run" ? require("node:os").homedir() : undefined;

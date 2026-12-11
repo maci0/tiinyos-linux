@@ -10,6 +10,8 @@ pi|v1.1.0|tar|https://github.com/earendil-works/pi/releases/download/v1.1.0/pi-l
 goose|v1.54.0|deb|https://github.com/aaif-goose/goose/releases/download/v1.54.0/goose_1.54.0_amd64.deb|3ae99baeb83b5544571e4a443952a81a11b27de97964ad5c4dce10334cf83f0a
 cline|v0.0.48|deb|https://github.com/cline/cline/releases/download/desktop-v0.0.48/Cline_0.0.48_amd64.deb|72cb599004b4cbba2643b0a0344ddde3fe8d8569b1f59de6f3d559561b42a520
 oh-my-pi|19.4.5|binary|https://github.com/can1357/oh-my-pi/releases/download/v19.4.5/omp-linux-x64|2c43c6c31b363462bd03127f29a9ae6a855d9ebb678680f076b34dfd253bb7f0
+gauntlet|1.58.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.58.0/gauntlet_1.58.0_linux_amd64|5acf22d10702b119137904c0fecfb7d8f422dab04be87b93777ac69c36f82fff
+microagent|0.41.0|binary|https://github.com/maci0/microagent/releases/download/v0.41.0/microagent-v0.41.0-x86_64-linux-musl|36d6e5da764af85d67e39fb8b352abf77eff6330a0b204fb046ffdd10c244c2e
 tradingagents|1.0.2|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.2/tradingagents-linux-x64|24e589a01d049377fa03a49e20850a9eaf576606e488d942b71949797c321f9f
 zcode|4.1.2|appimage|https://cdn-zcode.z.ai/zcode/electron/releases/4.1.2/linux-x64/ZCode-4.1.2-linux-x64.AppImage|50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568
 craft-anything|0.6.1|appimage|https://github.com/storytold/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-linux-x86_64.AppImage|7eadde1d74ab42cc838862fe3f831e3cf3c9fa6ba5e2bf04e2824bbc47146134
@@ -274,6 +276,19 @@ if [ "$action" = run ]; then
     fi
     if [ "$kind" = appimage ] && ! appimage_can_mount; then
         export APPIMAGE_EXTRACT_AND_RUN=1
+    fi
+    if [ "$name" = gauntlet ] && [ -n "${TIINY_CLI_MODEL_KEY:-}" ]; then
+        opencode_dir=$(printf '%s\n' "$catalog" | awk -F '|' '$1 == "opencode" {print $2}')
+        export PATH="$root/opencode/$opencode_dir/package:$PATH"
+        command -v opencode >/dev/null || fail 'Install OpenCode from the Agent Store before opening Gauntlet.'
+        if [ "$#" -eq 0 ]; then
+            printf 'Repository path (absolute or relative to your home): '
+            IFS= read -r project && [ -n "$project" ] || exit 0
+            set -- pick --dir "$project"
+        fi
+    fi
+    if [ "$name" = microagent ] && [ -n "${MICROAGENT_API_KEY:-}" ] && [ "$#" -eq 0 ]; then
+        set -- --repl
     fi
     # Release the Store's Open button once setup finishes, before the app takes over.
     if [ "${TIINY_STORE_OPEN:-}" = 1 ]; then

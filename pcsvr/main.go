@@ -45,7 +45,7 @@ const (
 	responseWindow      = 800 * time.Millisecond
 	httpDiscoverTimeout = time.Second
 	sshListenPort       = 60022
-	deviceSSHPort       = 22
+	deviceSSHPort       = 3588
 	deviceHTTPPort      = 80
 	maxBody             = 1 << 20
 	dnsTTL              = 60

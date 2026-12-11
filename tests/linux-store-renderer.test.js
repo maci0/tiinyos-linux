@@ -165,9 +165,9 @@ async function exerciseStore(platform, assets) {
       gallery.querySelector("header button").click();
       await until(() => !host.querySelector(".agent-screenshot-detail") && !detail.hidden, "return to agent details");
       if (detail.querySelector(".agent-store-author-avatar img")?.src !== icon) throw Error("Missing author artwork fallback");
-      if (host.querySelectorAll(".agent-store-card").length !== catalog.apps.length + 4)
+      if (host.querySelectorAll(".agent-store-card").length !== catalog.apps.length + 6)
         throw Error("Linux Store grid has missing or duplicate listings");
-      for (const name of ["Tiiny Studio","ZCode","Memmy CLI"]) {
+      for (const name of ["Tiiny Studio","ZCode","Memmy CLI","Gauntlet","Microagent"]) {
         host.querySelector(".agent-store-back").click();
         const tile = await until(() => !host.querySelector(".agent-store-detail") && card(name), name + " tile");
         if (!tile.querySelector("small[title]")?.innerText.includes("—")) throw Error(name + " tile lacks like status");
@@ -536,7 +536,7 @@ async function exerciseStore(platform, assets) {
         [...dialog.querySelectorAll("button")].find(b => b.textContent === "Got it").click();
         await until(() => !host.querySelector("dialog.native-agent-manual[open]") && button("Open"), id+" external installation retained");
       }
-      for (const [id,label] of [["tiiny-meeting","TiinyMeeting"],["tiiny-studio","Tiiny Studio"],["craft-anything","Craft Anything"]]) {
+      for (const [id,label] of [["tiiny-meeting","TiinyMeeting"],["tiiny-studio","Tiiny Studio"],["craft-anything","Craft Anything"],["gauntlet","Gauntlet"]]) {
         inventory = [{catalogId:id,label,canUninstall:true}];
         root.render(h(Notifications,{key:id},sidebar,h(AgentStoreEntry,{api,entry,reducedMotion:true})));
         const card = await until(() => !host.querySelector(".agent-store-detail") &&

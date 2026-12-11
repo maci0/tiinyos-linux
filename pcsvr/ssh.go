@@ -9,8 +9,7 @@ import (
 	"time"
 )
 
-// serveSSH forwards 127.0.0.1:60022 to port 22 on the selected box, like the official
-// service. Host tools need no discovery address.
+// serveSSH forwards the loopback listener to the selected device's configured SSH port.
 func serveSSH(ctx context.Context, cfg config, s *state) {
 	ln, err := listenRetry(func() (net.Listener, error) {
 		return net.Listen("tcp", cfg.sshAddress())

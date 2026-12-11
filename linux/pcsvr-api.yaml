@@ -36,7 +36,7 @@ SSHProxy:
   Enabled: true
   Host: 127.0.0.1
   Port: 60022
-  TargetPort: 22
+  TargetPort: 3588
 
 USBLink:
   Enabled: true

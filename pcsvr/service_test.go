@@ -729,7 +729,7 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 	if body["service_status"] != "running" || body["tracked_auth_devices"] != float64(1) || dnsBody["default_ipv4"] != "127.0.0.1" || version["platform"] != "linux/amd64" {
 		t.Fatalf("status fields %+v", body)
 	}
-	if sshBody["status"] != "ok" || sshBody["error_code"] != float64(0) || sshBody["enabled"] != true || sshBody["running"] != false || sshBody["listen_address"] != "127.0.0.1:60022" || sshBody["target_port"] != float64(22) || sshBody["msg"] != "" {
+	if sshBody["status"] != "ok" || sshBody["error_code"] != float64(0) || sshBody["enabled"] != true || sshBody["running"] != false || sshBody["listen_address"] != "127.0.0.1:60022" || sshBody["target_port"] != float64(3588) || sshBody["msg"] != "" {
 		t.Fatalf("ssh snapshot %+v", sshBody)
 	}
 	_, pcsvrStatus := call(t, srv, http.MethodGet, "/pcsvr/status", "")
