@@ -1225,7 +1225,9 @@ function linuxDownloadHistory(saved, inventory, live, seen, open, deviceId) {
   return keep;
 }
 
-function adaptSidebar(source) {
+function adaptSidebar(source, catalog) {
+  const icons = catalog.app.map(app => [app.app_id, catalogArtwork(app.small_icon) ?? catalogArtwork(app.icon)])
+    .filter(([, icon]) => icon);
   const marker = '{entries:[...c??Jw,...l??Jw],inventory:f?`loading`:d?`ready`:`unavailable`}';
   const loading = "R=t===`loading`||t===`ready`&&!L&&!!i";
   const selected = 'Ht&&Vt.entries.some(e=>e.catalogId===Ht)?Ht:void 0';
@@ -1238,6 +1240,7 @@ function adaptSidebar(source) {
     throw Error("Unrecognized TiinyOS My Agents component");
   const recent = [
     ['function qw({entries:e,inventory:t=', 'function qw({entries:e,linuxInventoryFailed,inventory:t='],
+    ['onBrowse:d,rowFocus:f}){let[p,m]', 'onBrowse:d,rowFocus:f}){const sidebarIcon=e=>e.linuxIcon??(!n||!e.iconReference?linuxSidebarIcons.get(e.catalogId):undefined);let[p,m]'],
     ['L&&t===`ready`&&!e.length&&d&&', 'L&&!R&&linuxInventoryFailed&&!e.length&&(0,Y.jsx)(`button`,{type:`button`,className:`workspace-nav-row my-agents-browse`,onClick:()=>window.dispatchEvent(new Event("tiiny-linux-inventory-changed")),children:Uw.text(`retry`)}),L&&t===`ready`&&!e.length&&d&&'],
     ['Uw=y({sidebar:`Sidebar`','Uw=y({retry:`Retry`,sidebar:`Sidebar`'],
     // Inventory and Get replies can arrive in either order.
@@ -1280,7 +1283,8 @@ function adaptSidebar(source) {
     .replace(cancel, 'linuxDownloadStatus(k,o)&&(0,Y.jsx)("span",{"aria-hidden":true,children:linuxDownloadStatus(k,o)}),!o&&e?.phase==="failed"&&e.transferFailure==="download-failed"&&(0,Y.jsx)("span",{role:"status",children:linuxDownloadFailure(e,o)??zw.text("download-failed")}),'+ cancel)
     .replace(selected, 'Ht?Vt.entries.find(e=>e.catalogId===Ht||e.linuxAgent&&linuxAdapterId(e.catalogId)===linuxAdapterId(Ht))?.catalogId:void 0')
     .replace(loading, "R=t===`loading`&&(!e.length||!L)||t===`ready`&&!L&&!!i")
-    .replaceAll(artwork, "children:e.linuxIcon?(0,Y.jsx)('img',{src:e.linuxIcon,width:24,height:24,alt:''}):(0,Y.jsx)(tt,{reference:e.iconReference,alternate:e.alternateIconReference,port:F") +
+    .replaceAll(artwork, "children:sidebarIcon(e)?(0,Y.jsx)('img',{src:sidebarIcon(e),width:24,height:24,alt:''}):(0,Y.jsx)(tt,{reference:e.iconReference,alternate:e.alternateIconReference,port:F") +
+    "\nconst linuxSidebarIcons=new Map(" + JSON.stringify(icons) + ");" +
     "\nconst linuxRequestSpinner=a;\n" + linuxAdapterId.toString() + "\n" + useLinuxDownloads.toString() + "\n" + useLinuxInventory.toString() + "\n" + useLinuxSidebar.toString() + "\n" + linuxDownloadStatus.toString() + "\n" + linuxDownloadFailure.toString() + "\n" + linuxRecentDownload.toString() + "\n" + restoreLinuxDownloads.toString() + "\n" + linuxDownloadHistory.toString();
 }
 

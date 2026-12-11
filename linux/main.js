@@ -284,7 +284,7 @@ electronNet.fetch = async (url, ...args) => {
   const original = await response.text();
   let body = original;
   try {
-    if (url === sidebarAsset) body = adaptSidebar(original);
+    if (url === sidebarAsset) body = adaptSidebar(original, require("./store-catalog.json"));
     else if (url === dashboardAsset) body = require("./workspace-reads").adaptDashboardNavigation(original);
     else if (url === catalogControllerAsset) body = adaptCatalogController(original);
     else if (url === storeArtworkAsset) body = require("./agent-store").adaptStoreArtwork(original, require("./store-catalog.json"));

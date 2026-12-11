@@ -347,9 +347,9 @@ async function exerciseStore(platform, assets) {
         }
       }
       const intent = {catalogId:"LearnHarness", fromStore:true, revision:30};
-      function WorkspaceSidebar({detail, onSelect, preferences, nativeEntries=[]}) {
+      function WorkspaceSidebar({detail, onSelect, preferences, nativeEntries=[], connected=true}) {
         const state = projectSidebar("workspace",true,{status:"ready",entries:[]},{status:"ready",entries:nativeEntries});
-        return h(FixtureSidebar,{...state,expanded:true,connected:true,api:preferences,scope:entry,selected:selectedAgent(state,detail,"agent-store"),onSelect,onBrowse:()=>{}});
+        return h(FixtureSidebar,{...state,expanded:true,connected,api:preferences,scope:entry,selected:selectedAgent(state,detail,"agent-store"),onSelect,onBrowse:()=>{}});
       }
       const sidebar = h(WorkspaceSidebar);
       const store = h(AgentStoreEntry, {api, entry, detailIntent:intent, reducedMotion:true});
@@ -366,6 +366,10 @@ async function exerciseStore(platform, assets) {
       localRead.resolve([{catalogId:"CraftAnything",label:"Craft Anything",canUninstall:true}]);
       await until(()=>host.querySelector('[data-my-agent-id="CraftAnything"]') && host.querySelector('[data-my-agent-id="wa-tiinymusic"]'),
         "restored launcher and device agents together");
+      const offlineRows = [deviceRow, {catalogId:"wa-tiinyvisuals",label:"TiinyVision"}];
+      root.render(h(Notifications,{key:"offline-icons"},h(WorkspaceSidebar,{nativeEntries:offlineRows,connected:false})));
+      await until(()=>offlineRows.every(({catalogId})=>
+        host.querySelector(`[data-my-agent-id="${catalogId}"] img`)?.naturalWidth), "bundled icons for disconnected Tiiny agents");
       startup([]);
       window.tiinyLinuxInventory=async()=>[];
       window.dispatchEvent(new Event("tiiny-linux-inventory-changed"));
@@ -980,7 +984,7 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
   const linuxArtwork = adaptStoreArtwork(content(files[artworkAsset]).toString(), linuxRaw);
   const linuxController = adaptCatalogController(content(files[controllerAsset]).toString());
   const linuxStore = adaptStore(content(files[names.store]).toString(), getReleases(linuxCatalog.apps), linuxCatalog.promotions) + "\nexport {Se as FixturePromotions,LinuxStoreIcon};";
-  const sidebarSource = adaptSidebar(content(files[names.index]).toString());
+  const sidebarSource = adaptSidebar(content(files[names.index]).toString(), linuxRaw);
   const selection = sidebarSource.match(/let Wt=(l===`agent-store`&&Ht[^;]+),Gt=l===`agent-store`&&!Wt;return/)[1];
   const linuxSidebar = sidebarSource + "\nexport function selectedAgent(Vt,Ht,l){return " + selection + "}\nexport {qw as FixtureSidebar,Qw as projectSidebar,Fw as FixtureDownloads,Pw as downloadSubtitle,FC as useDeviceDownloads,Bw as DeviceDownloadFeedback};";
   const snapshots = [];
