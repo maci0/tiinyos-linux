@@ -1,4 +1,9 @@
-# TiinyOS on Linux
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
+    <img src="docs/logo-light.svg" alt="TiinyOS on Linux" width="400">
+  </picture>
+</h1>
 
 Run Tiiny’s official desktop app on x86-64 Linux with a Tiiny box over USB or
 Wi-Fi. This unofficial port has no affiliation with or endorsement from Tiiny AI.
@@ -10,7 +15,7 @@ curl -fLo tiinyos https://github.com/maci0/tiinyos-linux/releases/latest/downloa
 chmod +x tiinyos && ./tiinyos
 ```
 
-The standalone launcher (28 MB in v0.5.0) adds TiinyOS to the app menu. On first
+The standalone launcher (28 MB in v0.6.0) adds TiinyOS to the app menu. On first
 start it downloads TiinyOS from Tiiny (140 MB) and Electron (110 MB) to
 `~/.local/share/tiinyos`. It checks for app updates at startup. ARM64 is unsupported.
 
