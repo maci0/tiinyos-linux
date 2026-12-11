@@ -52,6 +52,8 @@ const agents = {
   goose: ["Goose"],
   cline: ["Cline"],
   "oh-my-pi": ["Oh My Pi", "A terminal coding agent for working on a codebase.", "can1357"],
+  gauntlet: ["Gauntlet", "Run coding-agent reviews on a Git repository.", "maci0"],
+  microagent: ["Microagent", "Work on code with a terminal agent.", "maci0"],
   tradingagents: ["TradingAgents", "Research financial markets with a team of agents.", "Tauric Research"],
   zcode: ["ZCode", "Work with a coding agent in a desktop workspace.", "Z.ai"],
   "craft-anything": ["Craft Anything", "Create images and video with generative AI tools.", "Storytold"],
@@ -118,6 +120,9 @@ function LinuxStoreIcon({app, ...props}) {
 function mergeLinuxAgents(apps, visible, releases, inventory, downloads, nativeOffer) {
   // Keep each publisher slot when its Linux launcher supplies the visible card.
   const result = apps.map(app => app.platforms.some(p => p.name === "web") || !visible || visible(app) ? app : null);
+  const studio = apps.findIndex(app => app.id === "wa-tiinystudio" && app.name === "Tiiny Studio");
+  if (result[studio] && releases.some(release => release.linuxAgent === "tiiny-studio"))
+    result[studio] = {...result[studio], name:"Tiiny Studio (Web)"};
   for (const release of releases) {
     const match = findStoreCard(apps, release.id, releases);
     const index = apps.indexOf(match);
@@ -247,7 +252,7 @@ function adaptStore(source, releases, promotions = []) {
 }
 
 function isTerminalAgent(key) {
-  return ["opencode", "pi", "oh-my-pi", "tradingagents", "memmy"].includes(key);
+  return ["opencode", "pi", "oh-my-pi", "gauntlet", "microagent", "tradingagents", "memmy"].includes(key);
 }
 
 // curl separates progress lines with carriage returns. Pipe reads can split a line.
@@ -1169,7 +1174,7 @@ function adaptCliModel(source) {
       return result === "configured" && workspace.current() && focused();
     };
     module.linuxCliModel = async (id, frame) => {
-      if (!["pi","oh-my-pi","opencode","tradingagents","learnharness","genoffice","craft-anything","hermes","goose"].includes(id)) return;
+      if (!["pi","oh-my-pi","opencode","gauntlet","microagent","tradingagents","learnharness","genoffice","craft-anything","hermes","goose"].includes(id)) return;
       const session = linuxWorkspace(frame);
       if (!session) return;
       const {current, authority} = session;

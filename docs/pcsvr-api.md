@@ -943,7 +943,7 @@ The Intel package ships an older, smaller `pcsvr` and a two-line config
 |---|---|---|
 | 60000 | `Host` / `Port` | HTTP API and the device websocket |
 | 60053 | `DNS.ListenPort` | DNS for `tiiny.local`. `TTLSeconds` 60. `DefaultIPv4` is `127.0.0.1` until a device is selected |
-| 60022 | `SSHProxy.Port` | TCP copy to the selected device's `TargetPort` (22) |
+| 60022 | `SSHProxy.Port` | TCP copy to the selected device's `TargetPort` (3588) |
 | 80 and 443 | `ConnectPage.HTTPPort`, `HTTPSPort` | "Please connect Tiiny device". `ProxyMode: device` forwards through `LocalProxyPort` 8004 |
 | 60001 | `WebUI.Port` | pcsvr's own status page. `DefaultLanguage: en`. The page shows this port and the API port |
 | 60002 | WireGuard `ListenPort` in `tiiny-wg.conf` | Host side of the tunnel. Address `10.0.0.1/24` and `fd81:7:7:7::1/128` |
@@ -961,7 +961,11 @@ the selected device address for that name in the Tiiny DNS zones. The UDP
 listener and `/dns/resolve` return the configured record and TTL. Deleting
 an override restores the device address. DNS names are case-insensitive.
 The SSH proxy forwards a client's write-side EOF to the device and lets
-the client read the device's remaining reply.
+the client read the device's remaining reply. Enable SSH on device service
+0.1.62 or later through `tiiny ssh enable`. With a selected, SSH-enabled
+device, connect through the Linux proxy using `ssh -p 60022 tiiny@127.0.0.1`.
+Set `SSHProxy.TargetPort: 22` for a device configured to listen on port 22.
+[Tiiny SDK SSH guide](https://dev.tiiny.ai/#/api-reference-ssh)
 
 `WindowsCompatListener` (default true) is the extra DNS listener the
 Windows build uses so the system resolver picks up `*.tiiny`. The Apple
@@ -1227,7 +1231,7 @@ client cannot refresh. The client host string in the binary is
 |---|---|---|
 | GET | `/pcsvr/version` | `version`, `build_time`, `git_commit`, `go_version`, `platform`, `status` |
 | GET | `/version` | Same handler, short path |
-| GET | `/status` and `/pcsvr/status` | `StatusSnapshotResp`: `updated_at`, `service_status` (`running`), `tracked_auth_devices`, `version` (`version`, `build_time`, `git_commit`, `go_version`, `platform`, `status`), `dns` (`enabled`, `running`, `domain`, `listen_address`, `default_ipv4`, `record_count`), `ssh_proxy` (`status` `ok`, `error_code` 0, `enabled` and `running` from the proxy, `listen_address` `127.0.0.1:60022`, `target_port` 22, `command` `ssh tiiny@` plus the selected address, or `ssh tiiny@[address]` when the address contains a colon, empty `msg`), `usb_auto_eject` (`enabled`, `supported`, `msg`), `wireguard` (no manager: `status` `error`, `error_code` 50020, `wireguard_status` `Unavailable`, `msg` `wireguard manager is unavailable`; a manager present: `status` `ok`, `error_code` 0, empty `msg`, and the four bools from the manager), `usb_networks` |
+| GET | `/status` and `/pcsvr/status` | `StatusSnapshotResp`: `updated_at`, `service_status` (`running`), `tracked_auth_devices`, `version` (`version`, `build_time`, `git_commit`, `go_version`, `platform`, `status`), `dns` (`enabled`, `running`, `domain`, `listen_address`, `default_ipv4`, `record_count`), `ssh_proxy` (`status` `ok`, `error_code` 0, `enabled` and `running` from the proxy, `listen_address` `127.0.0.1:60022`, `target_port` 3588 by default, `command` with the selected device address and configured SSH port, empty `msg`), `usb_auto_eject` (`enabled`, `supported`, `msg`), `wireguard` (no manager: `status` `error`, `error_code` 50020, `wireguard_status` `Unavailable`, `msg` `wireguard manager is unavailable`; a manager present: `status` `ok`, `error_code` 0, empty `msg`, and the four bools from the manager), `usb_networks` |
 | GET | `/status/stream` | `StatusStreamHandler`. Websocket. First text frame is the snapshot plus `event: status` |
 | GET | `/debug/guard/status` and `/debug/guard/probe` | The route table registers both as GET. The response type is `status`, `error_code`, `active`, `enabled`, `msg`. A nil guard is `status` `error`, `error_code` 40302, `msg` `guard unavailable`, with `active` and `enabled` omitted. This process has no guard |
 | POST | `/debug/guard/standdown` | Same 48-byte response. The nil-guard path is 40302, `guard unavailable`. The suspend call runs only when a guard pointer is present |

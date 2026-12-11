@@ -103,3 +103,35 @@ test("the Store resolves the current HTTP browser and its icon outside the priva
   assert.equal(next.name,"second");
   assert.notEqual(original.icon,next.icon);
 });
+
+test("main.js sets the Wayland app_id and window icon from the desktop entry and app icon", t => {
+  const electron = process.env.TIINY_TEST_ELECTRON || path.join(os.homedir(),".local/share/tiinyos/app/electron-45.2.2/electron");
+  if (!fs.existsSync(electron) || !process.env.WAYLAND_DISPLAY)
+    return t.skip("Requires the packaged Linux Electron and Wayland");
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(),"tiiny-wayland-icon-"));
+  t.after(()=>fs.rmSync(dir,{force:true,recursive:true}));
+  const asar = path.join(dir,"app.asar"), data = path.join(dir,"data");
+  fs.mkdirSync(asar,{recursive:true});
+  fs.mkdirSync(data,{recursive:true});
+  fs.copyFileSync(path.resolve(__dirname,"../linux/agent-icons/cline.png"),path.join(dir,"icon.png"));
+  fs.writeFileSync(path.join(asar,"package.json"),JSON.stringify({main:"index.js",version:"1.0.0"}));
+  fs.writeFileSync(path.join(asar,"index.js"),`const {app,BrowserWindow}=require("electron");
+app.setName("TiinyOS");
+app.whenReady().then(()=>{
+  new BrowserWindow({show:true,width:1,height:1,frame:false,transparent:true}).loadURL("about:blank");
+  setTimeout(()=>app.exit(0),250);
+});`);
+  const result = spawnSync(electron,[
+    path.resolve(__dirname,"../linux/main.js"),
+    "--ozone-platform=wayland","--no-sandbox","--disable-dev-shm-usage","--disable-gpu-sandbox",
+  ],{
+    encoding:"utf8", timeout:10000,
+    env:{
+      ...process.env, HOME:dir, TIINY_DATA_DIR:data, TIINY_ASAR:asar, TIINY_CATALOG_PORT:"60000",
+      CHROME_DESKTOP:"tiinyos.desktop", ELECTRON_OZONE_PLATFORM_HINT:"wayland", WAYLAND_DEBUG:"client",
+    },
+  });
+  assert.equal(result.status,0,result.stderr);
+  assert.match(result.stderr,/xdg_toplevel#\d+\.set_app_id\("tiinyos"\)/);
+  assert.match(result.stderr,/xdg_toplevel_icon_manager_v1#\d+\.set_icon\(/);
+});

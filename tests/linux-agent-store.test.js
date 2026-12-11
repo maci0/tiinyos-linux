@@ -98,10 +98,39 @@ test("Linux listings supply square artwork and locally authored pages supply bun
 test("desktop launch routing matches the platform shown on each card", () => {
   const {isTerminalAgent} = require("../linux/agent-store");
   for (const app of getReleases()) {
-    const cli = ["opencode", "pi", "memmy", "oh-my-pi", "tradingagents"].includes(app.linuxAgent);
+    const cli = ["opencode", "pi", "memmy", "oh-my-pi", "gauntlet", "microagent", "tradingagents"].includes(app.linuxAgent);
     assert.equal(isTerminalAgent(app.linuxAgent), cli, app.name);
     if (!app.catalogOnly) assert.equal(app.platforms[0].kind, cli ? "cli" : "desktop", app.name);
   }
+});
+
+test("Tiiny Studio web and desktop editions have distinct Store names", () => {
+  const {mergeLinuxAgents} = require("../linux/agent-store");
+  const desktop = getReleases().find(card => card.linuxAgent === "tiiny-studio");
+  const web = {id:"wa-tiinystudio", name:"Tiiny Studio", platforms:[{name:"web"}]};
+  const cards = mergeLinuxAgents([web], () => true, [desktop]);
+  assert.deepEqual(cards.map(card => [card.id, card.name]), [
+    ["wa-tiinystudio", "Tiiny Studio (Web)"], ["tiiny-studio", "Tiiny Studio"],
+  ]);
+  assert.equal(cards[0].platforms, web.platforms);
+});
+
+test("Gauntlet opens its picker with the Store-installed OpenCode", t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "tiiny-gauntlet-"));
+  t.after(() => fs.rmSync(home, {recursive:true, force:true}));
+  const env = {...process.env, HOME:home, XDG_DATA_HOME:path.join(home, "data"), TIINY_CLI_MODEL_KEY:"fixture"};
+  const root = path.join(env.XDG_DATA_HOME, "tiinyos", "linux-agents");
+  const releases = getReleases();
+  const versions = Object.fromEntries(releases.map(app => [app.linuxAgent, app.version ?? app.platforms[0].version]));
+  const gauntlet = path.join(root, "gauntlet", versions.gauntlet, "gauntlet");
+  const opencode = path.join(root, "opencode", versions.opencode, "package", "opencode");
+  for (const file of [gauntlet, opencode]) {
+    fs.mkdirSync(path.dirname(file), {recursive:true});
+    fs.writeFileSync(file, '#!/bin/sh\ncommand -v opencode\nprintf "%s\\n" "$@"\n', {mode:0o700});
+  }
+  const script = path.resolve(__dirname, "../linux/agents.sh");
+  const output = execFileSync("sh", [script, "run", "gauntlet"], {env, input:"repos/my project\n", encoding:"utf8"});
+  assert.ok(output.endsWith(`${opencode}\npick\n--dir\nrepos/my project\n`));
 });
 
 test("Store and sidebar share inventory reads until an installation changes", async () => {
@@ -1631,10 +1660,10 @@ test("Agent Open only hands the model grant to the workspace that requested it",
   state.targetGeneration++;
   receipt.resolve({connection});
   assert.equal(await retired, undefined);
-  for (const id of ["pi","oh-my-pi","tradingagents","learnharness","genoffice","craft-anything"]) assert.equal(await get(id,frame), connection);
+  for (const id of ["pi","oh-my-pi","gauntlet","microagent","tradingagents","learnharness","genoffice","craft-anything"]) assert.equal(await get(id,frame), connection);
   options.metadata.nativeCatalogStatus = () => "access-lost";
   assert.equal(await get("pi",frame), undefined);
-  assert.equal(calls, 7);
+  assert.equal(calls, 9);
   let handoffs = 0;
   assert.equal(await session.linuxMeetingHandoff(frame, () => true, () => { handoffs++; }), false);
   assert.equal(handoffs, 0);
@@ -2677,6 +2706,7 @@ test("Cline refocuses its own live window only for the same model connection", a
 
 for (const [agent,endpoint,key] of [
   ["oh-my-pi","TIINY_PI_MODEL_ENDPOINT","TIINY_CLI_MODEL_KEY"],
+  ["microagent","MICROAGENT_BASE_URL","MICROAGENT_API_KEY"],
   ["tradingagents","TRADINGAGENTS_BASE_URL","TRADINGAGENTS_MODEL_API_KEY"],
 ]) test(`${agent} Open passes the scoped model connection to its terminal`, async () => {
   const {launch,checks,children,errors} = catalogInstallFixture();
@@ -2690,6 +2720,7 @@ for (const [agent,endpoint,key] of [
   assert.ok(!children[0].args.includes("test-model-key"));
   assert.equal(children[0].opts.env[endpoint],"http://fixture/agent-model/v1");
   assert.equal(children[0].opts.env[key],"test-model-key");
+  if (agent === "microagent") assert.equal(children[0].opts.env.MICROAGENT_MODEL,"default");
   if (agent === "tradingagents") assert.equal(children[0].opts.env.TRADINGAGENTS_MODEL,"default");
 });
 
