@@ -3,7 +3,7 @@
     "version": "0.41.0",
     "source": "https://github.com/maci0/microagent/releases/tag/v0.41.0",
     "type": "Developer",
-    "description": "Work on a codebase in an interactive terminal session using the connected Tiiny's default model.",
+    "description": "Work on a codebase in an interactive terminal session using the connected Tiiny's default model. To install on the box, run tiinyos agents device install microagent.",
     "previews": ["microagent-1"],
     "platform": {
       "license": "MIT",
@@ -16,7 +16,7 @@
     "version": "1.58.0",
     "source": "https://github.com/maci0/gauntlet/releases/tag/v1.58.0",
     "type": "Developer",
-    "description": "Compose a review run for a Git repository. Install OpenCode, then select it in Gauntlet to review with the connected Tiiny model.",
+    "description": "Compose a review run for a Git repository. Install OpenCode, then select it in Gauntlet to review with the connected Tiiny model. To install on the box, run tiinyos agents device install gauntlet.",
     "previews": ["gauntlet-1"],
     "platform": {
       "license": "AGPL-3.0-or-later",

@@ -17,7 +17,10 @@ version. First installs can fall back to the release pinned by SHA-256.
 Before activating an unpinned update, the launcher uses Electron in Node mode
 to apply the Linux patches and parse the staged scripts. Missing or ambiguous
 chunks, changed patch targets, syntax errors or a 30-second timeout reject
-the candidate. The installer stays cached for retry. Runtime behavior still
+the candidate. The installer stays cached. For a confirmed patch mismatch,
+the launcher skips repeat extraction for 24 hours or until the installer,
+runtime or launcher changes. Download failures and timeouts can retry on
+the next launch. Runtime behavior still
 needs the [browser tests](../README.md#check-an-upstream-release).
 
 One launcher owns each profile’s services (`flock` on `launcher.lock`).

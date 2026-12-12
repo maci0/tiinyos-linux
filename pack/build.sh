@@ -9,6 +9,8 @@
 # Output: dist/tiinyos
 
 set -eu
+umask 022
+export CGO_ENABLED=0 GOAMD64=v1 GOFLAGS=-mod=readonly GOWORK=off
 
 ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 STAGE=$ROOT/.scratch/pack-stage
@@ -64,6 +66,8 @@ fi
 mkdir -p "$STAGE/linux/swagger-ui"
 tar -xzf "$SWAGGER_TAR" --strip-components=1 -C "$STAGE/linux/swagger-ui" \
   package/LICENSE package/NOTICE package/swagger-ui.css package/swagger-ui-bundle.js
-python3 "$ROOT/pack/payload.py" "$STAGE" "$ROOT/repackage/payload.zip"
+go run "$ROOT/pack/payload.go" "$STAGE" "$ROOT/repackage/payload.zip"
 (cd "$ROOT/repackage" && go build -trimpath -buildvcs=false -o "$ROOT/dist/tiinyos" .)
+cp "$STAGE/linux/7zz-License.txt" "$ROOT/dist/"
+(cd "$ROOT/dist" && sha256sum tiinyos 7zz-License.txt > SHA256SUMS)
 ls -lh "$ROOT/dist/tiinyos"

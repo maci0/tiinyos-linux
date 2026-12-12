@@ -8,6 +8,12 @@
 Run Tiiny’s official desktop app on x86-64 Linux with a Tiiny box over USB or
 Wi-Fi. This unofficial port has no affiliation with or endorsement from Tiiny AI.
 
+[Watch the 20-second tour](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
+
+| Agent Store | Microagent on Linux |
+| --- | --- |
+| [![Browse desktop and terminal apps in the Agent Store](docs/img/agent-store.png)](docs/img/agent-store.png) | [![Microagent installation page and terminal preview](docs/img/microagent.png)](docs/img/microagent.png) |
+
 ## Install
 
 ```sh
@@ -15,9 +21,45 @@ curl -fLo tiinyos https://github.com/maci0/tiinyos-linux/releases/latest/downloa
 chmod +x tiinyos && ./tiinyos
 ```
 
-The standalone launcher (28 MB in v0.7.0) adds TiinyOS to the app menu. On first
+The standalone launcher adds TiinyOS to the app menu. On first
 start it downloads TiinyOS from Tiiny (140 MB) and Electron (110 MB) to
 `~/.local/share/tiinyos`. It checks for app updates at startup. ARM64 is unsupported.
+
+## Command line
+
+Run `tiinyos` to open the desktop. Help, version, schema, agent lists and
+previews work offline without installing the desktop.
+
+```sh
+./tiinyos --help
+./tiinyos status --json
+./tiinyos doctor
+./tiinyos update --check
+./tiinyos agents list --json
+./tiinyos schema agents install
+./tiinyos agents install gauntlet --dry-run
+./tiinyos agents run gauntlet --help
+```
+
+Agent lists default to tab-separated names and versions, including in pipes.
+Use `--output json` for data on stdout and a final JSON error on stderr
+on failure. The [CLI Spec](https://clispec.dev/) schema describes each command.
+Install and uninstall run without confirmation. Preview either with `--dry-run`.
+Arguments after `agents run NAME` go to the agent. Pass desktop switches
+after `tiinyos --`. Both launch modes preserve child output.
+
+`status` reads the local PC service and installed files. `doctor` suggests
+repairs and exits 3 when a check needs attention. `update --check` queries
+GitHub and Tiiny independently. It installs nothing and exits 4 if either
+lookup fails. Both outcomes leave a usable report on stdout.
+
+Load completions in the current shell after adding `tiinyos` to your PATH.
+
+| Shell | Command |
+| --- | --- |
+| Bash | `source <(tiinyos completion bash)` |
+| Zsh after `compinit` | `source <(tiinyos completion zsh)` |
+| Fish | `tiinyos completion fish \| source` |
 
 ## What works
 
@@ -46,7 +88,7 @@ any `tiiny-usb-<mac>` NetworkManager profile. For files each integration leaves 
 
 ## Development
 
-Build from source with Go 1.27, python3, curl and tar.
+Build on x86-64 Linux with Go 1.27, curl and tar. CI uses Go 1.27.5.
 
 ```sh
 pack/build.sh                                                  # dist/tiinyos
@@ -54,6 +96,35 @@ for m in pcsvr fetch repackage; do (cd $m && go test ./...); done
 ```
 
 [Repository layout](docs/how-it-works.md#repository-layout) · [Launcher configuration](linux/README.md) · [PC service API](docs/pcsvr-api.md)
+
+### Verify and release
+
+Run `pack/verify.sh` with Python 3.11+, jsonschema, Pillow, Chromium, Noto
+Sans, Bash, Zsh and Fish. It downloads a checksum-pinned CLI schema, builds
+twice in different timezones, compares SHA-256 checksums, runs Go and Python
+tests, and checks CLI behavior, setup screenshots and idle PC service costs.
+Set `CHROMIUM` to the browser executable if needed. Inspect failed screenshots
+under `.scratch/checks/`.
+
+Run `pack/upstream.sh pinned` after building for the desktop tests. It needs
+Node 24+, Chromium and network access. `pack/upstream.sh candidate` probes
+the newest offered desktop in a temporary directory and checks path changes.
+It parses candidate JavaScript without launching it. Browser tests use only
+the checksum-pinned package.
+
+The [Linux workflow](.github/workflows/linux.yml) verifies pull requests,
+main and release tags. Change `const version` in `repackage/cli.go` and push a
+matching annotated `vX.Y.Z` tag. CI rejects mismatches. The release job
+checks the tested artifacts again before publishing the launcher, license
+and checksums to GitHub. To verify a download, place all three files in one
+directory and run `sha256sum --check SHA256SUMS`.
+
+Daily and manual runs also check upstream compatibility and generate an
+`integration-review` artifact. Review `report.txt` and `integrations.patch`
+before applying with `git apply`. The patch requires matching GitHub asset
+names and SHA-256 digests across all pinned architectures. Review other
+publishers, source commits and changed release channels manually. Dependabot
+checks Go modules and workflow actions weekly.
 
 ### Check an upstream release
 

@@ -116,6 +116,25 @@ test("Tiiny Studio web and desktop editions have distinct Store names", () => {
   assert.equal(cards[0].platforms, web.platforms);
 });
 
+test("Device installs select only ARM64 agents through the Tiiny SSH proxy", t => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "tiiny-arm-"));
+  t.after(() => fs.rmSync(home, {recursive:true, force:true}));
+  const env = {...process.env, PATH:home+":"+process.env.PATH, XDG_DATA_HOME:home};
+  const stub = (name, body) => fs.writeFileSync(path.join(home,name), "#!/bin/sh\n"+body+"\n", {mode:0o700});
+  stub("uname", "echo aarch64");
+  stub("ssh", 'test "$1 $2 $3" = "-p 60022 tiiny@127.0.0.1" || exit 1\nshift 3\nexec sh -c "$*"');
+  const run = (...args) => execFileSync("sh",[path.resolve(__dirname,"../linux/agents.sh"),...args],
+    {env,encoding:"utf8",stdio:"pipe"});
+  assert.deepEqual(run("list").trim().split("\n").map(row => row.split("\t")[0]).sort(), ["gauntlet","microagent"]);
+  for (const name of ["microagent","gauntlet"]) {
+    stub("curl", 'echo "$@" >&2; exit 22');
+    assert.throws(() => run("device","install",name), error =>
+      error.stderr.includes(name === "microagent" ? "aarch64-linux-musl" : "linux_arm64"));
+    run("device","uninstall",name);
+  }
+  assert.throws(() => run("device","install","pi"), {status:2});
+});
+
 test("Gauntlet opens its picker with the Store-installed OpenCode", t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "tiiny-gauntlet-"));
   t.after(() => fs.rmSync(home, {recursive:true, force:true}));

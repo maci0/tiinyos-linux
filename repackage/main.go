@@ -11,16 +11,114 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
+	"strings"
 	"syscall"
 )
 
 func main() {
+	args := parse(os.Args[1:])
+	osCommand := args[0]
+	var result object
+	if dryRun && (args[0] != "agents" || len(args) < 2 || (args[1] != "device" && args[1] != "install" && args[1] != "uninstall")) {
+		usageError("--dry-run requires install or uninstall")
+	}
+	switch args[0] {
+	case "schema", "help":
+		describe(strings.Join(args[1:], " "), args[0] == "schema")
+		return
+	case "completion":
+		if len(args) != 2 {
+			usageError("completion requires bash, zsh or fish")
+		}
+		complete(args[1])
+		return
+	case "status", "doctor":
+		if len(args) != 1 {
+			usageError(args[0] + " takes no arguments")
+		}
+	case "update":
+		if len(args) != 2 || args[1] != "--check" {
+			usageError("use tiinyos update --check")
+		}
+	case "version":
+		if len(args) != 1 {
+			usageError("version takes no arguments")
+		}
+		if structured {
+			emit(object{"name": "tiinyos", "version": version})
+		} else {
+			fmt.Println("tiinyos", version)
+		}
+		return
+	case "agents":
+		if len(args) == 1 {
+			args = append(args, "list")
+		}
+		action, target := args[1], "linux"
+		var name string
+		switch action {
+		case "list":
+			if len(args) != 2 {
+				usageError("agents list takes no arguments")
+			}
+			items := agentList()
+			if structured {
+				emit(object{"items": items})
+			} else {
+				for _, row := range items {
+					fmt.Printf("%s\t%s\n", row["name"], row["version"])
+				}
+			}
+			return
+		case "device":
+			if len(args) != 4 || (args[2] != "install" && args[2] != "uninstall") || !slices.Contains(deviceNames, args[3]) {
+				usageError("expected agents device install|uninstall microagent|gauntlet")
+			}
+			action, name, target = args[2], args[3], "device"
+		case "install", "uninstall", "run":
+			if len(args) < 3 || args[2] == "" || (action != "run" && len(args) != 3) {
+				usageError("agents " + action + " requires one agent name")
+			}
+			name = args[2]
+			if !slices.ContainsFunc(agentList(), func(row object) bool { return row["name"] == name }) {
+				usageError(fmt.Sprintf("unknown agent %q", name))
+			}
+		default:
+			usageError(fmt.Sprintf("unknown agents command %q", args[1]))
+		}
+		if action != "run" {
+			result = object{"name": name, "action": action, "target": target, "dry_run": dryRun}
+			if dryRun {
+				if structured {
+					emit(result)
+				} else {
+					fmt.Printf("Would %s %s (target %s)\n", action, name, target)
+				}
+				return
+			}
+		}
+	case "desktop":
+		args = args[1:]
+		if len(args) > 0 && args[0] == "agents" {
+			usageError("use tiinyos agents directly")
+		}
+	default:
+		usageError(fmt.Sprintf("unknown command %q", args[0]))
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		fatal(err)
 	}
 	root := filepath.Join(home, ".local", "share", "tiinyos")
+	switch osCommand {
+	case "status", "doctor":
+		os.Exit(diagnostics(root, "http://127.0.0.1:60000", osCommand == "doctor"))
+	case "update":
+		os.Exit(checkUpdates(filepath.Join(root, "app")))
+	}
 	launcher := filepath.Join(root, "launcher")
 	if err := ensurePayload(launcher); err != nil {
 		fatal(err)
@@ -35,8 +133,21 @@ func main() {
 		"TIINY_DATA_DIR="+filepath.Join(root, "data"),
 		"TIINY_APP_DIR="+filepath.Join(root, "app"),
 	)
-	args := append([]string{script}, os.Args[1:]...)
-	fatal(syscall.Exec(script, args, env))
+	if !structured {
+		fatal(syscall.Exec(script, append([]string{script}, args...), env))
+	}
+	cmd := exec.Command(script, args...)
+	cmd.Env, cmd.Stdin, cmd.Stderr = env, os.Stdin, os.Stderr
+	cmd.Stdout = os.Stdout
+	if result != nil {
+		cmd.Stdout = os.Stderr
+	}
+	if err := cmd.Run(); err != nil {
+		fatal(err)
+	}
+	if result != nil {
+		emit(result)
+	}
 }
 
 func ensurePayload(dir string) error {
@@ -77,6 +188,5 @@ func ensurePayload(dir string) error {
 }
 
 func fatal(err error) {
-	fmt.Fprintln(os.Stderr, "tiinyos:", err)
-	os.Exit(1)
+	fail(1, "failed", err.Error(), "Check the diagnostics above and run tiinyos help.")
 }

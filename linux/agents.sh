@@ -22,7 +22,7 @@ hermes|0.23.6|source|https://raw.githubusercontent.com/NousResearch/hermes-agent
 memmy|1.2.8|source|https://github.com/MemTensor/memmy-agent/releases/download/v1.2.8/install.sh|2ae91d18ca8ab89695ec0fc903339161ea3e1953b70ad0a4951868ea10098c9d'
 
 usage() {
-    printf '%s\n' 'Usage: tiinyos agents list' '       tiinyos agents install NAME' '       tiinyos agents run NAME [ARGS...]' '       tiinyos agents uninstall NAME'
+    printf '%s\n' 'Usage: tiinyos agents list' '       tiinyos agents device install|uninstall microagent|gauntlet' '       tiinyos agents install NAME' '       tiinyos agents run NAME [ARGS...]' '       tiinyos agents uninstall NAME'
 }
 fail() {
     printf 'tiinyos agents: %s\n' "$*" >&2
@@ -114,6 +114,20 @@ meeting_app_bytes=132001050
 meeting_electron_bytes=124861804
 meeting_sqlite_bytes=1147018
 meeting_total_bytes=$((meeting_app_bytes + meeting_electron_bytes + meeting_sqlite_bytes))
+if [ "${1:-}" = device ]; then
+    [ "$#" = 3 ] || { usage >&2; exit 2; }
+    case "$2" in install|uninstall) ;; *) usage >&2; exit 2 ;; esac
+    case "$3" in microagent|gauntlet) ;; *) usage >&2; exit 2 ;; esac
+    exec ssh -p 60022 tiiny@127.0.0.1 'test "$(uname -m)" = aarch64 && sh -s --' "$2" "$3" < "$0"
+fi
+arch=$(uname -m)
+case "$arch" in
+    aarch64)
+        catalog='microagent|0.41.0|binary|https://github.com/maci0/microagent/releases/download/v0.41.0/microagent-v0.41.0-aarch64-linux-musl|237c00beb1b7e9a7a2008add0a1bc583a0b3fc4f23426f27416acf83fde61ce1
+gauntlet|1.58.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.58.0/gauntlet_1.58.0_linux_arm64|fc7de2c120e42fda00cdd2f7cde105df8937d6ea6c67fd3e7eff70101f7b9c34' ;;
+    x86_64) ;;
+    *) fail "Unsupported architecture: $arch" ;;
+esac
 case "${1:-list}" in
     paused)
         printf '%s\n' "$catalog" | while IFS="|" read -r name version kind url checksum; do
@@ -172,7 +186,6 @@ case "${1:-list}" in
     installed|install|run|uninstall|discard-paused) action=$1; shift ;;
     *) usage >&2; exit 2 ;;
 esac
-[ "$(uname -m)" = x86_64 ] || fail 'These release pins are for Linux x86-64'
 name=${1:-}
 [ -n "$name" ] || fail 'Specify an agent name from tiinyos agents list'
 shift
@@ -282,8 +295,9 @@ if [ "$action" = run ]; then
         export PATH="$root/opencode/$opencode_dir/package:$PATH"
         command -v opencode >/dev/null || fail 'Install OpenCode from the Agent Store before opening Gauntlet.'
         if [ "$#" -eq 0 ]; then
-            printf 'Repository path (absolute or relative to your home): '
-            IFS= read -r project && [ -n "$project" ] || exit 0
+            if [ -t 0 ]; then printf 'Repository path (absolute or relative to your home): ' >&2; fi
+            IFS= read -r project || fail 'Supply a repository with tiinyos agents run gauntlet pick --dir PATH'
+            [ -n "$project" ] || exit 0
             set -- pick --dir "$project"
         fi
     fi
@@ -549,6 +563,7 @@ if [ "$kind" != source ] && [ "$kind" != deb ] && [ -x "$entry" ] && matches_che
         if [ "$progress" = 1 ]; then printf 'tiiny-download-install\n' >&2; fi
         profile_driver prepare "$entry"
     fi
+    if [ "$arch" = aarch64 ]; then printf 'Run on Tiiny: %s\n' "$entry"; fi
     printf '%s %s is already installed.\n' "$name" "$version"
     exit 0
 fi
@@ -657,4 +672,8 @@ if [ "$name" = hermes ]; then
 fi
 # Wake an open Store after publishing the executable.
 touch "$root/.inventory-changed"
+if [ "$arch" = aarch64 ]; then
+    printf 'Installed %s %s. Run on Tiiny: %s\n' "$name" "$version" "$entry"
+    exit 0
+fi
 printf 'Installed %s %s. Run: tiinyos agents run %s\n' "$name" "$version" "$name"

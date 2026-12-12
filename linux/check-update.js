@@ -9,6 +9,11 @@ const workspace = require("./workspace-reads");
 const bundleAsset = require("./bundle-asset");
 const asar = process.argv[2];
 const read = file => fs.readFileSync(path.join(asar, file), "utf8");
+// Distinguish patch mismatches from a missing runtime or a failed filesystem operation.
+process.on("uncaughtException", error => {
+  console.error(error.message);
+  process.exitCode = error instanceof SyntaxError || /^(Unsupported desktop entry|Cannot identify|Unrecognized TiinyOS)/.test(error.message) ? 42 : 1;
+});
 const entry = JSON.parse(read("package.json")).main;
 if (entry !== "dist/main/index.js") throw Error("Unsupported desktop entry " + entry);
 

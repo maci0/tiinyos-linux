@@ -638,3 +638,71 @@ func TestIncompatibleUpdateKeepsCurrent(t *testing.T) {
 		t.Fatalf("unexpected installations: %s", got)
 	}
 }
+
+func TestRejectedUpdateSkipsExtractionUntilRuntimeChanges(t *testing.T) {
+	svc := &service{newest: "1.1.2"}
+	withServer(t, svc)
+	root := t.TempDir()
+	extractPackage = fakeExtract(t, true)
+	t.Setenv("TIINY_ELECTRON", "")
+	mustApp(t, root, "1.1.2")
+	svc.newest = "1.2.0"
+	checker := filepath.Join(root, "checker")
+	if err := os.WriteFile(checker, []byte("#!/bin/sh\nexit 42\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TIINY_ELECTRON", checker)
+	count := 0
+	extract := extractPackage
+	extractPackage = func(pkg, stage string) (map[string]any, error) { count++; return extract(pkg, stage) }
+	mustApp(t, root, "1.1.2")
+	mustApp(t, root, "1.1.2")
+	if count != 1 {
+		t.Fatalf("extracted %d times", count)
+	}
+	if err := os.WriteFile(checker, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	mustApp(t, root, "1.2.0")
+}
+
+func TestCheckBothChannels(t *testing.T) {
+	svc := &service{newest: "1.2.3"}
+	srv := withServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/launcher" {
+			fmt.Fprint(w, `{"tag_name":"v0.10.0"}`)
+			return
+		}
+		svc.ServeHTTP(w, r)
+	}))
+	old := launcherURL
+	t.Cleanup(func() { launcherURL = old })
+	launcherURL = srv.URL + "/launcher"
+	root := t.TempDir()
+	got := checkUpdates(root, "0.9.0")
+	if !got[0].Available || !got[1].Available || got[1].Latest != "1.2.3" {
+		t.Fatal(got)
+	}
+	launcherURL = srv.URL + "/missing"
+	got = checkUpdates(root, "0.9.0")
+	if got[0].Error == "" || !got[1].Available {
+		t.Fatal(got)
+	}
+}
+
+func TestRejectionExpires(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "cached")
+	if err := saveRejection(marker, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if !rejected(marker, "test") || rejected(marker, "other") {
+		t.Fatal("rejection key mismatch")
+	}
+	expired := time.Now().Add(-25 * time.Hour)
+	if err := os.Chtimes(marker, expired, expired); err != nil {
+		t.Fatal(err)
+	}
+	if rejected(marker, "test") {
+		t.Fatal("expired result skipped retry")
+	}
+}

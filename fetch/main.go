@@ -34,6 +34,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fetch/runtimecheck"
 	"fmt"
 	"io"
 	"io/fs"
@@ -58,7 +59,7 @@ const (
 	httpTimeout  = 60 * time.Second
 	keepVersions = 2
 	// Match the Electron release used by the TiinyOS 1.1.2 bundle.
-	electronVersion = "45.2.2"
+	electronVersion = runtimecheck.Version
 	sharpWasm       = "@img/sharp-wasm32"
 	emnapi          = "@emnapi/runtime"
 	iconInAsar      = "out/main/tiiny-logo.png"
@@ -536,6 +537,11 @@ func install(root string, rel *release) error {
 	defer os.RemoveAll(stage)
 	info, err := os.Stat(pkg)
 	cached := err == nil && info.Mode().IsRegular() && info.Size() == rel.size
+	marker := filepath.Join(downloads, ".incompatible")
+	electron := os.Getenv("TIINY_ELECTRON")
+	if cached && rel.sha256 == "" && electron != "" && rejected(marker, rejectionKey(rel, pkg, electron)) {
+		return fmt.Errorf("TiinyOS %s previously failed compatibility checks, retry within 24 hours", rel.version)
+	}
 	var manifest map[string]any
 	for {
 		if err := os.RemoveAll(stage); err != nil {
@@ -560,7 +566,7 @@ func install(root string, rel *release) error {
 		cached = false
 	}
 	// Only probe unpinned updates. Keep the installer for a later launcher retry.
-	if electron := os.Getenv("TIINY_ELECTRON"); electron != "" && rel.sha256 == "" {
+	if electron != "" && rel.sha256 == "" {
 		self, err := os.Executable()
 		if err != nil {
 			return err
@@ -571,8 +577,18 @@ func install(root string, rel *release) error {
 			filepath.Join(filepath.Dir(self), "check-update.js"), filepath.Join(stage, "app.asar"))
 		cmd.Env = append(os.Environ(), "ELECTRON_RUN_AS_NODE=1")
 		if output, err := cmd.CombinedOutput(); err != nil {
+			if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 42 {
+				if key := rejectionKey(rel, pkg, electron); key != "" {
+					if err := saveRejection(marker, key); err != nil {
+						logf("cannot save compatibility result: %v", err)
+					}
+				}
+			}
 			return fmt.Errorf("TiinyOS %s compatibility check: %w: %.1000s", rel.version, err, output)
 		}
+	}
+	if electron != "" && rel.sha256 == "" {
+		os.Remove(marker)
 	}
 	manifest["version"], manifest["url"] = rel.version, rel.url
 	doc, _ := json.MarshalIndent(manifest, "", "  ")
@@ -695,27 +711,6 @@ func app(root string) (string, error) {
 	return dir, nil
 }
 
-func checkElectron(dir string) error {
-	for _, name := range []string{"electron", "chrome_crashpad_handler", "libffmpeg.so", "icudtl.dat", "resources.pak", "v8_context_snapshot.bin", "snapshot_blob.bin"} {
-		path := filepath.Join(dir, name)
-		info, err := os.Stat(path)
-		if err != nil {
-			return err
-		}
-		if !info.Mode().IsRegular() || info.Size() == 0 {
-			return fmt.Errorf("invalid Electron runtime file %s", path)
-		}
-		access := uint32(4) // R_OK
-		if name == "electron" || name == "chrome_crashpad_handler" {
-			access |= 1 // X_OK
-		}
-		if err := syscall.Access(path, access); err != nil {
-			return &os.PathError{Op: "access", Path: path, Err: err}
-		}
-	}
-	return nil
-}
-
 func electron(root string) (string, error) {
 	dirLock, err := lockInstallRoot(root)
 	if err != nil {
@@ -724,13 +719,13 @@ func electron(root string) (string, error) {
 	defer dirLock.Close()
 	target := filepath.Join(root, "electron-"+electronVersion)
 	binary := filepath.Join(target, "electron")
-	if checkElectron(target) == nil {
+	if runtimecheck.Check(target) == nil {
 		return binary, nil
 	}
 	// Rename a runtime to ready only after verification and extraction. An interrupted
 	// replacement can finish offline on the next start.
 	ready := filepath.Join(root, ".electron-"+electronVersion+".ready")
-	if checkElectron(ready) != nil {
+	if runtimecheck.Check(ready) != nil {
 		if err := prepareElectron(root, ready); err != nil {
 			return "", err
 		}
@@ -783,7 +778,7 @@ func prepareElectron(root, ready string) error {
 	if err := unzip(archive, stage); err != nil {
 		return err
 	}
-	if err := checkElectron(stage); err != nil {
+	if err := runtimecheck.Check(stage); err != nil {
 		return fmt.Errorf("unusable Electron package: %w", err)
 	}
 	if err := os.RemoveAll(ready); err != nil {
@@ -978,8 +973,15 @@ func copyTree(src, dst string) error {
 }
 
 func main() {
-	if len(os.Args) != 3 || (os.Args[1] != "app" && os.Args[1] != "electron" && os.Args[1] != "docs") {
-		fmt.Fprintln(os.Stderr, "usage: fetch app|electron <install-root> or fetch docs <installed-version-dir>")
+	if len(os.Args) == 4 && os.Args[1] == "check" {
+		if err := json.NewEncoder(os.Stdout).Encode(checkUpdates(os.Args[2], os.Args[3])); err != nil {
+			logf("%v", err)
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) != 3 {
+		fmt.Fprintln(os.Stderr, "usage: fetch app|electron|docs|candidate|pinned DIR or fetch check DIR VERSION")
 		os.Exit(2)
 	}
 	root, err := filepath.Abs(os.Args[2])
@@ -992,8 +994,13 @@ func main() {
 			client.Timeout = 3 * time.Minute
 			err = restoreServiceDocs(root)
 			out = filepath.Join(root, "service-docs")
-		default:
+		case "candidate", "pinned":
+			out, err = probe(root, os.Args[1] == "pinned")
+		case "electron":
 			out, err = electron(root)
+		default:
+			fmt.Fprintln(os.Stderr, "unknown fetch operation")
+			os.Exit(2)
 		}
 		if err == nil {
 			fmt.Println(out)

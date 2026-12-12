@@ -17,6 +17,21 @@ built-in Store.
 ./tiinyos agents uninstall oh-my-pi
 ```
 
+## Install on the Tiiny Pocket
+
+Select the device and enable SSH with `tiiny ssh enable`. From the Linux
+desktop, run either command through the running TiinyOS SSH proxy.
+
+```sh
+./tiinyos agents device install microagent
+./tiinyos agents device install gauntlet
+```
+
+The box downloads and verifies the ARM64 binary. Connect with
+`ssh -p 60022 tiiny@127.0.0.1` and run the printed path. Configure providers
+and install any review tools on the box. Desktop **Open** uses the local
+installation. To remove a device binary, replace `install` with `uninstall`.
+
 ## Downloads and recovery
 
 | Action | Behavior |
