@@ -21,7 +21,7 @@ def read_asar(path):
         src.read(8)
         header_len, json_len = struct.unpack("<II", src.read(8))
         header_text = src.read(json_len)
-        data_off = 16 + header_len
+        data_off = 12 + header_len
         header = json.loads(header_text)
         files = []
 
@@ -35,7 +35,11 @@ def read_asar(path):
                 (".js", ".mjs", ".cjs", ".html", ".json")
             ):
                 src.seek(data_off + int(node["offset"]))
-                files.append((prefix, src.read(int(node["size"]))))
+                size = int(node["size"])
+                blob = src.read(size)
+                if len(blob) != size:
+                    raise ValueError(f"truncated ASAR entry {prefix}")
+                files.append((prefix, blob))
 
         walk(header, "")
         return files
@@ -45,7 +49,7 @@ def paths_in(blob):
     found = set()
     for match in PATH_RE.finditer(blob):
         path = match.group(0).decode("ascii", "replace")
-        if "." in path.split("/")[-1]:
+        if "." in path.split("/")[-1] or path.count("{") != path.count("}"):
             continue
         found.add(path.rstrip("/") or path)
     return found

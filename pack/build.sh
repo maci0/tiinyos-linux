@@ -39,6 +39,7 @@ mv "$STAGE/linux/License.txt" "$STAGE/linux/7zz-License.txt"
 cp "$ROOT/linux/tiinyos.sh" "$ROOT/linux/agents.sh" "$ROOT/linux/agents-preload.js" "$ROOT/linux/browser-handler.js" "$ROOT/linux/main.js" "$ROOT/linux/preload.js" "$ROOT/linux/local-log-files.js" "$ROOT/linux/setup.html" \
   "$ROOT/linux/pcsvr-api.yaml" "$ROOT/linux/compat.yaml" "$ROOT/linux/tiiny-usb.network" \
   "$STAGE/linux/"
+cp "$ROOT/linux/check-update.js" "$ROOT/linux/bundle-asset.js" "$STAGE/linux/"
 cp -r "$ROOT/linux/desktop-bin" "$ROOT/linux/agent-details.json" "$ROOT/linux/agent-store.js" "$ROOT/linux/workspace-reads.js" "$ROOT/linux/memmy.js" "$ROOT/linux/agent-icons" "$ROOT/linux/agent-previews" "$ROOT/linux/integrations" "$STAGE/linux/"
 cache_provider_bundle() {
   if ! echo "$1  $CACHE/$1.zip" | sha256sum -c --status 2>/dev/null; then

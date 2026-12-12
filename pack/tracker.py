@@ -3,7 +3,7 @@
 
 A path that was already tracked keeps its implementation status and
 provenance. A path the new package no longer names is marked removed
-and keeps its history. A new path is recorded as not implemented.
+and keeps its history. Literal references alone establish neither method nor implementation.
 """
 
 import json
@@ -32,11 +32,15 @@ def main():
     paths = tracker.setdefault("paths", {})
     package = manifest["package"]
     digest = manifest["package_sha256"]
+    local = {key.split(" ", 1)[1] for key, row in paths.items()
+             if " " in key and row.get("status") == "implemented" and not row.get("removed")}
+    added = removed = 0
     for path in sorted(seen):
         row = paths.get(path)
         if row is None:
+            added += 1
             paths[path] = {
-                "status": "not-implemented",
+                "status": "local-path" if path in local else "referenced",
                 "provenance": f"named by {package}",
                 "source": "package",
                 "first_package": package,
@@ -48,6 +52,7 @@ def main():
         row["last_package"] = package
         if row.get("removed") and row.get("source") == "package":
             row["removed"] = False
+            row.pop("removed_by", None)
     for path, row in paths.items():
         # Keep Linux handlers absent from the app bundle. Remove paths from earlier
         # packages missing in the current package.
@@ -56,6 +61,7 @@ def main():
             and row.get("source") == "package"
             and not row.get("removed")
         ):
+            removed += 1
             row["removed"] = True
             row["removed_by"] = package
     tracker["package"] = package
@@ -63,11 +69,7 @@ def main():
     with open(tracker_path, "w", encoding="utf-8") as out:
         json.dump(tracker, out, indent=2, sort_keys=True)
         out.write("\n")
-    added = sum(1 for row in paths.values() if row["first_package"] == package)
-    removed = sum(1 for row in paths.values() if row.get("removed_by") == package)
-    print(
-        f"tracker: {len(paths)} paths, {added} first seen in {package}, {removed} removed"
-    )
+    print(f"tracker: {len(paths)} paths, {added} added, {removed} removed")
 
 
 if __name__ == "__main__":

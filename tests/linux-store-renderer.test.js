@@ -1,3 +1,4 @@
+const bundleAsset = require("../linux/bundle-asset");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -305,7 +306,7 @@ async function exerciseStore(platform, assets) {
     }
     if (platform === "linux") {
       const {FixtureSidebar, FixtureDownloads, downloadSubtitle, projectSidebar, selectedAgent} = await import("/" + assets.index);
-      const {a:Artwork} = await import("/agent-artwork-source-BSKm6JiZ.js");
+      const {a:Artwork} = await import("/" + assets.artwork);
       const musicApp = catalog.apps.find(app=>app.id === "wa-tiinymusic");
       const reference = musicApp.screenshots[0];
       const reply = Promise.withResolvers();
@@ -952,7 +953,7 @@ async function exerciseDownloadRestart(stage, assets, fixture) {
 
 test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic retry", async t => {
   const asar = process.env.TIINY_TEST_ASAR || path.join(os.homedir(), ".local/share/tiinyos/app/1.1.2/app.asar");
-  if (!fs.existsSync(asar)) return t.skip("Requires the TiinyOS 1.1.2 desktop package");
+  if (!process.env.TIINY_TEST_ASAR && !fs.existsSync(asar)) return t.skip("Requires the TiinyOS 1.1.2 desktop package");
   const browser = process.env.CHROMIUM || "chromium";
   try { await run(browser, ["--version"]); } catch (error) {
     if (error.code === "ENOENT") return t.skip("Requires Chromium");
@@ -976,11 +977,18 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
   const linuxRaw = JSON.parse(published);
   const linuxCatalog = parse(linuxRaw);
   const files = dist.renderer.files.assets.files;
-  const names = {index:"index-BaAytpzL.js", store:"agent-store-entry-DAznUGnv.js",
-    dashboard:"workspace-dashboard-view-DH0Y37tP.js",
-    styles:"styles-CtEPmTUM.js", react:"jsx-runtime-CldxteV5.js"};
-  const controllerAsset = "settings-row-arrow-ffm0_ONx.js";
-  const artworkAsset = "agent-artwork-source-BSKm6JiZ.js";
+  function chunk(stem, candidates = Object.keys(files)) {
+    const name = bundleAsset(candidates, stem);
+    assert.ok(name, "Missing or ambiguous bundle asset " + stem);
+    return name;
+  }
+  const index = chunk("index");
+  const styles = Object.keys(files).filter(name => /^styles-.*\.js$/.test(name) && / as Xt\b/.test(content(files[name]).toString()));
+  const names = {index, store:chunk("agent-store-entry"),
+    dashboard:chunk("workspace-dashboard-view"), artwork:chunk("agent-artwork-source"),
+    styles:chunk("styles", styles), react:chunk("jsx-runtime")};
+  const controllerAsset = chunk("settings-row-arrow");
+  const artworkAsset = names.artwork;
   const linuxArtwork = adaptStoreArtwork(content(files[artworkAsset]).toString(), linuxRaw);
   const linuxController = adaptCatalogController(content(files[controllerAsset]).toString());
   const linuxStore = adaptStore(content(files[names.store]).toString(), getReleases(linuxCatalog.apps), linuxCatalog.promotions) + "\nexport {Se as FixturePromotions,LinuxStoreIcon};";

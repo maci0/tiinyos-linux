@@ -264,35 +264,31 @@ app.whenReady().then(() => {
     filePath: path.join(__dirname, "agents-preload.js"),
   });
 });
-const { bundledAssetPath, agents: linuxAgentLabels, isTerminalAgent, adaptStore, adaptSidebar, adaptCatalogController, getReleases, createLinuxDownloads, superviseLinuxDownload, linuxCatalogId, readLinuxInventory } = require("./agent-store");
+const { bundledAssetPath, agents: linuxAgentLabels, isTerminalAgent, getReleases, createLinuxDownloads, superviseLinuxDownload, linuxCatalogId, readLinuxInventory } = require("./agent-store");
 const electronNet = require("electron").net;
 const fetchAsset = electronNet.fetch.bind(electronNet);
-const storeArtworkAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/agent-artwork-source-BSKm6JiZ.js")).href;
-const agentStoreAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/agent-store-entry-DAznUGnv.js")).href;
-const sidebarAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/index-BaAytpzL.js")).href;
-const dashboardAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/workspace-dashboard-view-DH0Y37tP.js")).href;
-const catalogControllerAsset = pathToFileURL(path.join(asar, "dist/renderer/assets/settings-row-arrow-ffm0_ONx.js")).href;
-const rendererRoot = pathToFileURL(path.join(asar, "dist/renderer")).href;
+const bundleAsset = require("./bundle-asset");
+const assetDir = path.join(asar, "dist/renderer/assets");
+const assets = fs.existsSync(assetDir) ? fs.readdirSync(assetDir) : [];
 let linuxReleases;
+const adapters = bundleAsset.rendererAdapters(() =>
+  linuxReleases ??= getReleases(require.cache[vendorMain]?.linuxPackagedCatalog?.()?.apps));
+const rendererPatches = new Map();
+for (const [stem, adapt] of Object.entries(adapters)) {
+  const file = bundleAsset(assets, stem);
+  if (file) rendererPatches.set(pathToFileURL(path.join(assetDir, file)).href, adapt);
+}
+const rendererRoot = pathToFileURL(path.join(asar, "dist/renderer")).href;
 electronNet.fetch = async (url, ...args) => {
   if (typeof url === "string" && url.startsWith(rendererRoot + "/assets/tiiny-linux-")) {
     const file = bundledAssetPath(url.slice(rendererRoot.length));
     if (file) return fetchAsset(pathToFileURL(file).href, ...args);
   }
   const response = await fetchAsset(url, ...args);
-  if ((url !== agentStoreAsset && url !== sidebarAsset && url !== catalogControllerAsset && url !== storeArtworkAsset && url !== dashboardAsset) || !response.ok) return response;
-  const original = await response.text();
-  let body = original;
-  try {
-    if (url === sidebarAsset) body = adaptSidebar(original, require("./store-catalog.json"));
-    else if (url === dashboardAsset) body = require("./workspace-reads").adaptDashboardNavigation(original);
-    else if (url === catalogControllerAsset) body = adaptCatalogController(original);
-    else if (url === storeArtworkAsset) body = require("./agent-store").adaptStoreArtwork(original, require("./store-catalog.json"));
-    else {
-      linuxReleases ??= getReleases(require.cache[vendorMain]?.linuxPackagedCatalog?.()?.apps);
-      body = adaptStore(original, linuxReleases, require("./store-catalog.json").carousel);
-    }
-  }
+  const adapt = rendererPatches.get(url);
+  if (!adapt || !response.ok) return response;
+  let body = await response.text();
+  try { body = adapt(body); }
   catch (error) { console.error("Linux Agent Store:", error.message); }
   const headers = new Headers(response.headers);
   headers.delete("content-length");
@@ -650,7 +646,9 @@ async function startLinuxAgent(event, owner, action, name, operation) {
 }
 
 const vendorMain = path.join(asar, appMain);
-const vendorGateway = path.join(path.dirname(vendorMain), "vault-legacy-stream-types-VSuhQAn9.js");
+const mainDir = path.dirname(vendorMain);
+const gateway = bundleAsset(fs.readdirSync(mainDir), "vault-legacy-stream-types");
+const vendorGateway = gateway && path.join(mainDir, gateway);
 const loadJS = extensions[".js"];
 extensions[".js"] = function (module, file) {
   if (file === vendorGateway) {
@@ -817,8 +815,8 @@ function openSetup(mode, run, onNever = () => {}) {
     webPreferences: { sandbox: true, contextIsolation: true },
   });
   const win = setupWindow;
-  const artwork = path.join(asar, "dist/renderer/assets/welcome-device-DnfRvqA4.png");
-  const image = pathToFileURL(fs.existsSync(artwork) ? artwork : path.join(asar, "out/renderer/assets/welcome-device.png")).href;
+  const artwork = bundleAsset(assets, "welcome-device", ".png");
+  const image = pathToFileURL(artwork ? path.join(assetDir, artwork) : path.join(asar, "out/renderer/assets/welcome-device.png")).href;
   win.loadFile(path.join(__dirname, "setup.html"), { query: { mode, image } });
   win.once("ready-to-show", () => win.show());
   win.on("closed", () => {

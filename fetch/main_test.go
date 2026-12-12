@@ -623,3 +623,18 @@ func FuzzAsarFile(f *testing.F) {
 		asarFile(name, "out/main/index.js")
 	})
 }
+
+func TestIncompatibleUpdateKeepsCurrent(t *testing.T) {
+	svc := &service{newest: "1.1.2"}
+	withServer(t, svc)
+	extractPackage = fakeExtract(t, true)
+	root := t.TempDir()
+	t.Setenv("TIINY_ELECTRON", "")
+	mustApp(t, root, "1.1.2")
+	t.Setenv("TIINY_ELECTRON", "/bin/false")
+	svc.newest = "2.0.0"
+	mustApp(t, root, "1.1.2")
+	if got := strings.Join(versionDirs(t, root), ","); got != "1.1.2" {
+		t.Fatalf("unexpected installations: %s", got)
+	}
+}

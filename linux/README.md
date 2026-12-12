@@ -14,6 +14,12 @@ a fresh download. The update check times out after 10 seconds, including the
 response body. If the latest update fails, existing installs open their current
 version. First installs can fall back to the release pinned by SHA-256.
 
+Before activating an unpinned update, the launcher uses Electron in Node mode
+to apply the Linux patches and parse the staged scripts. Missing or ambiguous
+chunks, changed patch targets, syntax errors or a 30-second timeout reject
+the candidate. The installer stays cached for retry. Runtime behavior still
+needs the [browser tests](../README.md#check-an-upstream-release).
+
 One launcher owns each profile’s services (`flock` on `launcher.lock`).
 Subsequent launches run only Electron, which hands off to the open window.
 pcsvr has its own session. The launcher forwards Ctrl+C and terminal closure

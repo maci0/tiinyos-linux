@@ -55,6 +55,34 @@ for m in pcsvr fetch repackage; do (cd $m && go test ./...); done
 
 [Repository layout](docs/how-it-works.md#repository-layout) · [Launcher configuration](linux/README.md) · [PC service API](docs/pcsvr-api.md)
 
+### Check an upstream release
+
+Use a trusted, extracted TiinyOS package. The browser tests execute vendor code.
+Set `candidate` to the directory containing `app.asar` and the fetcher's
+`manifest.json`. Run from the repo root with Node and Chromium installed.
+
+```sh
+(
+  set -eu
+  : "${candidate:?set candidate to the extracted app directory}"
+  command -v "${CHROMIUM:-chromium}"
+  TIINY_TEST_ASAR="$candidate/app.asar" node --test tests/*.test.js
+  python3 -B -m unittest discover -s tests
+  mkdir -p .scratch
+  python3 pack/paths.py "$candidate/app.asar" > .scratch/paths.txt
+  cp docs/api-tracker.json .scratch/api-tracker.json
+  python3 pack/tracker.py .scratch/api-tracker.json .scratch/paths.txt "$candidate/manifest.json"
+  diff -u docs/api-tracker.json .scratch/api-tracker.json
+)
+```
+
+Expect a diff when the package changes. Review added and removed paths before
+updating the tracker. A `local-path` matches at least one implemented method.
+A `referenced` path is a literal in the bundle. It may be a prefix or a device
+or external service route. The scan cannot establish the host or method. Check the Electron
+pin and verified installer metadata in `fetch/main.go` before raising the
+fallback version. Rebuild and smoke-test startup, the Store and offline mode.
+
 ## License
 
 This repository uses the [MIT license](LICENSE). TiinyOS remains under Tiiny’s

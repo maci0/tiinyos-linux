@@ -28,13 +28,13 @@ for tool in fetch 7zz pcsvr; do
 done
 PCSVR=$ROOT/pcsvr
 
-APP=$("$ROOT/fetch" app "$TIINY_APP_DIR")
 ELECTRON=${TIINY_ELECTRON:-$("$ROOT/fetch" electron "$TIINY_APP_DIR")}
 if [ ! -x "$ELECTRON" ]; then
   echo "tiinyos: electron not found at $ELECTRON" >&2
   exit 1
 fi
 export TIINY_ELECTRON="$ELECTRON"
+APP=$("$ROOT/fetch" app "$TIINY_APP_DIR")
 
 # Before switching to private XDG directories, register the app menu, icon, Wayland ID
 # (CHROME_DESKTOP) and tiinyai:// links (web model providers and tray panel) in the real

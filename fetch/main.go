@@ -559,6 +559,21 @@ func install(root string, rel *release) error {
 		logf("cached installer rejected, fetching a fresh copy: %v", err)
 		cached = false
 	}
+	// Only probe unpinned updates. Keep the installer for a later launcher retry.
+	if electron := os.Getenv("TIINY_ELECTRON"); electron != "" && rel.sha256 == "" {
+		self, err := os.Executable()
+		if err != nil {
+			return err
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		cmd := exec.CommandContext(ctx, electron, "--experimental-vm-modules",
+			filepath.Join(filepath.Dir(self), "check-update.js"), filepath.Join(stage, "app.asar"))
+		cmd.Env = append(os.Environ(), "ELECTRON_RUN_AS_NODE=1")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("TiinyOS %s compatibility check: %w: %.1000s", rel.version, err, output)
+		}
+	}
 	manifest["version"], manifest["url"] = rel.version, rel.url
 	doc, _ := json.MarshalIndent(manifest, "", "  ")
 	if err := os.WriteFile(filepath.Join(stage, "manifest.json"), append(doc, '\n'), 0o644); err != nil {

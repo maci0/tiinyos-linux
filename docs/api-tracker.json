@@ -1,7 +1,1168 @@
 {
-  "package": "tiinyos-1.0.3-macos-arm64.pkg",
-  "package_sha256": "510004aece8bd87c7a0566d498e3c081accc778b8d548b599e2c23f2bf7b2822",
+  "package": "tiinyos-1.1.2-windows-amd64.exe",
+  "package_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
   "paths": {
+    "/account/update_auth_key": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
+    "/api": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/retrieve": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/services": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/services/apps/metadata": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/services/download": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/services/resource-usage": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/services/updates/check": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/upgrade": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/upgrade/check": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/upgrade/clear_cache": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/upgrade/download_and_ota_prepare": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/upgrade/reboot": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/upgrade/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/upgrade/upgrade_to": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/auth": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/bind_email": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/check_mail_sign_up_status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/check_main_password": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/device_name": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/login_with_mail_code": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/recovery/send_mail_code": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/recovery/unlock_with_mail_code": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/reset_password": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/send_mail_code": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/set_local_account_info": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/set_main_password": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/unlock_with_auth_key": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/account/upload_feedback": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/connect": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/connect/ws": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/file/upload_file": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/media": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/media/upload": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/model-stats": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/import": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/import/inspect": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/import/toolkits": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/npu/status/ws": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/online_models": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/running": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/running/ws": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/storage": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/trial/activate": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/types": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/models/unload_all": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/npu/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/statistics/app_week_usage": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/statistics/week_usage": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/ac_power": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/device_info": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/network": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/reboot": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/shutdown": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/storage": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/storage/agent": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/tailscale": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v1/sys/wifi/connection_status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2/device": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2/device/reboot": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2/jobs": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2/jobs/current": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2/sys/network": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2/sys/wifi/connection_status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/api/v2/versions": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/conversations": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/devices_list": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
+    "/devices_list/ws": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
+    "/docs": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
+    "/log": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
+    "/select_device": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
+    "/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
+    "/v1": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/backup": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/calendar/events": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/calendar/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/capabilities": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/chat": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/chat/assistant-reply": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/chat/completions": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/chat/conversations": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/chat/conversations/search": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/chat/messages": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/chat/turns/insert": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/config": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/config/calendar-cloud": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/config/email": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/config/gmail-cloud": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/config/outlook-calendar-cloud": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/config/outlook-cloud": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/data/state": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/discord/channels": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/discord/check-with-token": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/discord/messages": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/email": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/email/check": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/email/messages": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/gmail/send": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/gmail/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/image/generate/stream": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/mcp/servers": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/messages": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/model/check/ws": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/models": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/outlook": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/outlook/calendar": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/outlook/calendar/events": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/outlook/calendar/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/outlook/send": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/outlook/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/restore/sse": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/skills": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/telegram/chats": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/telegram/check-with-token": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/telegram/messages": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/telegram/verify": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/upgrade/tiiny-os-version": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/whatsapp/bridge/logout": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/whatsapp/bridge/start": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/whatsapp/bridge/status": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/whatsapp/chats": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/whatsapp/check": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/whatsapp/qr": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/v1/x/messages": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "referenced"
+    },
+    "/version": {
+      "first_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "first_sha256": "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+      "last_package": "tiinyos-1.1.2-windows-amd64.exe",
+      "provenance": "named by tiinyos-1.1.2-windows-amd64.exe",
+      "removed": false,
+      "source": "package",
+      "status": "local-path"
+    },
     "DELETE /account/auth_keys": {
       "first_package": "tiinyos-1.0.3-macos-arm64.pkg",
       "first_sha256": "510004aece8bd87c7a0566d498e3c081accc778b8d548b599e2c23f2bf7b2822",

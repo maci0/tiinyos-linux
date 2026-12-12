@@ -1,3 +1,4 @@
+const bundleAsset = require("../linux/bundle-asset");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
@@ -859,7 +860,7 @@ test("a background fallback preserves the scoped display while Get validates the
   const {adaptCatalogDisplay,adaptWebDownloads,adaptStoreGateway} = require("../linux/agent-store");
   const source = adaptCatalogDisplay(adaptWebDownloads(raw),"fixture-catalog");
   const section = (a,b) => source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
-  const gateway = desktopAsset(t, ["dist","main","vault-legacy-stream-types-VSuhQAn9.js"]);
+  const gateway = desktopAsset(t, ["dist","main","vault-legacy-stream-types"]);
   const record = id => ({app:[{id}]});
   const parseAgentCatalog = raw => ({apps:raw.app,promotions:[]});
   const deps = {
@@ -997,7 +998,7 @@ test("a background fallback preserves the scoped display while Get validates the
 });
 
 test("a late saved catalog cannot overwrite a live reply or survive access loss", async t => {
-  const source = desktopAsset(t, ["dist","renderer","assets","settings-row-arrow-ffm0_ONx.js"]);
+  const source = desktopAsset(t, ["dist","renderer","assets","settings-row-arrow"]);
   if (!source) return;
   const adapted = require("../linux/agent-store").adaptCatalogController(source);
   const begin = adapted.indexOf("function e("), end = adapted.indexOf("function i(e){return e.apps");
@@ -1047,13 +1048,17 @@ test("a late saved catalog cannot overwrite a live reply or survive access loss"
 
 function desktopAsset(t, parts) {
   const asar = process.env.TIINY_TEST_ASAR || path.join(os.homedir(), ".local/share/tiinyos/app/1.1.2/app.asar");
-  if (!fs.existsSync(asar)) {
+  if (!process.env.TIINY_TEST_ASAR && !fs.existsSync(asar)) {
     t.skip("Requires the TiinyOS 1.1.2 desktop package");
     return;
   }
   const bytes = fs.readFileSync(asar);
   const header = JSON.parse(bytes.toString("utf8", 16, 16 + bytes.readUInt32LE(12)));
-  const asset = parts.reduce((node, name) => node.files[name], header);
+  const asset = parts.reduce((node, name) => {
+    const key = name in node.files ? name : bundleAsset(Object.keys(node.files), name);
+    assert.ok(key, "Missing or ambiguous bundle asset " + name);
+    return node.files[key];
+  }, header);
   const start = 8 + bytes.readUInt32LE(4) + Number(asset.offset);
   return bytes.toString("utf8", start, start + asset.size);
 }
@@ -1449,7 +1454,7 @@ test("My Agents saves mixed Linux and device preferences and rechecks installati
   const {adaptSidebarPreferences, readLinuxInventory, linuxCatalogId} = require("../linux/agent-store");
   const source = adaptSidebarPreferences(raw);
   const between = (a,b) => source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
-  const gateway = desktopAsset(t, ["dist","main","vault-legacy-stream-types-VSuhQAn9.js"]);
+  const gateway = desktopAsset(t, ["dist","main","vault-legacy-stream-types"]);
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "tiiny-sidebar-"));
   t.after(() => fs.rmSync(home,{recursive:true,force:true}));
   const originalEnv = process.env;
@@ -1508,7 +1513,7 @@ test("My Agents saves mixed Linux and device preferences and rechecks installati
 });
 
 test("Linux Store details use the desktop size formatter and the catalog Like action", t => {
-  const source = desktopAsset(t, ["dist","renderer","assets","agent-store-entry-DAznUGnv.js"]);
+  const source = desktopAsset(t, ["dist","renderer","assets","agent-store-entry"]);
   if (!source) return;
   const {adaptStore} = require("../linux/agent-store");
   const patched = adaptStore(source, []);
@@ -2199,7 +2204,7 @@ test("the workspace can dispatch a device-scoped Store request from its own docu
 test("TiinySound distinguishes a confirmed cloud error from an unconfirmed stream start", async t => {
   const source = desktopMain(t);
   if (!source) return;
-  const raw = desktopAsset(t, ["dist","main","vault-legacy-stream-types-VSuhQAn9.js"]);
+  const raw = desktopAsset(t, ["dist","main","vault-legacy-stream-types"]);
   const {adaptStoreGateway} = require("../linux/agent-store");
   const gateway = new Function("exports", adaptStoreGateway(raw) + ";return exports;")({});
   const section = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)));
@@ -2458,7 +2463,7 @@ test("Linux Store reconciles an unanswered Get without issuing a second download
   const source = desktopMain(t);
   if (!source) return;
   const between = (start, end) => source.slice(source.indexOf(start), source.indexOf(end, source.indexOf(start)));
-  const gateway = require("../linux/agent-store").adaptStoreGateway(desktopAsset(t, ["dist","main","vault-legacy-stream-types-VSuhQAn9.js"]));
+  const gateway = require("../linux/agent-store").adaptStoreGateway(desktopAsset(t, ["dist","main","vault-legacy-stream-types"]));
   const transportSource = between("// src/main/agents/web-agent-download-transport.ts", "// src/main/agents/web-agent-checkpoint-store.ts");
   const transferSource = between("function createWebAgentTransferStream(", "// src/main/agents/web-agent-transfer-checkpoints.ts");
   const reconcileSource = between("async function applyStatus(", "\n\tfunction scheduleRead(");
@@ -3463,4 +3468,11 @@ test("Linux version gates use the catalog and the selected device service versio
   assert.match(check("learnharness", {}, catalog), /verify/);
   service = "0.1.61";
   assert.equal(check("learnharness", {}, catalog), undefined);
+});
+
+test("bundle assets follow hash changes and reject ambiguous chunks", () => {
+  const files = ["index-other-abcdefgh.js", "index-New_1234.js", "index-New_1234.css"];
+  assert.equal(bundleAsset(files, "index"), "index-New_1234.js");
+  assert.equal(bundleAsset([...files, "index-12345678.js"], "index"), undefined);
+  assert.equal(bundleAsset(["welcome-device-12345678.png"], "welcome-device", ".png"), "welcome-device-12345678.png");
 });
