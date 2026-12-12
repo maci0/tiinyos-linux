@@ -116,3 +116,26 @@ func TestServiceDiagnostics(t *testing.T) {
 		t.Fatal("unavailable service reported as running")
 	}
 }
+
+func TestDesktopSelection(t *testing.T) {
+	dir := t.TempDir()
+	for _, v := range []string{"1.0.2", "1.0.10", "1.1.0"} {
+		if err := os.Mkdir(filepath.Join(dir, v), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, v, "app.asar"), []byte("test"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := selectDesktop(dir, "pin", "../1.1.0"); err == nil {
+		t.Fatal("accepted path")
+	}
+	for _, tc := range []struct{ action, input, want string }{{"pin", "1.1.0", "1.1.0"}, {"rollback", "", "1.0.10"}, {"unpin", "", "automatic"}} {
+		if got, err := selectDesktop(dir, tc.action, tc.input); got != tc.want || err != nil {
+			t.Fatal(got, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".pinned")); !os.IsNotExist(err) {
+		t.Fatal("still pinned")
+	}
+}

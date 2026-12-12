@@ -62,16 +62,14 @@ type endpointHostLink struct {
 	usb     bool
 }
 
-func endpointHostLinks() []endpointHostLink {
-	links, _ := net.Interfaces()
+func endpointHostLinks(links []discoveryLink) []endpointHostLink {
 	var out []endpointHostLink
 	for _, link := range links {
 		if link.Flags&net.FlagUp == 0 || link.Flags&net.FlagLoopback != 0 || endpointKind(strings.ToLower(link.Name), netip.Addr{}) == "vpn" {
 			continue
 		}
-		usb := isTiinyLink(link.Name)
-		addrs, _ := link.Addrs()
-		for _, addr := range addrs {
+		usb := len(link.v4) > 0 && isTiinyLink(link.Name)
+		for _, addr := range link.v4 {
 			prefix, err := netip.ParsePrefix(addr.String())
 			if err == nil && prefix.Addr().Is4() {
 				out = append(out, endpointHostLink{prefix, usb})

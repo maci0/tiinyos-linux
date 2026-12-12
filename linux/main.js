@@ -342,8 +342,24 @@ function notifyAgentInventory() {
 }
 app.whenReady().then(() => {
   const changed = () => { notifyAgentInventory(); void refreshPausedDownloads(); };
-  fs.watchFile(inventoryMarker, { persistent: false, interval: 1000 }, changed);
-  app.once("will-quit", () => fs.unwatchFile(inventoryMarker, changed));
+  const dir = path.dirname(inventoryMarker);
+  let watcher;
+  function fallback() {
+    watcher?.close();
+    fs.watchFile(inventoryMarker, {persistent:false, interval:5000}, changed);
+  }
+  try {
+    fs.mkdirSync(dir, {recursive:true, mode:0o700});
+    watcher = fs.watch(dir, {persistent:false}, (_, file) => {
+      if (!file || file === path.basename(inventoryMarker)) changed();
+      if (file === path.basename(dir) && !fs.existsSync(dir)) fallback();
+    });
+    watcher.once("error", fallback);
+  } catch { fallback(); }
+  app.once("will-quit", () => {
+    watcher?.close();
+    fs.unwatchFile(inventoryMarker, changed);
+  });
 });
 
 let inventoryRevision = 0;
@@ -677,6 +693,11 @@ extensions[".js"] = function (module, file) {
   catch (error) { console.error("Linux CLI model connection:", error.message); }
   try { source = require("./workspace-reads").adaptWorkspaceReads(source); }
   catch (error) { console.error("Linux workspace reads:", error.message); }
+  try {
+    const models = require("./model-store.js");
+    module.linuxModelStore = models.load();
+    if (module.linuxModelStore) source = models.adapt(source);
+  } catch (error) { console.error("Linux Model Store:", error.message); }
   module.linuxDashboardArtwork = require("./agent-store").bundledDashboardIcon;
   module.linuxNetworkObserver = path.join(__dirname, "tiiny-network-observer");
   let browserHandlerRead;
@@ -721,7 +742,7 @@ let setupWindow = null;
 let apiNamesOffered = false;
 
 async function getJSON(route) {
-  return (await fetch(`${PC_SERVICE}${route}`)).json();
+  return (await fetch(`${PC_SERVICE}${route}`, {signal:AbortSignal.timeout(5000)})).json();
 }
 
 async function postSetup(route) {
@@ -862,5 +883,37 @@ app.on("web-contents-created", (_event, contents) => {
 });
 
 app.whenReady().then(() => {
-  setInterval(pollSetup, SETUP_POLL_MS);
+  // USB links awaiting administrator approval have no discovery event yet.
+  let timer, checking = false, pending = false;
+  async function refresh() {
+    clearTimeout(timer);
+    if (checking) { pending = true; return; }
+    checking = true;
+    try { await pollSetup(); }
+    finally {
+      checking = false;
+      timer = setTimeout(refresh, pending ? 0 : 30000);
+      pending = false;
+    }
+  }
+  require("electron").powerMonitor.on("resume", refresh);
+  let delay = 1000;
+  function connect() {
+    const ws = new WebSocket("ws://127.0.0.1:60000/devices_list/ws");
+    ws.onmessage = ({data}) => {
+      let event;
+      try { event = JSON.parse(data).event; } catch { return; }
+      if (event === "heartbeat") { ws.send('{"event":"ping"}'); return; }
+      if (!["connection","device_added","device_selected","device_unreachable"].includes(event)) return;
+      delay = 1000;
+      sendAgentEvent("tiiny-linux:catalog-changed");
+      void refresh();
+    };
+    ws.onclose = () => {
+      setTimeout(connect, delay);
+      delay = Math.min(30000, delay * 2);
+    };
+  }
+  connect();
+  timer = setTimeout(refresh, SETUP_POLL_MS);
 });

@@ -667,7 +667,8 @@ func app(root string) (string, error) {
 	}
 	defer dirLock.Close()
 	have := installedVersion(root)
-	if have == "" || os.Getenv("TIINY_APP_UPDATE") != "0" {
+	_, pinErr := os.Lstat(filepath.Join(root, ".pinned"))
+	if have == "" || os.IsNotExist(pinErr) && os.Getenv("TIINY_APP_UPDATE") != "0" {
 		err := func() error {
 			from := have
 			if from == "" {

@@ -896,7 +896,7 @@ test("a background fallback preserves the scoped display while Get validates the
     ";return createAgentMetadataReadOwner;")(...Object.values(deps));
   let notifications = 0;
   deps.module.linuxCatalogChanged = () => { notifications++; };
-  let authority = {id:"fixture", key:"test", generation:1}, sourceHeader = "packaged", denied = false;
+  let authority = {id:"fixture", key:"test", generation:1, session:{}}, sourceHeader = "packaged", denied = false;
   const noProfile = make({
     entry:{read:()=>({page:"workspace",phase:"idle",targetGeneration:1}),session:()=>authority},
     pcServiceOrigin:"http://127.0.0.1:60000",fetch:()=>{throw Error("unexpected network read");},
@@ -907,8 +907,10 @@ test("a background fallback preserves the scoped display while Get validates the
   assert.equal(cold.refresh,true);
   const writes = [], saved = Promise.withResolvers();
   let disk = saved.promise, deviceReply, publisherDelay, responseBody;
+  const verified = [];
   const service = make({
-    entry:{read:()=>({page:"workspace",phase:"idle",targetGeneration:1}),session:()=>authority},
+    entry:{read:()=>({page:"workspace",phase:"idle",targetGeneration:1}),session:()=>authority,
+      verifySession:session=>verified.push(session)},
     pcServiceOrigin:"http://127.0.0.1:60000",
     displayCache:{readCatalog:()=>disk,writeCatalog:(scope,value)=>writes.push([scope,value.apps[0].id]),invalidateCatalog:()=>{}},
     fetch:async url=>{
@@ -916,7 +918,7 @@ test("a background fallback preserves the scoped display while Get validates the
       if (publisherDelay) await publisherDelay.promise;
       const headers = {"Content-Type":"application/json","X-PC-Service-Response-Source":sourceHeader?"pc-service":"device-upstream"};
       if (sourceHeader) headers["X-Tiiny-Catalog-Source"]=sourceHeader;
-      const response = new Response(responseBody ?? JSON.stringify(record(sourceHeader || "live")),{headers,status:denied?403:200});
+      const response = new Response(responseBody ?? JSON.stringify(record(sourceHeader || "live")),{headers,status:denied || 200});
       Object.defineProperty(response,"url",{value:url,configurable:true});
       return response;
     },
@@ -976,8 +978,13 @@ test("a background fallback preserves the scoped display while Get validates the
   assert.equal(id(await read(true)), "live");
   assert.equal((await read(true,false)).error, "invalid-response");
   responseBody = undefined;
-  denied = true;
+  denied = 401;
+  assert.equal((await read(true)).error,"unauthenticated");
+  assert.equal((await read(true)).error,"unauthenticated");
+  assert.deepEqual(verified, [authority.session]);
+  denied = 403;
   assert.equal((await read(true)).error,"forbidden");
+  assert.equal(verified.length,1);
   assert.equal((await read(false)).error,"forbidden");
   denied = false;
   authority = {id:"other",key:"other-test",generation:2};
@@ -1011,7 +1018,7 @@ test("a background fallback preserves the scoped display while Get validates the
   assert.equal(id(await read(true)), "offline-saved");
   assert.equal((await read(true,false)).error, "unavailable");
   deviceReply = undefined;
-  denied = true;
+  denied = 403;
   assert.equal((await read(true)).error, "forbidden");
   assert.equal((await read(false)).error, "forbidden");
 });
@@ -1650,10 +1657,10 @@ test("Agent Open only hands the model grant to the workspace that requested it",
   const state = {target:{id:"device"}, targetGeneration:1, page:"workspace", phase:"idle"};
   const options = {readWorkspaceFrame:()=>frame, metadata:{}, entry:{read:()=>state},
     native:{captureDocument:()=>doc, isCurrentDocumentCapability:d=>d===doc}};
-  let receipt = Promise.withResolvers(), calls = 0;
+  let receipt = Promise.withResolvers(), calls = 0, unauthorized;
   const session = new Function("options","captureResourceAuthority","sameResourceAuthority","issueNativeAgentPcModelGrant",
     "const module={}, closed=false;" + patched.slice(start,end+7) + ";return module;")(
-      options, ()=>authority, Object.is, async () => {calls++; return receipt.promise;});
+      options, ()=>authority, Object.is, async request => {calls++; unauthorized = request.onUnauthorized; return receipt.promise;});
   const get = session.linuxCliModel;
   const publication = {grant:{ok:true, value:{v:1}}};
   options.metadata.read = async () => publication.grant;
@@ -1680,11 +1687,18 @@ test("Agent Open only hands the model grant to the workspace that requested it",
   assert.equal(await get("other", frame), undefined);
   assert.equal(calls, 0);
   const connection = {endpoint:"fixture",apiKey:"model-only"};
+  const checks = [];
+  authority.session = {};
+  options.entry.verifySession = bound => checks.push(bound);
   const retired = get("opencode", frame);
   state.targetGeneration++;
+  unauthorized();
+  assert.deepEqual(checks, []);
   receipt.resolve({connection});
   assert.equal(await retired, undefined);
   for (const id of ["pi","oh-my-pi","gauntlet","microagent","tradingagents","learnharness","genoffice","craft-anything"]) assert.equal(await get(id,frame), connection);
+  unauthorized();
+  assert.deepEqual(checks, [authority.session]);
   options.metadata.nativeCatalogStatus = () => "access-lost";
   assert.equal(await get("pi",frame), undefined);
   assert.equal(calls, 9);
@@ -3494,4 +3508,80 @@ test("bundle assets follow hash changes and reject ambiguous chunks", () => {
   assert.equal(bundleAsset(files, "index"), "index-New_1234.js");
   assert.equal(bundleAsset([...files, "index-12345678.js"], "index"), undefined);
   assert.equal(bundleAsset(["welcome-device-12345678.png"], "welcome-device", ".png"), "welcome-device-12345678.png");
+});
+
+test("setup refresh reconnects after service restart and coalesces device changes", async () => {
+  const source = fs.readFileSync(path.join(__dirname, "../linux/main.js"), "utf8");
+  const jobs = new Map();
+  const sockets = [];
+  let calls = 0, resume;
+  const context = {
+    app:{whenReady:()=>Promise.resolve()},
+    require:()=>({powerMonitor:{on:(_,fn)=>{resume=fn;}}}),
+    WebSocket:class { constructor(){sockets.push(this);} send(data){this.sent=data;} },
+    sendAgentEvent(){}, SETUP_POLL_MS:3000,
+    pollSetup:async()=>{calls++;},
+    setTimeout(fn,delay){jobs.set(fn,delay);return fn;},
+    clearTimeout(fn){jobs.delete(fn);},
+  };
+  require("node:vm").runInNewContext(source.slice(source.lastIndexOf("app.whenReady().then(")),context);
+  await Promise.resolve();
+  const event = name=>sockets.at(-1).onmessage({data:JSON.stringify({event:name})});
+  event("heartbeat");
+  assert.equal(JSON.parse(sockets[0].sent).event,"ping");
+  assert.equal(calls,0);
+  event("connection");
+  event("device_selected");
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(calls,1);
+  assert.deepEqual([...jobs.values()],[0]);
+  sockets[0].onclose();
+  const retry = [...jobs.keys()].find(fn=>jobs.get(fn)===1000);
+  retry();
+  assert.equal(sockets.length,2);
+  resume();
+  assert.equal(calls,2);
+});
+
+test("Model Store overlay uses TiinyOS validation and preserves device variants", async t => {
+  const raw = desktopAsset(t, ["dist","main","index.js"]);
+  if (!raw) return;
+  const overlay = require("../linux/model-store.js");
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "tiiny-models-")), "model-store.json");
+  t.after(()=>fs.rmSync(path.dirname(file), {recursive:true,force:true}));
+  const custom = {id:"local/demo",name:"Local demo",type:"Custom",context_window:4096,capabilities:["tools"]};
+  fs.writeFileSync(file, JSON.stringify({models:[custom,{...custom,id:"existing"}],
+    overrides:[{id:"existing",name:"Edited",description:"Local notes"}]}));
+  const previous = process.env.TIINY_MODEL_STORE;
+  process.env.TIINY_MODEL_STORE = file;
+  const linuxModelStore = overlay.load();
+  if (previous === undefined) delete process.env.TIINY_MODEL_STORE;
+  else process.env.TIINY_MODEL_STORE = previous;
+  const source = overlay.adapt(require("../linux/workspace-reads").adaptWorkspaceReads(raw));
+  const section = (a,b) => source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
+  const api = new Function("module","ModelReadError",
+    section("var storeReadLimits =", "// ../../packages/models/src/model-download-settlement.ts") +
+    section("// src/main/model-store-source.ts","// src/main/model-store-resource-authority.ts") +
+    ";return {createDesktopStoreSource,decodeDesktopStoreDirectory,projectDesktopStoreCategoryOptions};")({linuxModelStore},Error);
+  const original = {id:"existing",name:"Stock",desc:"Stock notes",tags:[{id:"variant",tag_name:"Default"}]};
+  for (const input of [[original],{data:[original],object:"list"},{models:[original]}]) {
+    const owner = api.createDesktopStoreSource({transport:{storeDirectory:()=>input},isCurrent:()=>true});
+    const result = await owner.readDirectory(new AbortController().signal);
+    assert.equal(result.ok,true);
+    const [stock,local] = result.value;
+    assert.equal(stock.label,"Edited");
+    assert.equal(stock.description.text,"Local notes");
+    assert.equal(stock.tags.values[0].targetId,"variant");
+    assert.equal(original.name,"Stock");
+    assert.equal(result.value.length,2);
+    assert.equal(local.label,custom.name);
+    assert.equal(local.contextWindow,"4096");
+    assert.equal(local.tags,undefined);
+    const filters = api.projectDesktopStoreCategoryOptions({categories:{},directory:{data:{rows:result.value.map(data=>({data}))}}});
+    assert.ok(filters.options.some(choice=>choice.filter.value===custom.type));
+  }
+  assert.equal(linuxModelStore([],()=>undefined),undefined);
+  assert.throws(()=>overlay.validate({models:[custom,custom]}),/unique/);
+  assert.throws(()=>overlay.validate({models:[{...custom,tags:[]}]}),/tags/);
+  assert.throws(()=>overlay.validate({overrides:[{id:"existing",model_id:"new"}]}),/model_id/);
 });

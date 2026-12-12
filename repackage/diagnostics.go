@@ -78,7 +78,7 @@ func localStatus(base string) (serviceStatus, bool, bool) {
 	return svc, running, connected
 }
 
-func diagnostics(root, base string, doctor bool) int {
+func diagnostics(root, base string, command string) int {
 	svc, running, connected := localStatus(base)
 	app := filepath.Join(root, "app")
 	desktop, _ := os.Readlink(filepath.Join(app, "current"))
@@ -87,7 +87,16 @@ func diagnostics(root, base string, doctor bool) int {
 	}
 	runtimeOK := runtimecheck.Check(filepath.Join(app, "electron-"+runtimecheck.Version)) == nil
 	usb := usbLink()
-	if !doctor {
+	if command != "doctor" {
+		if command == "support" {
+			structured = true
+			if !desktopVersion.MatchString(desktop) {
+				desktop = ""
+			}
+			if !desktopVersion.MatchString(svc.Version.Version) {
+				svc.Version.Version = ""
+			}
+		}
 		report := object{"launcher": version, "desktop": desktop, "service": svc.Version.Version, "running": running, "connected": connected, "dns": running && svc.DNS.Running, "ssh_proxy": running && svc.SSH.Running, "usb": usb, "electron": runtimecheck.Version, "runtime_ready": runtimeOK}
 		if structured {
 			emit(report)

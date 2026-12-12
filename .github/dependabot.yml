@@ -1,10 +1,16 @@
 version: 2
 updates:
   - package-ecosystem: gomod
+    groups:
+      go-dependencies:
+        patterns: ["*"]
     directories: [/pcsvr, /fetch, /repackage]
     schedule:
       interval: weekly
   - package-ecosystem: github-actions
+    groups:
+      actions:
+        patterns: ["*"]
     directory: /
     schedule:
       interval: weekly

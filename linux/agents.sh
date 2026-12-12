@@ -10,8 +10,8 @@ pi|v1.1.0|tar|https://github.com/earendil-works/pi/releases/download/v1.1.0/pi-l
 goose|v1.54.0|deb|https://github.com/aaif-goose/goose/releases/download/v1.54.0/goose_1.54.0_amd64.deb|3ae99baeb83b5544571e4a443952a81a11b27de97964ad5c4dce10334cf83f0a
 cline|v0.0.48|deb|https://github.com/cline/cline/releases/download/desktop-v0.0.48/Cline_0.0.48_amd64.deb|72cb599004b4cbba2643b0a0344ddde3fe8d8569b1f59de6f3d559561b42a520
 oh-my-pi|19.4.5|binary|https://github.com/can1357/oh-my-pi/releases/download/v19.4.5/omp-linux-x64|2c43c6c31b363462bd03127f29a9ae6a855d9ebb678680f076b34dfd253bb7f0
-gauntlet|1.58.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.58.0/gauntlet_1.58.0_linux_amd64|5acf22d10702b119137904c0fecfb7d8f422dab04be87b93777ac69c36f82fff
-microagent|0.41.0|binary|https://github.com/maci0/microagent/releases/download/v0.41.0/microagent-v0.41.0-x86_64-linux-musl|36d6e5da764af85d67e39fb8b352abf77eff6330a0b204fb046ffdd10c244c2e
+gauntlet|1.62.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.62.0/gauntlet_1.62.0_linux_amd64|2f40230896889899120640c9281c850477f214e5af1620ccab749ad87bf8ced7
+microagent|0.42.0|binary|https://github.com/maci0/microagent/releases/download/v0.42.0/microagent-v0.42.0-x86_64-linux-musl|2e9cf87cfd466634ff7bcf56c0858fe6b2ec027440ab38413a7fc3c015dae310
 tradingagents|1.0.2|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.2/tradingagents-linux-x64|24e589a01d049377fa03a49e20850a9eaf576606e488d942b71949797c321f9f
 zcode|4.1.2|appimage|https://cdn-zcode.z.ai/zcode/electron/releases/4.1.2/linux-x64/ZCode-4.1.2-linux-x64.AppImage|50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568
 craft-anything|0.6.1|appimage|https://github.com/storytold/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-linux-x86_64.AppImage|7eadde1d74ab42cc838862fe3f831e3cf3c9fa6ba5e2bf04e2824bbc47146134
@@ -22,7 +22,7 @@ hermes|0.23.6|source|https://raw.githubusercontent.com/NousResearch/hermes-agent
 memmy|1.2.8|source|https://github.com/MemTensor/memmy-agent/releases/download/v1.2.8/install.sh|2ae91d18ca8ab89695ec0fc903339161ea3e1953b70ad0a4951868ea10098c9d'
 
 usage() {
-    printf '%s\n' 'Usage: tiinyos agents list' '       tiinyos agents device install|uninstall microagent|gauntlet' '       tiinyos agents install NAME' '       tiinyos agents run NAME [ARGS...]' '       tiinyos agents uninstall NAME'
+    printf '%s\n' 'Usage: tiinyos agents list' '       tiinyos agents device install|uninstall microagent|gauntlet' '       tiinyos agents install|update NAME' '       tiinyos agents rollback microagent|gauntlet' '       tiinyos agents run NAME [ARGS...]' '       tiinyos agents uninstall NAME'
 }
 fail() {
     printf 'tiinyos agents: %s\n' "$*" >&2
@@ -44,8 +44,41 @@ resolve_entry() {
         source) entry="$HOME/.local/bin/$name" ;;
     esac
 }
+# Only previously checked standalone binaries are eligible for rollback.
+saved_binary() {
+    [ -d "$1" ] && [ ! -L "$1" ] &&
+        [ -f "$1/$name" ] && [ ! -L "$1/$name" ] && [ -x "$1/$name" ] || return 1
+    # The last Linux releases before install receipts.
+    case "$name:${1##*/}" in
+        microagent:0.41.0) expected=36d6e5da764af85d67e39fb8b352abf77eff6330a0b204fb046ffdd10c244c2e ;;
+        gauntlet:1.58.0) expected=5acf22d10702b119137904c0fecfb7d8f422dab04be87b93777ac69c36f82fff ;;
+        *) [ -f "$1/.verified" ] && [ ! -L "$1/.verified" ] &&
+            IFS= read -r expected < "$1/.verified" && [ "${#expected}" = 64 ] || return 1 ;;
+    esac
+    matches_checksum "$1/$name" "$expected"
+}
+record_binary() {
+    case "$name" in gauntlet|microagent) ;; *) return 0 ;; esac
+    receipt=$(mktemp "$release_dir/.receipt.XXXXXXXX")
+    printf '%s\n' "$checksum" > "$receipt"
+    mv -fT "$receipt" "$release_dir/.verified"
+    rm -f -- "$release_dir/.rollback"
+    touch "$root/.inventory-changed"
+}
 previous_release_installed() {
     case "$name" in
+        gauntlet|microagent)
+            [ ! -L "$root/$name" ] || return 1
+            for prior in $(printf '%s\n' "$root/$name"/[0-9]* | sed 's|.*/||' | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -Vr); do
+                case "$prior" in *[!0-9.]*|"$version") continue ;; esac
+                printf '%s\n' "$prior" "$version" | sort -Vc 2>/dev/null || continue
+                saved_binary "$root/$name/$prior" || continue
+                previous_dir="$root/$name/$prior"
+                previous_entry="$previous_dir/$name"
+                previous_payload=$previous_entry
+                return 0
+            done
+            return 1 ;;
         pi)
             previous_dir="$root/pi/v0.84.4"
             previous_payload="$previous_dir/package"
@@ -123,8 +156,8 @@ fi
 arch=$(uname -m)
 case "$arch" in
     aarch64)
-        catalog='microagent|0.41.0|binary|https://github.com/maci0/microagent/releases/download/v0.41.0/microagent-v0.41.0-aarch64-linux-musl|237c00beb1b7e9a7a2008add0a1bc583a0b3fc4f23426f27416acf83fde61ce1
-gauntlet|1.58.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.58.0/gauntlet_1.58.0_linux_arm64|fc7de2c120e42fda00cdd2f7cde105df8937d6ea6c67fd3e7eff70101f7b9c34' ;;
+        catalog='microagent|0.42.0|binary|https://github.com/maci0/microagent/releases/download/v0.42.0/microagent-v0.42.0-aarch64-linux-musl|f33dca6ef99156530e5b268246a74e1ff5eddd47696c9f9982cf671af0db52e2
+gauntlet|1.62.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.62.0/gauntlet_1.62.0_linux_arm64|42b29570c70d09ec9c50f1ee0fcd2211e70954ab990609e714c616186b57b311' ;;
     x86_64) ;;
     *) fail "Unsupported architecture: $arch" ;;
 esac
@@ -147,6 +180,14 @@ case "${1:-list}" in
         printf '%s\n' "$catalog" | while IFS="|" read -r name version kind url checksum; do
             resolve_entry
             memmy_action=
+            case "$name" in
+                gauntlet|microagent)
+                    if [ -f "$release_dir/.rollback" ]; then
+                        IFS= read -r version < "$release_dir/.rollback" || continue
+                        case "$version" in ""|.*|*[!0-9.]*) continue ;; esac
+                        entry="$root/$name/$version/$name"
+                    fi ;;
+            esac
             if [ "$name" = memmy ]; then memmy_action=$(memmy_store_action) || memmy_action=; fi
             action=
             identity=
@@ -164,6 +205,7 @@ case "${1:-list}" in
                     else
                         continue
                     fi
+                    if [ -f "$release_dir/.rollback" ]; then action=update; fi
                     if [ "${2:-}" = --details ]; then identity=$(installed_identity 2>/dev/null) || identity=; fi ;;
             esac
             case "${2:-}" in
@@ -183,7 +225,7 @@ case "${1:-list}" in
         done
         exit 0 ;;
     -h|--help) usage; exit 0 ;;
-    installed|install|run|uninstall|discard-paused) action=$1; shift ;;
+    installed|install|update|rollback|run|uninstall|discard-paused) action=$1; shift ;;
     *) usage >&2; exit 2 ;;
 esac
 name=${1:-}
@@ -196,6 +238,16 @@ $record
 EOF_RECORD
 
 resolve_entry
+if [ "$action" = update ]; then action=install; fi
+case "$action:$name" in
+    run:gauntlet|run:microagent)
+        if [ -f "$release_dir/.rollback" ]; then
+            IFS= read -r previous < "$release_dir/.rollback" || fail 'Invalid rollback record'
+            case "$previous" in ""|.*|*[!0-9.]*) fail 'Invalid rollback version' ;; esac
+            saved_binary "$root/$name/$previous" || fail 'Previous binary changed. Run agents update.'
+            entry="$root/$name/$previous/$name"
+        fi ;;
+esac
 case "$action" in
     installed|run)
         if ! entry_installed && previous_release_installed; then entry="$previous_entry"; fi ;;
@@ -461,6 +513,17 @@ elif [ "$action" = discard-paused ]; then
 else
     flock -x 9
 fi
+if [ "$action" = rollback ]; then
+    case "$name" in gauntlet|microagent) ;; *) fail 'Rollback requires a standalone coding agent' ;; esac
+    entry_installed && matches_checksum "$entry" || fail 'Install the current release first'
+    previous_release_installed || fail 'No verified older release installed'
+    prior=${previous_dir##*/}
+    receipt=$(mktemp "$release_dir/.receipt.XXXXXXXX")
+    printf '%s\n' "$prior" > "$receipt"
+    mv -fT "$receipt" "$release_dir/.rollback"
+    touch "$root/.inventory-changed"
+    exit 0
+fi
 check_part() {
     [ ! -L "$1" ] || fail 'Unexpected file in the saved download'
     [ -e "$1" ] || return 0
@@ -507,7 +570,14 @@ done
 [ "$action" != discard-paused ] || exit 0
 if [ "$action" = uninstall ]; then
     status=0
-    if previous_release_installed; then
+    case "$name" in
+        gauntlet|microagent)
+            for prior in "$root/$name"/[0-9]*; do
+                if saved_binary "$prior"; then rm -f -- "$prior/$name" "$prior/.verified" "$prior/.rollback"; fi
+            done
+            rm -f -- "$release_dir/.rollback" "$release_dir/.verified" ;;
+    esac
+    if [ "$name" != gauntlet ] && [ "$name" != microagent ] && previous_release_installed; then
         [ ! -L "$previous_dir/.install.lock" ] || fail 'Unexpected link in the previous installation'
         (
             flock -x 8
@@ -558,6 +628,7 @@ if { [ "$kind" = deb ] || [ "$kind" = tar ] || [ "$kind" = meeting ]; } && entry
     exit 0
 fi
 if [ "$kind" != source ] && [ "$kind" != deb ] && [ -x "$entry" ] && matches_checksum "$entry"; then
+    record_binary
     if needs_profile_driver; then
         finish_transfer
         if [ "$progress" = 1 ]; then printf 'tiiny-download-install\n' >&2; fi
@@ -666,6 +737,7 @@ case "$name" in
         mv -fT "$temp" "$entry" ;;
 esac
 entry_installed || fail "Installer did not provide $entry"
+record_binary
 if [ "$name" = hermes ]; then
     hermes_launcher_identity > "$temp"
     mv -fT -- "$temp" "$release_dir/launcher.receipt"

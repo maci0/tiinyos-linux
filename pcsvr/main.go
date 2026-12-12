@@ -806,11 +806,13 @@ func diffDeviceEvents(prev, next snapshot) []wsEvent {
 }
 
 func (s *state) observe(dev *device) {
+	s.observeOn(dev, endpointHostLinks(discoveryLinks()))
+}
+func (s *state) observeOn(dev *device, links []endpointHostLink) {
 	if dev.DeviceID == "" {
 		return
 	}
 	dev.seen = time.Now()
-	links := endpointHostLinks()
 	s.mu.Lock()
 	prev := s.found[dev.DeviceID]
 	if dev.lanPeer != "" {
@@ -828,26 +830,37 @@ func (s *state) observe(dev *device) {
 }
 
 func (s *state) discoverLoop(ctx context.Context) {
-	tick := time.NewTicker(discoverEvery)
-	defer tick.Stop()
-	s.probe(ctx)
+	timer := time.NewTimer(0)
+	defer timer.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
+		case start := <-timer.C:
 			s.probe(ctx)
+			interval := discoverEvery
+			// Leave two chances to refresh a stable device before its lease expires.
+			s.mu.Lock()
+			if target := s.wsPrev.Data.EffectiveDevice; target != nil {
+				if dev := s.found[target.DeviceID]; dev != nil && !dev.seen.Before(start) {
+					interval = max(interval, min(3*time.Second, s.cfg.DeviceTTL/3))
+				}
+			}
+			s.mu.Unlock()
+			timer.Reset(max(0, interval-time.Since(start)))
 		}
 	}
 }
 
 func (s *state) probe(ctx context.Context) {
-	s.probeUDP(ctx)
-	s.probeUSBHTTP(ctx)
+	links := discoveryLinks()
+	hosts := endpointHostLinks(links)
+	s.probeUDP(ctx, links, hosts)
+	s.probeUSBHTTP(ctx, links, hosts)
 	s.publishChange() // Expired devices must also notify subscribers when discovery is silent.
 }
 
-func (s *state) probeUDP(ctx context.Context) {
+func (s *state) probeUDP(ctx context.Context, links []discoveryLink, hosts []endpointHostLink) {
 	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4zero, Port: 0})
 	if err != nil {
 		return
@@ -855,17 +868,11 @@ func (s *state) probeUDP(ctx context.Context) {
 	defer conn.Close()
 	_ = conn.SetReadDeadline(time.Now().Add(responseWindow))
 	targets := []string{net.IPv4bcast.String()}
-	ifaces, _ := net.Interfaces()
-	for _, iface := range ifaces {
-		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagBroadcast == 0 {
+	for _, iface := range links {
+		if iface.Flags&net.FlagBroadcast == 0 {
 			continue
 		}
-		addrs, _ := iface.Addrs()
-		for _, addr := range addrs {
-			ipnet, ok := addr.(*net.IPNet)
-			if !ok || ipnet.IP.To4() == nil {
-				continue
-			}
+		for _, ipnet := range iface.v4 {
 			bcast := broadcast(ipnet)
 			if bcast != nil {
 				targets = append(targets, bcast.String())
@@ -897,7 +904,7 @@ func (s *state) probeUDP(ctx context.Context) {
 			if peer.IP.String() != dev.usbDeviceIP() {
 				dev.lanPeer = peer.IP.String()
 			}
-			s.observe(dev)
+			s.observeOn(dev, hosts)
 		}
 	}
 	_ = ctx
@@ -916,28 +923,14 @@ func broadcast(n *net.IPNet) net.IP {
 	return out
 }
 
-func (s *state) probeUSBHTTP(ctx context.Context) {
-	ifaces, err := net.Interfaces()
-	if err != nil {
-		return
-	}
+func (s *state) probeUSBHTTP(ctx context.Context, links []discoveryLink, hosts []endpointHostLink) {
 	client := &http.Client{Timeout: httpDiscoverTimeout}
-	for _, iface := range ifaces {
-		if iface.Flags&net.FlagUp == 0 {
-			continue
-		}
-		addrs, _ := iface.Addrs()
-		var v4 []*net.IPNet
-		for _, addr := range addrs {
-			ipnet, ok := addr.(*net.IPNet)
-			if ok && ipnet.IP.To4() != nil {
-				v4 = append(v4, &net.IPNet{IP: ipnet.IP.To4(), Mask: ipnet.Mask})
-			}
-		}
+	for _, iface := range links {
+		v4 := iface.v4
 		// A CDC NCM link may be up without an address. Probe device.json on the gadget's
 		// link-local range from that interface.
 		if len(v4) == 0 && isGadgetLink(iface.Name) {
-			s.probeGadgetLink(ctx, client, iface.Name)
+			s.probeGadgetLink(ctx, client, iface.Name, hosts)
 			continue
 		}
 		for _, ipnet := range v4 {
@@ -952,12 +945,12 @@ func (s *state) probeUSBHTTP(ctx context.Context) {
 			if dev.USB == nil {
 				dev.USB = &usbLink{Interface: iface.Name, Active: 1, DeviceIP: peer.String(), HostIP: ipnet.IP.String()}
 			}
-			s.observe(dev)
+			s.observeOn(dev, hosts)
 		}
 	}
 }
 
-func (s *state) probeGadgetLink(ctx context.Context, client *http.Client, name string) {
+func (s *state) probeGadgetLink(ctx context.Context, client *http.Client, name string, hosts []endpointHostLink) {
 	// The link is up and has no address yet. These are the addresses a
 	// CDC NCM gadget answers on before the host is configured.
 	for _, peer := range []string{"169.254.0.2", "169.254.1.2", "192.168.7.2", "172.17.7.177"} {
@@ -968,7 +961,7 @@ func (s *state) probeGadgetLink(ctx context.Context, client *http.Client, name s
 		if dev.USB == nil {
 			dev.USB = &usbLink{Interface: name, Active: 1, DeviceIP: peer}
 		}
-		s.observe(dev)
+		s.observeOn(dev, hosts)
 		return
 	}
 }

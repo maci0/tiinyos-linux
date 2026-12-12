@@ -22,8 +22,8 @@ func main() {
 	args := parse(os.Args[1:])
 	osCommand := args[0]
 	var result object
-	if dryRun && (args[0] != "agents" || len(args) < 2 || (args[1] != "device" && args[1] != "install" && args[1] != "uninstall")) {
-		usageError("--dry-run requires install or uninstall")
+	if dryRun && (args[0] != "agents" || len(args) < 2 || (args[1] != "device" && args[1] != "update" && args[1] != "rollback" && args[1] != "install" && args[1] != "uninstall")) {
+		usageError("--dry-run requires an agent change")
 	}
 	switch args[0] {
 	case "schema", "help":
@@ -35,8 +35,12 @@ func main() {
 		}
 		complete(args[1])
 		return
-	case "status", "doctor":
-		if len(args) != 1 {
+	case "pin":
+		if len(args) != 2 {
+			usageError("use tiinyos pin VERSION")
+		}
+	case "support", "status", "doctor", "rollback", "unpin":
+		if len(args) != 1 && !(osCommand == "doctor" && len(args) == 2 && args[1] == "--fix") {
 			usageError(args[0] + " takes no arguments")
 		}
 	case "update":
@@ -78,11 +82,14 @@ func main() {
 				usageError("expected agents device install|uninstall microagent|gauntlet")
 			}
 			action, name, target = args[2], args[3], "device"
-		case "install", "uninstall", "run":
+		case "install", "update", "rollback", "uninstall", "run":
 			if len(args) < 3 || args[2] == "" || (action != "run" && len(args) != 3) {
 				usageError("agents " + action + " requires one agent name")
 			}
 			name = args[2]
+			if action == "rollback" && !slices.Contains(deviceNames, name) {
+				usageError("rollback supports gauntlet and microagent")
+			}
 			if !slices.ContainsFunc(agentList(), func(row object) bool { return row["name"] == name }) {
 				usageError(fmt.Sprintf("unknown agent %q", name))
 			}
@@ -114,8 +121,28 @@ func main() {
 	}
 	root := filepath.Join(home, ".local", "share", "tiinyos")
 	switch osCommand {
-	case "status", "doctor":
-		os.Exit(diagnostics(root, "http://127.0.0.1:60000", osCommand == "doctor"))
+	case "pin", "rollback", "unpin":
+		target := ""
+		if osCommand == "pin" {
+			target = args[1]
+		}
+		selected, err := selectDesktop(filepath.Join(root, "app"), osCommand, target)
+		if err != nil {
+			fatal(err)
+		}
+		if structured {
+			emit(object{"desktop": selected})
+		} else {
+			fmt.Println(selected)
+		}
+		return
+	case "support", "status", "doctor":
+		if len(args) == 2 {
+			if err := repair(root); err != nil {
+				fatal(err)
+			}
+		}
+		os.Exit(diagnostics(root, "http://127.0.0.1:60000", osCommand))
 	case "update":
 		os.Exit(checkUpdates(filepath.Join(root, "app")))
 	}
@@ -127,6 +154,9 @@ func main() {
 	self, err := os.Executable()
 	if err != nil {
 		fatal(err)
+	}
+	if image := os.Getenv("TIINY_APPIMAGE_PATH"); filepath.IsAbs(image) && image == os.Getenv("APPIMAGE") {
+		self = image
 	}
 	env := append(os.Environ(),
 		"TIINY_LAUNCH="+self,
@@ -151,6 +181,10 @@ func main() {
 }
 
 func ensurePayload(dir string) error {
+	return syncPayload(dir, false)
+}
+
+func syncPayload(dir string, verify bool) error {
 	sum := sha256.Sum256(payload)
 	stamp := hex.EncodeToString(sum[:])
 	const marker = ".payload"
@@ -171,7 +205,7 @@ func ensurePayload(dir string) error {
 		return err
 	}
 	existing, err := root.ReadFile(marker)
-	current := err == nil && string(existing) == stamp
+	current := !verify && err == nil && string(existing) == stamp
 	if !current {
 		// A failed update must also make the previous launcher recheck the tree.
 		if err := root.Remove(marker); err != nil && !os.IsNotExist(err) {

@@ -435,6 +435,16 @@ function adaptCatalogDisplay(source, catalogPath) {
   const response = "}).then((response) => options.pcServiceOrigin ? pcServiceResponse(response, endpoint, url) : response);";
   const owner = "\n\t\t}\n\t}, [operation]);\n\tfunction publishCatalog(catalog) {";
   const changes = [
+    ["let nativeAccessLost = false;", "let nativeAccessLost = false; const checkedSessions = new WeakSet();"],
+    ["const accessLost = !result.ok && agentCatalogAccessLost(result.error);", `const accessLost = !result.ok && agentCatalogAccessLost(result.error);
+      const bound = flight.episode.authority.session;
+      if (bound && result.ok) checkedSessions.delete(bound);
+      if (bound && result.error === "unauthenticated" && !checkedSessions.has(bound)) {
+        checkedSessions.add(bound);
+        queueMicrotask(() => {
+          if (current(flight.episode) && nativeAccessLost) options.entry.verifySession?.(bound);
+        });
+      }`],
     [response + owner, `}).then(response => {
       if (options.pcServiceOrigin && response.url === endpoint && !response.redirected &&
           response.headers.get("x-pc-service-response-source") === "pc-service") {
@@ -1093,6 +1103,10 @@ function adaptCliModel(source) {
   const marker = "const observedDocuments = /* @__PURE__ */ new WeakMap();\n\tlet subscribed, closed = false;";
   if (source.split(marker).length !== 2) throw Error("Unrecognized TiinyOS native agent session");
   // Use the desktop's transactional profile writer for Cline's Linux settings paths.
+  const grantFailure = "if (response.status !== 201 || response.redirected || !response.body) {";
+  if (source.split(grantFailure).length !== 2) throw Error("Unrecognized TiinyOS model grant response");
+  source = source.replace(grantFailure, grantFailure + `
+    if (response.status === 401 && !response.redirected) options.onUnauthorized?.();`);
   const cline = [
     ['function runningCline() {', 'function runningCline(platform = "darwin") {'],
     ['process.platform !== "darwin" || user === void 0', 'process.platform !== platform || user === void 0'],
@@ -1178,7 +1192,11 @@ function adaptCliModel(source) {
       const session = linuxWorkspace(frame);
       if (!session) return;
       const {current, authority} = session;
-      const receipt = await issueNativeAgentPcModelGrant({authority, pcServiceOrigin:options.pcServiceOrigin}, id);
+      const receipt = await issueNativeAgentPcModelGrant({authority, pcServiceOrigin:options.pcServiceOrigin,
+        onUnauthorized() {
+          if (current() && authority.session) options.entry.verifySession?.(authority.session);
+        }
+      }, id);
       if (current()) return receipt?.connection;
     };`);
 }

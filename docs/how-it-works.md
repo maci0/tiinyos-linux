@@ -8,7 +8,9 @@ The launcher downloads the official build from Tiiny on first start and at each 
 ## Reaching the box
 
 pcsvr discovers the box by its gadget protocol (UDP 39217, then HTTP 39218
-`/device.json`) every second on every interface, preferring USB over Wi-Fi.
+`/device.json`) once a second while searching, preferring USB over Wi-Fi. A fresh
+reply from the selected box spaces probes up to three seconds apart, depending
+on the configured device lifetime. A missed reply restores the one-second cadence.
 Electron sends every Tiiny name (`api.tiiny`, `kb.api.tiiny`, and the rest) to the
 same loopback listener as the desktop API on port 60000. pcsvr forwards each
 request, under its own host name, over the selected device's effective connection.

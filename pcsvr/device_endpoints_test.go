@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net"
 	"net/netip"
 	"slices"
 	"testing"
@@ -47,4 +48,22 @@ func TestDeviceDirectEndpoints(t *testing.T) {
 		slices.Contains(changed, want[2]) {
 		t.Fatalf("after link change: %+v", changed)
 	}
+}
+
+func TestDiscoveryLinkSnapshot(t *testing.T) {
+	addresses, err := ipv4ByIndex()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range discoveryLinks() {
+		if link.Flags&net.FlagLoopback == 0 {
+			continue
+		}
+		for _, addr := range addresses[link.Index] {
+			if addr.IP.IsLoopback() && addr.Contains(addr.IP) {
+				return
+			}
+		}
+	}
+	t.Fatal("no local IPv4 loopback in discovery snapshot")
 }

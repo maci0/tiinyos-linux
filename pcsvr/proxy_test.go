@@ -275,3 +275,36 @@ func TestLocalServiceAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestDeviceLifecycle(t *testing.T) {
+	var status atomic.Int32
+	box := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(int(status.Load()))
+	}))
+	defer box.Close()
+	local := http.NewServeMux()
+	local.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(418) })
+	route := deviceRoute{}
+	proxy := proxyOrLocal(local, local, func() deviceRoute { return route }, http.DefaultTransport)
+	for _, tc := range []struct {
+		name string
+		code int
+	}{
+		{"disconnected", 0}, {"connected", 200}, {"locked", 423}, {"expired", 401}, {"upgrading", 503}, {"rebooting", 0}, {"reconnected", 200},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			status.Store(int32(tc.code))
+			route.address = strings.TrimPrefix(box.URL, "http://")
+			want := tc.code
+			if want == 0 {
+				route.address = ""
+				want = 502
+			}
+			out := httptest.NewRecorder()
+			proxy.ServeHTTP(out, httptest.NewRequest("GET", "http://api.tiiny/api/v1/models/", nil))
+			if out.Code != want {
+				t.Fatalf("got %d want %d", out.Code, want)
+			}
+		})
+	}
+}

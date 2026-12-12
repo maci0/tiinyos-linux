@@ -1,6 +1,7 @@
 """Run against a fresh pack/build.sh. Requires jsonschema and Pillow."""
 
 import json
+import http.client
 import os
 from pathlib import Path
 import subprocess
@@ -28,7 +29,12 @@ def cli(home: Path, schema: Path):
         return p.stdout
 
     validator = jsonschema.Draft202012Validator(json.loads(schema.read_text()))
+    start = time.monotonic()
     doc = json.loads(run("schema"))
+    elapsed = time.monotonic() - start
+    print(f"First schema invocation {elapsed*1000:.1f} ms")
+    assert elapsed < 2
+    assert json.loads(run("support"))["launcher"] == doc["version"]
     validator.validate(doc)
     outcomes = {o["name"]: o["code"] for o in doc["outcomes"]}
     assert len(set(outcomes.values())) == len(outcomes) == len(doc["outcomes"])
@@ -51,6 +57,14 @@ def cli(home: Path, schema: Path):
     run("--json", "agents", "install", code=2)
     run("update", "--json", code=2)
     assert not list(home.iterdir())
+    assert json.loads(run("doctor", "--fix", "--json", code=3))["items"]
+    profile = home / ".local/share/tiinyos"
+    assert (profile / "data").stat().st_mode & 0o777 == 0o700
+    script = profile / "launcher/linux/agents.sh"
+    original = script.read_bytes()
+    script.write_bytes(b"!" * len(original))
+    run("doctor", "--fix", "--json", code=3)
+    assert script.read_bytes() == original
     for shell, test in {
         "bash": 'source "$1"; COMP_WORDS=(tiinyos agents ""); COMP_CWORD=2; _tiinyos; echo "${COMPREPLY[@]}"',
         "zsh": 'compdef(){ :; }; compadd(){ echo "$@"; }; source "$1"; words=(tiinyos agents ""); CURRENT=3; _tiinyos',
@@ -64,13 +78,14 @@ def cli(home: Path, schema: Path):
 
 
 def screenshots(home: Path):
-    for mode in ("usb", "api"):
+    for mode in ("usb", "api", "usb-dark", "api-dark"):
         dest = REPORT / f"setup-{mode}.png"
         subprocess.run([
             os.environ.get("CHROMIUM", "chromium"), "--headless", "--disable-gpu",
+            *(["--force-dark-mode"] if mode.endswith("-dark") else []),
             "--no-first-run", f"--user-data-dir={home}/chrome", "--window-size=480,440",
             "--force-device-scale-factor=2", f"--screenshot={dest}",
-            (ROOT / "linux/setup.html").as_uri() + "?mode=" + mode,
+            (ROOT / "linux/setup.html").as_uri() + "?mode=" + mode.split("-")[0],
         ], check=True, timeout=30)
         with Image.open(ROOT / "docs/img" / dest.name) as expected, Image.open(dest) as actual:
             assert actual.size == expected.size
@@ -95,11 +110,15 @@ def sample(proc: Path):
     return ticks, rss, switches, reads
 
 
-def idle(home: Path):
+def idle(home: Path, discovery: bool):
     port = home / "port"
     config = home / "idle.yaml"
-    config.write_text((ROOT / "linux/compat.yaml").read_text().replace("Enabled: true", "Enabled: false"))
-    with subprocess.Popen([STAGE / "pcsvr", "-f", config, "-port-file", port],
+    settings = (ROOT / "linux/compat.yaml").read_text()
+    assert "DeviceDiscovery:\n  Enabled: true" in settings
+    config.write_text(settings if discovery else settings.replace("DeviceDiscovery:\n  Enabled: true", "DeviceDiscovery:\n  Enabled: false"))
+    print("Discovery", "enabled" if discovery else "disabled")
+    started = time.monotonic()
+    with subprocess.Popen([STAGE / "pcsvr", "-f", config, "-port-file", port], stderr=subprocess.DEVNULL,
                           cwd=home, env=dict(os.environ, HOME=str(home), TIINY_DATA_DIR=str(home))) as service:
         try:
             for _ in range(100):
@@ -107,18 +126,29 @@ def idle(home: Path):
                     break
                 time.sleep(.05)
             assert port.exists() and service.poll() is None
+            startup = time.monotonic() - started
+            print(f"PC service ready in {startup*1000:.1f} ms")
+            assert startup < 3
             proc = Path(f"/proc/{service.pid}")
+            client = http.client.HTTPConnection("127.0.0.1", int(port.read_text()), timeout=2)
+            start = time.monotonic()
+            client.request("GET", "/status")
+            response = client.getresponse()
+            body = response.read()
+            client.close()
+            assert response.status == 200 and json.loads(body)["service_status"] == "running"
+            print(f"Loopback status {len(body)} bytes in {(time.monotonic()-start)*1000:.1f} ms")
             time.sleep(1)
             before = sample(proc)
             start = time.monotonic()
-            time.sleep(5)
+            time.sleep(10 if discovery else 5)
             after = sample(proc)
             elapsed = time.monotonic() - start
             cpu = (after[0] - before[0]) / os.sysconf("SC_CLK_TCK") / elapsed
             switches = (after[2] - before[2]) / elapsed
             reads = (after[3] - before[3]) / elapsed
             print(f"Idle CPU {cpu:.2%}, RSS {after[1] / 2**20:.1f} MiB, switches/s {switches:.1f}, reads/s {reads:.1f}")
-            assert cpu < .02 and switches < 40 and reads < 20
+            assert cpu < .02 and switches < (120 if discovery else 40) and reads < 20
             assert after[1] < 96 * 2**20 and after[1] - before[1] < 8 * 2**20
         finally:
             service.terminate()
@@ -130,4 +160,6 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=REPORT) as tmp:
         cli(Path(tmp), REPORT / "schema.json")
         screenshots(Path(tmp))
-        idle(Path(tmp))
+    for discovery in (False, True):
+        with tempfile.TemporaryDirectory(dir=REPORT) as tmp:
+            idle(Path(tmp), discovery)

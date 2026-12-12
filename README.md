@@ -25,6 +25,15 @@ The standalone launcher adds TiinyOS to the app menu. On first
 start it downloads TiinyOS from Tiiny (140 MB) and Electron (110 MB) to
 `~/.local/share/tiinyos`. It checks for app updates at startup. ARM64 is unsupported.
 
+### Compatibility
+
+| Component | Verified configuration | Coverage |
+| --- | --- | --- |
+| TiinyOS desktop | 1.1.2, Windows x64 bundle on Linux | Store, model requirements, offline artwork and sidebar recovery |
+| Electron | 45.2.2, Linux x86-64 | Runtime checks and bundle loading |
+| Tiiny Pocket | USB or Wi-Fi | Discovery and route failover. SSH requires service 0.1.62 or later |
+| Gauntlet and Microagent | 1.62.0 and 0.42.0 | Local install, update, rollback and removal. Device installs use separate ARM64 packages |
+
 ## Command line
 
 Run `tiinyos` to open the desktop. Help, version, schema, agent lists and
@@ -53,6 +62,28 @@ repairs and exits 3 when a check needs attention. `update --check` queries
 GitHub and Tiiny independently. It installs nothing and exits 4 if either
 lookup fails. Both outcomes leave a usable report on stdout.
 
+### Repairs and version selection
+
+On an authentication failure, the Store asks TiinyOS to recheck the active
+workspace. If prompted, sign in on the device login screen. Open the agent
+again once connected. No pending command runs automatically.
+
+- Run `tiinyos doctor --fix` with the desktop closed. It creates private app
+  and data directories, restores owner access and checks bundled launcher
+  files against the embedded payload. It leaves the device and network alone.
+  Exit 3 means checks still need attention.
+- Run `tiinyos support > report.json` to share version and readiness fields.
+  It excludes logs, paths, addresses, account records and device identifiers.
+- Close the desktop before selecting a version. `tiinyos rollback` selects
+  the nearest older installed desktop. `tiinyos pin 1.1.2` selects that
+  installed version. Both suspend desktop updates until `tiinyos unpin`.
+  They leave the launcher, Electron and user data unchanged.
+- `tiinyos agents update microagent` installs the bundled pin. Use
+  `tiinyos agents rollback microagent` to run a verified older local copy.
+  Update again to resume the current version. Rollback supports Microagent
+  and Gauntlet. Uninstall removes their managed binaries and keeps user data.
+  Local installs need network access for downloads and work without the box.
+
 Load completions in the current shell after adding `tiinyos` to your PATH.
 
 | Shell | Command |
@@ -62,6 +93,8 @@ Load completions in the current shell after adding `tiinyos` to your PATH.
 | Fish | `tiinyos completion fish \| source` |
 
 ## What works
+
+[Customize the Model Store](docs/model-store.md) with bundled or per-user JSON definitions.
 
 - **Desktop features** include Chat, Model Store, Dashboard, Vault, History,
   Settings and built-in Tesseract OCR. Update the box OS from Settings.
@@ -103,6 +136,9 @@ Run `pack/verify.sh` with Python 3.11+, jsonschema, Pillow, Chromium, Noto
 Sans, Bash, Zsh and Fish. It downloads a checksum-pinned CLI schema, builds
 twice in different timezones, compares SHA-256 checksums, runs Go and Python
 tests, and checks CLI behavior, setup screenshots and idle PC service costs.
+The idle checks sample five seconds without discovery and ten seconds with
+discovery enabled. Both require less than 2% of one CPU and 96 MiB RSS.
+The voluntary switch limits are 40 and 120 per second respectively.
 Set `CHROMIUM` to the browser executable if needed. Inspect failed screenshots
 under `.scratch/checks/`.
 
@@ -115,16 +151,31 @@ the checksum-pinned package.
 The [Linux workflow](.github/workflows/linux.yml) verifies pull requests,
 main and release tags. Change `const version` in `repackage/cli.go` and push a
 matching annotated `vX.Y.Z` tag. CI rejects mismatches. The release job
-checks the tested artifacts again before publishing the launcher, license
-and checksums to GitHub. To verify a download, place all three files in one
-directory and run `sha256sum --check SHA256SUMS`.
+checks the tested artifacts, signs provenance and publishes the launcher,
+packages, license, payload inventory and checksums. It downloads the release
+again to verify the files and version. For releases with attestations, run
+`gh attestation verify tiinyos --repo maci0/tiinyos-linux`. To check a
+partial download, run `sha256sum --check --ignore-missing SHA256SUMS`
+and confirm your file appears in the output.
 
-Daily and manual runs also check upstream compatibility and generate an
+Six-hourly and manual runs also check upstream compatibility and generate an
 `integration-review` artifact. Review `report.txt` and `integrations.patch`
 before applying with `git apply`. The patch requires matching GitHub asset
 names and SHA-256 digests across all pinned architectures. Review other
 publishers, source commits and changed release channels manually. Dependabot
 checks Go modules and workflow actions weekly.
+
+### Linux packaging and hardware checks
+
+After `pack/build.sh`, run `pack/packages.sh` with GNU tar, binutils,
+desktop-file-utils, squashfs-tools, gzip and zstd. The script builds Debian,
+Arch and AppImage packages in `dist/`, checks the desktop entry and runs
+each launcher in a temporary home. AppImage uses extract-and-run for this
+test. No system installation is required.
+
+Run `pack/hardware.sh` with curl, jq and a powered Tiiny to measure discovery
+through a temporary PC service. It uses an ephemeral loopback port with DNS,
+SSH and USB setup disabled. It does not sign in or change the box.
 
 ### Check an upstream release
 

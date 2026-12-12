@@ -28,7 +28,7 @@ main = store.prepareStorePreload(asar, main);
 main = store.adaptCatalogDisplay(main, path.join(__dirname, "store-catalog.json"));
 main = store.adaptSidebarPreferences(main);
 main = store.adaptCliModel(main);
-new vm.Script(workspace.adaptWorkspaceReads(main), {filename:entry});
+new vm.Script(require("./model-store.js").adapt(workspace.adaptWorkspaceReads(main)), {filename:entry});
 new vm.Script(fs.readFileSync(path.join(path.dirname(asar), "linux-store-preload.js"), "utf8"));
 new vm.Script(store.adaptStoreGateway(chunk("dist/main", "vault-legacy-stream-types")));
 for (const [stem, adapt] of Object.entries(bundleAsset.rendererAdapters(() => []))) {

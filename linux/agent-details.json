@@ -1,28 +1,28 @@
 {
   "microagent": {
-    "version": "0.41.0",
-    "source": "https://github.com/maci0/microagent/releases/tag/v0.41.0",
+    "version": "0.42.0",
+    "source": "https://github.com/maci0/microagent/releases/tag/v0.42.0",
     "type": "Developer",
     "description": "Work on a codebase in an interactive terminal session using the connected Tiiny's default model. To install on the box, run tiinyos agents device install microagent.",
     "previews": ["microagent-1"],
     "platform": {
       "license": "MIT",
-      "updatedAtSeconds": 1796795625,
-      "releaseNotes": "Preserves tool-call IDs and names when streamed arguments omit metadata.",
-      "downloadBytes": 1121904
+      "updatedAtSeconds": 1797059167,
+      "releaseNotes": "Updated to 0.42.0.",
+      "downloadBytes": 1230264
     }
   },
   "gauntlet": {
-    "version": "1.58.0",
-    "source": "https://github.com/maci0/gauntlet/releases/tag/v1.58.0",
+    "version": "1.62.0",
+    "source": "https://github.com/maci0/gauntlet/releases/tag/v1.62.0",
     "type": "Developer",
     "description": "Compose a review run for a Git repository. Install OpenCode, then select it in Gauntlet to review with the connected Tiiny model. To install on the box, run tiinyos agents device install gauntlet.",
     "previews": ["gauntlet-1"],
     "platform": {
       "license": "AGPL-3.0-or-later",
-      "updatedAtSeconds": 1796720246,
-      "releaseNotes": "Split a review into parallel parts and schedule every review selected by model-based suggestions.",
-      "downloadBytes": 18120864
+      "updatedAtSeconds": 1797052249,
+      "releaseNotes": "Updated to 1.62.0.",
+      "downloadBytes": 19132576
     }
   },
   "tiiny-studio": {

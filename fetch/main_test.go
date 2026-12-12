@@ -177,6 +177,13 @@ func TestAppInstallUpdatePruneOffline(t *testing.T) {
 	// Pinned: current stays on the selected older version.
 	os.Remove(filepath.Join(root, "current"))
 	os.Symlink("1.0.10", filepath.Join(root, "current"))
+	if err := os.Mkdir(filepath.Join(root, ".pinned"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	mustApp(t, root, "1.0.10")
+	if err := os.Remove(filepath.Join(root, ".pinned")); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("TIINY_APP_UPDATE", "0")
 	mustApp(t, root, "1.0.10")
 	os.Unsetenv("TIINY_APP_UPDATE")

@@ -5,7 +5,7 @@ on:
     branches: [main]
     tags: ['v*']
   schedule:
-    - cron: '23 5 * * *'
+    - cron: '23 */6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -30,8 +30,8 @@ jobs:
           node-version: '24'
       - name: Install check dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y fish zsh fonts-noto-core python3-jsonschema python3-pil
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get install -y squashfs-tools desktop-file-utils zstd fish zsh fonts-noto-core python3-jsonschema python3-pil
           google-chrome --version
           mkdir -p .scratch/checks
           printf '%s\n' '<?xml version="1.0"?><fontconfig><alias binding="strong"><family>system-ui</family><prefer><family>Noto Sans</family></prefer></alias></fontconfig>' > .scratch/checks/fonts.conf
@@ -43,6 +43,11 @@ jobs:
           if [[ "$GITHUB_REF_TYPE" = tag ]]; then
             test "$GITHUB_REF_NAME" = "v$(dist/tiinyos version --json | jq -r .version)"
           fi
+      - name: Build and smoke-test Linux packages
+        run: |
+          pack/packages.sh
+          dpkg-deb --info dist/*.deb
+          (cd dist && sha256sum --check SHA256SUMS)
       - name: Exercise verified desktop in browser
         run: pack/upstream.sh pinned
       - name: Check upstream changes
@@ -64,6 +69,10 @@ jobs:
             dist/tiinyos
             dist/SHA256SUMS
             dist/7zz-License.txt
+            dist/*.deb
+            dist/*.pkg.tar.zst
+            dist/*.AppImage
+            dist/payload.spdx.json
 
   release:
     needs: verify
@@ -71,6 +80,8 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,14 +90,26 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: linux-release
+      - name: Check release files
+        run: sha256sum --check SHA256SUMS
+      - name: Sign build provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6
+        with:
+          subject-checksums: SHA256SUMS
       - name: Publish the checked files
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sha256sum --check SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --verify-tag \
             --title "$GITHUB_REF_NAME" --notes-from-tag \
-            tiinyos SHA256SUMS 7zz-License.txt
+            tiinyos SHA256SUMS 7zz-License.txt ./*.deb ./*.pkg.tar.zst ./*.AppImage payload.spdx.json
+          mkdir -p .scratch/published
+          gh release download "$GITHUB_REF_NAME" --dir .scratch/published
+          cmp SHA256SUMS .scratch/published/SHA256SUMS
+          cd .scratch/published
+          sha256sum --check SHA256SUMS
+          chmod +x tiinyos
+          test "v$(./tiinyos version --json | jq -r .version)" = "$GITHUB_REF_NAME"
 
   integration-updates:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

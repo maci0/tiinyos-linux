@@ -33,6 +33,11 @@
   .spinner { width: 22px; height: 22px; margin: 6px auto 0; border: 2px solid var(--line); border-top-color: var(--text); border-radius: 50%; animation: spin 0.9s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg); } }
   [hidden] { display: none !important; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text: #f5f5f7; --muted: #b7bbc4; --line: #444; --button: #f5f5f7; --button-text: #15161a; --error: #ff9797; }
+    html, body { background: #191b20; }
+    .photo { background-color: #252933; background-image: linear-gradient(135deg, #313947, #22252e); }
+  }
 </style>
 </head>
 <body>
