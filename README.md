@@ -15,7 +15,7 @@ curl -fLo tiinyos https://github.com/maci0/tiinyos-linux/releases/latest/downloa
 chmod +x tiinyos && ./tiinyos
 ```
 
-The standalone launcher (28 MB in v0.6.1) adds TiinyOS to the app menu. On first
+The standalone launcher (28 MB in v0.7.0) adds TiinyOS to the app menu. On first
 start it downloads TiinyOS from Tiiny (140 MB) and Electron (110 MB) to
 `~/.local/share/tiinyos`. It checks for app updates at startup. ARM64 is unsupported.
 
