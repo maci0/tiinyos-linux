@@ -14,6 +14,8 @@ Wi-Fi. This unofficial port has no affiliation with or endorsement from Tiiny AI
 | --- | --- |
 | [![Browse desktop and terminal apps in the Agent Store](docs/img/agent-store.png)](docs/img/agent-store.png) | [![Microagent installation page and terminal preview](docs/img/microagent.png)](docs/img/microagent.png) |
 
+[Gauntlet installation page](docs/img/gauntlet.png). Screenshots use the desktop renderer with the bundled catalog.
+
 ## Install
 
 ```sh
