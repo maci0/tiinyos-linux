@@ -10,8 +10,8 @@ pi|v1.1.0|tar|https://github.com/earendil-works/pi/releases/download/v1.1.0/pi-l
 goose|v1.54.0|deb|https://github.com/aaif-goose/goose/releases/download/v1.54.0/goose_1.54.0_amd64.deb|3ae99baeb83b5544571e4a443952a81a11b27de97964ad5c4dce10334cf83f0a
 cline|v0.0.48|deb|https://github.com/cline/cline/releases/download/desktop-v0.0.48/Cline_0.0.48_amd64.deb|72cb599004b4cbba2643b0a0344ddde3fe8d8569b1f59de6f3d559561b42a520
 oh-my-pi|19.4.5|binary|https://github.com/can1357/oh-my-pi/releases/download/v19.4.5/omp-linux-x64|2c43c6c31b363462bd03127f29a9ae6a855d9ebb678680f076b34dfd253bb7f0
-gauntlet|1.62.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.62.0/gauntlet_1.62.0_linux_amd64|2f40230896889899120640c9281c850477f214e5af1620ccab749ad87bf8ced7
-microagent|0.42.0|binary|https://github.com/maci0/microagent/releases/download/v0.42.0/microagent-v0.42.0-x86_64-linux-musl|2e9cf87cfd466634ff7bcf56c0858fe6b2ec027440ab38413a7fc3c015dae310
+gauntlet|1.66.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.66.0/gauntlet_1.66.0_linux_amd64|1f46541530e7aa42843feb2200f32e542f0aa7791055e5eb8dde9a9c0142f677
+microagent|0.53.0|binary|https://github.com/maci0/microagent/releases/download/v0.53.0/microagent-v0.53.0-x86_64-linux-musl|e025d717abc8fdee49b2c542069efdcc18c00a7470c45b89740aeff546590b0c
 tradingagents|1.0.2|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.2/tradingagents-linux-x64|24e589a01d049377fa03a49e20850a9eaf576606e488d942b71949797c321f9f
 zcode|4.1.2|appimage|https://cdn-zcode.z.ai/zcode/electron/releases/4.1.2/linux-x64/ZCode-4.1.2-linux-x64.AppImage|50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568
 craft-anything|0.6.1|appimage|https://github.com/storytold/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-linux-x86_64.AppImage|7eadde1d74ab42cc838862fe3f831e3cf3c9fa6ba5e2bf04e2824bbc47146134
@@ -156,8 +156,8 @@ fi
 arch=$(uname -m)
 case "$arch" in
     aarch64)
-        catalog='microagent|0.42.0|binary|https://github.com/maci0/microagent/releases/download/v0.42.0/microagent-v0.42.0-aarch64-linux-musl|f33dca6ef99156530e5b268246a74e1ff5eddd47696c9f9982cf671af0db52e2
-gauntlet|1.62.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.62.0/gauntlet_1.62.0_linux_arm64|42b29570c70d09ec9c50f1ee0fcd2211e70954ab990609e714c616186b57b311' ;;
+        catalog='microagent|0.53.0|binary|https://github.com/maci0/microagent/releases/download/v0.53.0/microagent-v0.53.0-aarch64-linux-musl|44cf3fce5b2595811cfeb411369567890f97583b7e97d917a29c3c15b12579fc
+gauntlet|1.66.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.66.0/gauntlet_1.66.0_linux_arm64|0f078048baf9b21abf71b92fdac3170c17d9ce38dd60336ba020d40b67621949' ;;
     x86_64) ;;
     *) fail "Unsupported architecture: $arch" ;;
 esac

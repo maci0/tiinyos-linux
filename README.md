@@ -32,7 +32,7 @@ start it downloads TiinyOS from Tiiny (140 MB) and Electron (110 MB) to
 | TiinyOS desktop | 1.1.2, Windows x64 bundle on Linux | Store, model requirements, offline artwork and sidebar recovery |
 | Electron | 45.2.2, Linux x86-64 | Runtime checks and bundle loading |
 | Tiiny Pocket | USB or Wi-Fi | Discovery and route failover. SSH requires service 0.1.62 or later |
-| Gauntlet and Microagent | 1.62.0 and 0.42.0 | Local install, update, rollback and removal. Device installs use separate ARM64 packages |
+| Gauntlet and Microagent | 1.66.0 and 0.53.0 | Local install, update, rollback and removal. Device installs use separate ARM64 packages |
 
 ## Command line
 

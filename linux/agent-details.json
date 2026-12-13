@@ -1,28 +1,28 @@
 {
   "microagent": {
-    "version": "0.42.0",
-    "source": "https://github.com/maci0/microagent/releases/tag/v0.42.0",
+    "version": "0.53.0",
+    "source": "https://github.com/maci0/microagent/releases/tag/v0.53.0",
     "type": "Developer",
     "description": "Work on a codebase in an interactive terminal session using the connected Tiiny's default model. To install on the box, run tiinyos agents device install microagent.",
     "previews": ["microagent-1"],
     "platform": {
       "license": "MIT",
-      "updatedAtSeconds": 1797059167,
-      "releaseNotes": "Updated to 0.42.0.",
-      "downloadBytes": 1230264
+      "updatedAtSeconds": 1797098145,
+      "releaseNotes": "Updated to 0.53.0.",
+      "downloadBytes": 1285736
     }
   },
   "gauntlet": {
-    "version": "1.62.0",
-    "source": "https://github.com/maci0/gauntlet/releases/tag/v1.62.0",
+    "version": "1.66.0",
+    "source": "https://github.com/maci0/gauntlet/releases/tag/v1.66.0",
     "type": "Developer",
     "description": "Compose a review run for a Git repository. Install OpenCode, then select it in Gauntlet to review with the connected Tiiny model. To install on the box, run tiinyos agents device install gauntlet.",
     "previews": ["gauntlet-1"],
     "platform": {
       "license": "AGPL-3.0-or-later",
-      "updatedAtSeconds": 1797052249,
-      "releaseNotes": "Updated to 1.62.0.",
-      "downloadBytes": 19132576
+      "updatedAtSeconds": 1797135291,
+      "releaseNotes": "Updated to 1.66.0.",
+      "downloadBytes": 20525216
     }
   },
   "tiiny-studio": {
