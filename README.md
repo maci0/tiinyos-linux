@@ -44,11 +44,21 @@ previews work offline without installing the desktop.
 ./tiinyos status --json
 ./tiinyos doctor
 ./tiinyos update --check
+./tiinyos stores refresh
+./tiinyos models export --help
 ./tiinyos agents list --json
 ./tiinyos schema agents install
 ./tiinyos agents install gauntlet --dry-run
 ./tiinyos agents run gauntlet --help
 ```
+
+Run `tiinyos stores refresh` and restart TiinyOS to apply updated listings
+from this repository's main branch. The command saves both catalogs together
+and keeps the previous pair if either fails validation. Model definitions
+extend the bundled catalog. Personal definitions take priority over Linux
+entries. Agent descriptions, categories and release notes update only for
+matching installer versions. New installers and artwork still require a
+launcher update.
 
 Agent lists default to tab-separated names and versions, including in pipes.
 Use `--output json` for data on stdout and a final JSON error on stderr
@@ -94,8 +104,10 @@ Load completions in the current shell after adding `tiinyos` to your PATH.
 
 ## What works
 
-[Customize the Model Store](docs/model-store.md) with bundled or per-user JSON definitions.
-
+- [Model Store overlays](docs/model-store.md) support additional model
+  definitions. Source badges distinguish Linux and personal entries.
+- [Compile local checkpoints](docs/model-store.md#compile-a-local-checkpoint-on-linux)
+  for the Pocket NPU with Tiiny Export. The [hybrid exporter](docs/model-store.md#hybrid-text-generation) runs embeddings, attention, long-context selection, residual connections, sparse experts and the output head on the NPU.
 - **Desktop features** include Chat, Model Store, Dashboard, Vault, History,
   Settings and built-in Tesseract OCR. Update the box OS from Settings.
 - Switch between **USB and Wi-Fi** while running. USB setup without

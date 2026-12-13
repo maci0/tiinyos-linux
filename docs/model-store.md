@@ -1,5 +1,216 @@
 # Model Store overlay
 
+The list and detail view show who supplied each listing. **Tiiny** means the
+device catalog, **TiinyOS Linux** means the bundled catalog, and **Personal**
+means your local file. Edited device listings keep the Tiiny label and show
+which overlay changed them.
+
+The Qwen4 Linux experiment is archived below. The bundled overlay no longer lists it.
+
+## Check NPU import support
+
+With the Tiiny CLI connected, run `tiinyos models convert OWNER/REPO --check`.
+This reads public Hugging Face metadata and compares the declared base
+against `tiiny import --list`. It downloads no weights. A match is preliminary.
+Omit `--check` to run Tiiny's interactive importer, which performs the final
+inspection and asks for confirmation before downloading and converting.
+Private repositories and incomplete model cards can skip the metadata check.
+
+Tiiny converts Hugging Face SafeTensors using a toolkit for the base architecture. A prebuilt Store
+package can be available before its import toolkit.
+
+On service 0.1.62, inspection reached the confirmation prompt for the Qwen3.6
+base and a third-party fine-tune. Both the Qwen4 base and OpenUncensored returned
+`MODEL_NOT_SUPPORTED` before conversion. The 3.6 toolkit targets
+`Qwen3_5MoeForConditionalGeneration`. The newer weights require
+`Qwen4MoeForConditionalGeneration`. Changing the listing or GGUF quantization
+cannot add that converter.
+
+Once the base appears in the [supported import list](https://dev.tiiny.ai/#/concepts-model-management),
+inspect the original weights with the following command. Review the
+confirmation before starting the download.
+
+```sh
+tiinyos models convert OpenUncensored/Qwen4-35B-A3B-Uncensored
+```
+
+## Compile a local checkpoint on Linux
+
+Install [Tiiny Export](https://github.com/Tiiny-AI/tiiny-export#installation)
+in a virtual environment and activate it. Run `tiiny-export --help` for the
+model types available in that installation. Use a local checkpoint directory
+containing the tokenizer, configuration and SafeTensors weights. The output
+directory must be new and its parent must exist.
+
+```sh
+tiinyos models export qwen3_0.6b ./checkpoint ./runtime
+```
+
+The launcher stages compilation next to the destination and checks the
+manifest, graph files and listed weight packages before publishing the
+directory. It leaves the device catalog unchanged. Copy the resulting
+directory to the Pocket and use the corresponding
+[Tiiny runtime demo](https://github.com/Tiiny-AI/tiiny-export/tree/main/tiiny_export/vendor/tiiny_example).
+For the example above, activate the demo environment on the Pocket and run
+the following command from the directory containing `runtime`.
+
+```sh
+LD_LIBRARY_PATH=/data/houmo-sdk/hal/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+  python -m tiiny_example.llm.common.demo --model-dir ./runtime \
+  --prompt "What is 34 plus 57?" --max-new-tokens 48 --temperature 0
+```
+
+The [tested exporter revision](https://github.com/Tiiny-AI/tiiny-export/blob/46c548e60a206e3381c55d00140760f9fe5672b5/tiiny_export/exporters/registry.py)
+has no Qwen4 profile. The 3.6 graph lacks Qwen4's gated residual connections,
+n-gram embeddings and attention indexer. Using the 3.6 profile for those
+weights would produce an incompatible computation.
+
+## Hybrid text generation
+
+The Linux launcher adds `qwen4_35b_a3b` to the exporter. Start from the
+original SafeTensors checkpoint. The GGUF file on the Linux card is a
+separate CPU option. Use the exporter revision linked above with Python
+3.12 and `uv sync --extra cpu --extra env` on the build host. Activate
+its virtual environment before running these commands.
+
+```sh
+hf download OpenUncensored/Qwen4-35B-A3B-Uncensored \
+  --revision 0b86787a3396095bc19ab2746ac58040ee53cc01 \
+  --include 'model-*.safetensors' model.safetensors.index.json config.json 'tokenizer-compat/*' \
+  --local-dir ./checkpoint
+tiinyos models export qwen4_35b_a3b ./checkpoint ./q4
+```
+
+Allow 200 GiB for the checkpoint, compiler workspace and output combined.
+Copy the complete `q4` directory to the Pocket. Activate the Tiiny runtime
+demo environment with Transformers 5.27.1 and run from the parent directory.
+
+```sh
+OMP_NUM_THREADS=4 LD_LIBRARY_PATH=/data/houmo-sdk/hal/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+  python q4/run.py --max-tokens 32 'What is 17 plus 25?'
+```
+
+For repeated requests, add `--lines` and enter one prompt per line on
+standard input. Each request starts with an empty conversation and a fresh
+attention cache. Weights stay loaded until EOF (Ctrl+D), so exit the runner
+before loading another large model. Omit `--lines` for a multiline prompt.
+
+Re-export older bundles before using the new runner. Prompt processing uses
+256-token attention and expert graphs that share weights with the single-token
+decoder. Both attention paths share cache state. The indexer scores 64 queries
+at a time.
+
+The NPU executes the token embedding, residual mixers, 30 recurrent
+attention blocks, 10 masked FlashAttention blocks, routing, 4-bit experts,
+8-bit shared experts and the output projection with greedy token selection.
+For long contexts the NPU scores groups of four tokens and selects up to
+512 complete groups. The host expands these into a visibility mask and
+includes the current incomplete group. Quantization can change close scores.
+
+By default the 41 GB n-gram table stays memory-mapped on disk. The host computes
+row IDs and reads each distinct row once per prompt. Reads overlap the
+first NPU layer. For 256 or more distinct rows, four workers read shards
+in parallel. The host stages 16 tokens at a time. Consecutive batches with
+the same rows reuse the device buffer.
+The NPU gathers from those pages and performs the projections, gating
+and convolution. The CPU also tokenizes, prepares rotary positions,
+coordinates the graphs and decodes output. The runner supports one
+request at a time and runs separately from the device API and Store.
+
+The default cache holds 4,096 tokens including the reply. For 256K, use
+`python q4/run.py --context 262144 --lines` in the runtime environment
+above. Re-export if your bundle lacks `long/`. The ten full attention
+layers require 5 GiB of key and value storage alone, plus working memory.
+Run this configuration alone on the Pocket. Prefill runs in blocks of up
+to 4,096 tokens, preserving attention state, rotary positions and n-gram
+history across blocks. The sparse indexer still selects 512 groups of
+four tokens from the full history, plus any unfinished group. For the
+first 8,192 positions it uses a smaller ranking graph when the bundle
+contains `rank8192/`. After that it uses the full ranking graph.
+
+For long-running sessions, pass `--resident-int8 --lines` to the runner
+to read the n-gram checkpoint once at startup. This keeps signed 8-bit
+rows with one 32-bit scale per row in host RAM (19.7 GiB). Startup
+requires at least 23.7 GiB available, including runtime headroom.
+Each launch rebuilds the table. The original weights stay unchanged.
+Quantization may change replies, and the OS can still swap memory under
+pressure. Omit `--resident-int8` for the original precision.
+
+To check the context limit on hardware, copy
+[`tests/qwen4_device.py`](../tests/qwen4_device.py) to the parent of
+`q4`. Stop any active runner first. This test fills all 4,096 cache
+positions and checks that a second request starts with empty caches.
+Pass `--context 262144` to fill the larger cache. For a shorter test of
+the same graphs use `--context 262144 --positions 4147`.
+Append `--varied` for at least 4,000 distinct tokens. Add `--resident-int8`
+to test the in-memory table.
+On one Pocket, the 4,092-token repeated-filler prompt plus four decode
+steps took 86.4 seconds after loading, down from 937 seconds with the
+single-token runner. With parallel reads, the varied prompt with 4,019
+distinct tokens took 91.5 seconds after loading. Both prompts recalled
+the code word. The same varied test with `--resident-int8` took
+132 seconds to load and 97.3 seconds to run. Recall and cache reset passed,
+but the OS swapped about 3.4 GiB of process memory. These are single runs.
+Keep the default for lower memory use.
+
+```sh
+OMP_NUM_THREADS=4 PYTHONPATH=./q4 LD_LIBRARY_PATH=/data/houmo-sdk/hal/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
+  python qwen4_device.py ./q4
+```
+
+## Prebuilt NPU alternative
+
+On service 0.1.62, the Store package `orcarouter/Qwen4-35B-A3B-Uncensored`
+(version 20261211) used 22.6 GiB of NPU RAM when loaded alone. A 256-token
+`tiiny bench` run measured 25.84 output tokens/s and 329 ms to first token.
+Loading alongside Qwen3.8-27B failed to allocate another 128 MiB of slot
+state. Unload the other model when idle before switching.
+
+### Runtime and speculative decoding
+
+With only OrcaRouter build `20261211` loaded on service `0.1.62`, an SSH
+process inspection identified `powerinfer-llm-backend`. It was started
+with `--config` and `--socket`. The device's model configuration and
+Docker socket require additional privileges. The OrcaRouter model was
+unloaded after inspection.
+
+Published Tiiny Qwen4 runtime notes describe compiled Houmo NPU graphs,
+CPU-side GGUF embedding lookups, an MTP draft, DFlash assets, and graphs
+that verify six or eight tokens per pass. The notes cover a related Store
+build. The active drafter and DFlash version for OrcaRouter `20261211`
+remain unverified. Tiiny CLI `0.0.11` exposes no drafter selection in
+`load`, `run`, or `bench`.
+[Device notes](https://github.com/thezolon/tiiny-api-notes/blob/main/docs/DEVICE.md)
+
+A repeat `tiiny bench` on OrcaRouter `20261211` used a 139-token prompt
+with thinking disabled.
+
+| Output tokens | Output tokens/s | Time to first token | Total time |
+| ---: | ---: | ---: | ---: |
+| 256 | 25.60 | 387 ms | 10.48 s |
+| 512 | 27.35 | 91 ms | 18.83 s |
+| 1,024 | 26.01 | 51 ms | 39.44 s |
+
+### Same-device comparison
+
+On service 0.1.62 we loaded each build alone and timed one request per
+prompt with thinking disabled. The Store timings include `tiiny run` over
+USB. The Linux timings measure `generate` on the Pocket with
+`--context 262144`. Both exclude model loading. Token counts use the Linux
+chat template. The Store may apply a different template.
+
+| Request | Input tokens | Store 20261211 | Linux 256K | Both replies |
+| --- | ---: | ---: | ---: | --- |
+| Add 17 and 25 | 39 | 0.242 s | 6.733 s | 42 |
+| Count from 1 to 10 with commas | 46 | 0.784 s | 20.859 s | 1,2,3,4,5,6,7,8,9,10 |
+| Recall after 4,096 repetitions of ` test` | 4,143 | 3.402 s | 126.032 s | LEMON |
+
+The last test crossed the old 4,096-token limit. A separate synthetic
+attention test wrote and decoded at the end of the 262,144-position
+cache. Full-length recall and throughput remain unmeasured.
+
+## Personal listings
+
 Create `~/.config/tiinyos/model-store.json` and restart TiinyOS. If you set
 `XDG_CONFIG_HOME`, use its `tiinyos` subdirectory instead. To try a separate
 file without changing your defaults, launch with

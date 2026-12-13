@@ -34,6 +34,9 @@ if [ ! -x "$ELECTRON" ]; then
   exit 1
 fi
 export TIINY_ELECTRON="$ELECTRON"
+if [ "${1:-}" = stores ] && [ "${2:-}" = refresh ]; then
+  exec env ELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$ROOT/store-refresh.js"
+fi
 APP=$("$ROOT/fetch" app "$TIINY_APP_DIR")
 
 # Before switching to private XDG directories, register the app menu, icon, Wayland ID

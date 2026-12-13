@@ -139,3 +139,54 @@ func TestDesktopSelection(t *testing.T) {
 		t.Fatal("still pinned")
 	}
 }
+
+func TestConversionRequirements(t *testing.T) {
+	for _, tc := range []struct{ source, base, file, want string }{
+		{"example/tune", `"org/base"`, "weights.safetensors", ""},
+		{"example/tune", `["org/base"]`, "weights.safetensors", ""},
+		{"org/base", `null`, "weights.safetensors", ""},
+		{"example/tune", `"org/base-next"`, "weights.safetensors", "no device import toolkit"},
+		{"example/tune", `["a/b","c/d"]`, "weights.safetensors", "no single declared base"},
+		{"example/tune", `"org/base"`, "weights.gguf", "no top-level SafeTensors"},
+	} {
+		var m checkpoint
+		if err := json.Unmarshal([]byte(fmt.Sprintf(`{"id":%q,"cardData":{"base_model":%s},"siblings":[{"rfilename":%q}]}`, tc.source, tc.base, tc.file)), &m); err != nil {
+			t.Fatal(err)
+		}
+		base, err := m.inspect("Supported base models:\n    org/base\n")
+		if tc.want == "" && (err != nil || base != "org/base") || tc.want != "" && (err == nil || !strings.Contains(err.Error(), tc.want)) {
+			t.Errorf("%v: %q, %v", tc, base, err)
+		}
+	}
+}
+
+func TestNativeExport(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, contents string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(contents), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("artifacts.json", `{"model_type":"test","components":{"llm":[{"active_hmm":"decode.hmm"}]},"weight_packages":{"llm":{"index":"weights.json","data":"weights.bin"}}}`)
+	write("config.json", "{}")
+	write("weights.json", "{}")
+	write("decode.hmm", "graph")
+	if verifyExport(dir, "test") == nil {
+		t.Fatal("missing weights accepted")
+	}
+	write("weights.bin", "weights")
+	if err := verifyExport(dir, "test"); err != nil {
+		t.Fatal(err)
+	}
+	if verifyExport(dir, "other") == nil {
+		t.Fatal("wrong model accepted")
+	}
+	write("decode.hmm", "")
+	if verifyExport(dir, "test") == nil {
+		t.Fatal("empty graph accepted")
+	}
+	if err := exportModel("test", dir, dir); err == nil || !strings.Contains(err.Error(), "already exists") {
+		t.Fatalf("existing directory: %v", err)
+	}
+}

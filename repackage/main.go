@@ -43,6 +43,28 @@ func main() {
 		if len(args) != 1 && !(osCommand == "doctor" && len(args) == 2 && args[1] == "--fix") {
 			usageError(args[0] + " takes no arguments")
 		}
+	case "models":
+		if len(args) > 1 && args[1] == "export" {
+			if len(args) != 5 {
+				usageError("use tiinyos models export TYPE CHECKPOINT OUTPUT")
+			}
+			if err := exportModel(args[2], args[3], args[4]); err != nil {
+				fail(1, "failed", err.Error(), "Check the checkpoint, activate the exporter environment and see tiinyos models export --help.")
+			}
+			if structured {
+				emit(object{"output": args[4], "model_type": args[2]})
+			} else {
+				fmt.Println(args[4])
+			}
+			return
+		}
+		convertModel(args)
+		return
+	case "stores":
+		if len(args) != 2 || args[1] != "refresh" {
+			usageError("use tiinyos stores refresh")
+		}
+		result = object{"refreshed": true, "restart_required": true}
 	case "update":
 		if len(args) != 2 || args[1] != "--check" {
 			usageError("use tiinyos update --check")

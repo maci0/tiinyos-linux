@@ -869,6 +869,7 @@ function readLinuxInventory(view) {
 }
 
 function getReleases(packagedApps = []) {
+  const catalog = require("./store-refresh").cached()?.agents ?? require("./agent-details.json");
   const rows = require("node:child_process").execFileSync("/bin/sh", [path.join(__dirname, "agents.sh"), "list", "--store"], {encoding:"utf8"});
   return rows.trim().split("\n").map(row => {
     const [key, version, archiveBytes, totalBytes] = row.split("\t");
@@ -883,7 +884,7 @@ function getReleases(packagedApps = []) {
         ...(totalBytes && {transfer:{archiveBytes:Number(archiveBytes), totalBytes:Number(totalBytes)}}),
         installedDetails:platform && {...app, screenshots, platforms:[{...platform, authorAvatar:catalogArtwork(platform.authorAvatar)}]}};
     }
-    const details = require("./agent-details.json")[key];
+    const details = catalog[key];
     const current = details?.version === version ? details : undefined;
     return {id: linuxCatalogId(key), linuxAgent: key, name, author,
       packagedDetails: published && {screenshots,

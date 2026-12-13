@@ -162,7 +162,8 @@ test("Store and sidebar share inventory reads until an installation changes", as
   const ipc = {
     send: (...args) => sent.push(args),
     on: (name, fn) => events.set(name, fn),
-    invoke: () => {
+    invoke: channel => {
+      if (channel === "tiiny-linux:model-sources") return Promise.resolve([]);
       const read = Promise.withResolvers();
       reads.push(read);
       return read.promise;
@@ -176,6 +177,9 @@ test("Store and sidebar share inventory reads until an installation changes", as
     window: {addEventListener() {}, dispatchEvent: event => { notified = event.type; }},
     document: {addEventListener(name, fn) { if (name === "click") click = fn; }}, Event, CustomEvent,
   });
+  events.get("tiiny-linux:model-sources")({}, [["test","linux"]]);
+  await Promise.resolve();
+  assert.equal(exposed.tiinyLinuxModelSource("test"),"linux");
   const old = exposed.tiinyLinuxInventory();
   assert.equal(exposed.tiinyLinuxInventory(), old);
   events.get("tiiny-linux:inventory-changed")();
@@ -3554,7 +3558,11 @@ test("Model Store overlay uses TiinyOS validation and preserves device variants"
     overrides:[{id:"existing",name:"Edited",description:"Local notes"}]}));
   const previous = process.env.TIINY_MODEL_STORE;
   process.env.TIINY_MODEL_STORE = file;
-  const linuxModelStore = overlay.load();
+  let sources;
+  const linuxModelStore = overlay.load(rows => { sources = new Map(rows); });
+  const patched = overlay.adaptBadges(desktopAsset(t, ["dist","renderer","assets","index"]));
+  const badge = new Function("Y","window",patched.slice(patched.lastIndexOf("function linuxModelBadge(")) +
+    ";return linuxModelBadge;")({jsx:(_,props)=>props},{tiinyLinuxModelSource:id=>sources.get(id)});
   if (previous === undefined) delete process.env.TIINY_MODEL_STORE;
   else process.env.TIINY_MODEL_STORE = previous;
   const source = overlay.adapt(require("../linux/workspace-reads").adaptWorkspaceReads(raw));
@@ -3568,20 +3576,53 @@ test("Model Store overlay uses TiinyOS validation and preserves device variants"
     const owner = api.createDesktopStoreSource({transport:{storeDirectory:()=>input},isCurrent:()=>true});
     const result = await owner.readDirectory(new AbortController().signal);
     assert.equal(result.ok,true);
-    const [stock,local] = result.value;
+    const stock = result.value[0];
+    const bundled = result.value.find(row=>row.label==="Qwen4-35B-A3B-Uncensored");
+    const local = result.value.find(row=>row.label===custom.name);
+    assert.equal(bundled,undefined);
+    assert.equal(badge(stock).children,"Tiiny · Personal edit");
+    assert.equal(badge(local).children,"Personal");
     assert.equal(stock.label,"Edited");
     assert.equal(stock.description.text,"Local notes");
     assert.equal(stock.tags.values[0].targetId,"variant");
     assert.equal(original.name,"Stock");
-    assert.equal(result.value.length,2);
-    assert.equal(local.label,custom.name);
+    assert.equal(result.value.filter(row=>row.label===custom.name).length,1);
     assert.equal(local.contextWindow,"4096");
     assert.equal(local.tags,undefined);
     const filters = api.projectDesktopStoreCategoryOptions({categories:{},directory:{data:{rows:result.value.map(data=>({data}))}}});
     assert.ok(filters.options.some(choice=>choice.filter.value===custom.type));
   }
+  const vendor = {id:"vendor",hf_repo_id:"OpenUncensored/Qwen4-35B-A3B-Uncensored",name:"Vendor"};
+  const merged = linuxModelStore([vendor],api.decodeDesktopStoreDirectory);
+  assert.deepEqual(merged.raw.filter(row=>row.hf_repo_id===vendor.hf_repo_id),[vendor]);
+  assert.equal(badge(merged.canonical[0]).children,"Tiiny");
   assert.equal(linuxModelStore([],()=>undefined),undefined);
   assert.throws(()=>overlay.validate({models:[custom,custom]}),/unique/);
   assert.throws(()=>overlay.validate({models:[{...custom,tags:[]}]}),/tags/);
   assert.throws(()=>overlay.validate({overrides:[{id:"existing",model_id:"new"}]}),/model_id/);
+});
+
+test("store refresh preserves pinned installers and the last valid pair of overlays", async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(),"tiiny-refresh-"));
+  const old = process.env.TIINY_DATA_DIR;
+  process.env.TIINY_DATA_DIR = root;
+  t.after(() => {
+    if (old === undefined) delete process.env.TIINY_DATA_DIR;
+    else process.env.TIINY_DATA_DIR = old;
+    fs.rmSync(root,{recursive:true,force:true});
+  });
+  const {refresh,cached} = require("../linux/store-refresh");
+  const base = require("../linux/agent-details.json").gauntlet;
+  const agents = {gauntlet:{...base, description:"Fresh notes",platform:{...base.platform,version:"unexpected"}}};
+  const models = {models:[{id:"fresh",name:"Fresh",type:"Text"}]};
+  await refresh(async name => name === "agent-details" ? agents : models);
+  const release = require("../linux/agent-store").getReleases().find(row=>row.linuxAgent==="gauntlet");
+  assert.equal(release.description,"Fresh notes");
+  assert.equal(release.platforms[0].version,base.version);
+  const merge = require("../linux/model-store.js").load();
+  assert.ok(merge([],rows=>rows).raw.some(row=>row.id==="fresh"));
+  agents.gauntlet.description = "Partial update";
+  await assert.rejects(refresh(async name => name === "agent-details" ? agents : {models:[{}]}),/unique id/);
+  assert.equal(cached().agents.gauntlet.description,"Fresh notes");
+  assert.deepEqual(cached().models,models);
 });

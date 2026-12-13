@@ -295,6 +295,9 @@ electronNet.fetch = async (url, ...args) => {
   return new Response(body, { headers, status: response.status });
 };
 
+let modelSources = [];
+ipcMain.handle("tiiny-linux:model-sources", event => linuxAgentWindow(event) ? modelSources : []);
+
 function linuxAgentWindow(event) {
   const frame = event.senderFrame;
   if (!frame || frame !== event.sender.mainFrame || !URL.canParse(frame.url)) return;
@@ -695,7 +698,10 @@ extensions[".js"] = function (module, file) {
   catch (error) { console.error("Linux workspace reads:", error.message); }
   try {
     const models = require("./model-store.js");
-    module.linuxModelStore = models.load();
+    module.linuxModelStore = models.load(rows => {
+      modelSources = rows;
+      sendAgentEvent("tiiny-linux:model-sources", rows);
+    });
     if (module.linuxModelStore) source = models.adapt(source);
   } catch (error) { console.error("Linux Model Store:", error.message); }
   module.linuxDashboardArtwork = require("./agent-store").bundledDashboardIcon;

@@ -50,15 +50,17 @@ function read(file) {
   } finally { fs.closeSync(fd); }
 }
 
-function load() {
+function load(publish = () => {}) {
   const config = process.env.TIINY_USER_XDG_CONFIG_HOME || path.join(os.homedir(), ".config");
   const user = process.env.TIINY_MODEL_STORE || path.join(config, "tiinyos", "model-store.json");
   const models = new Map(), overrides = new Map();
-  for (const file of [path.join(__dirname, "model-store.json"), user]) {
+  const refreshed = require("./store-refresh").cached()?.models;
+  for (const [file, source] of [[path.join(__dirname, "model-store.json"), "linux"], [null, "linux"], [user, "personal"]]) {
+    if (!file && !refreshed) continue;
     try {
-      const overlay = read(file);
-      for (const row of overlay.models || []) models.set(row.id, row);
-      for (const row of overlay.overrides || []) overrides.set(row.id, row);
+      const overlay = file ? read(file) : refreshed;
+      for (const row of overlay.models || []) models.set(row.id, {row, source});
+      for (const row of overlay.overrides || []) overrides.set(row.id, {row, source});
     } catch (err) {
       if (err.code !== "ENOENT" || process.env.TIINY_MODEL_STORE)
         console.warn("Ignoring Model Store overlay", file, err instanceof SyntaxError ? "Invalid JSON" : err.message);
@@ -68,22 +70,27 @@ function load() {
   return (raw, decode) => {
     const rows = Array.isArray(raw) ? raw : raw?.data ?? raw?.models;
     if (!Array.isArray(rows)) return;
-    const ids = new Set();
+    const ids = new Set(), sources = new Map();
     const merged = rows.map(row => {
-      for (const id of [row.id, row.model_id, row.fullname]) ids.add(id);
+      for (const id of [row.id, row.model_id, row.fullname, row.hf_repo_id]) ids.add(id);
       if (Array.isArray(row.tags)) for (const tag of row.tags) ids.add(tag?.id);
-      const patch = overrides.get(row.id);
-      if (!patch) return row;
+      const edit = overrides.get(row.id);
+      if (!edit) return row;
+      const patch = edit.row;
+      sources.set(row.id, edit.source + "-edit");
       const next = {...row, ...patch};
       if (patch.description) delete next.desc;
       if (patch.model_task) delete next.modeltask;
       return next;
     });
-    for (const row of models.values()) {
-      if (!ids.has(row.id)) merged.push(row);
+    for (const {row, source} of models.values()) {
+      if (ids.has(row.id) || (row.hf_repo_id && ids.has(row.hf_repo_id))) continue;
+      merged.push({...row, fullname:row.id});
+      sources.set(row.id, source);
     }
     const result = Array.isArray(raw) ? merged : {...raw, [Object.hasOwn(raw, "data") ? "data" : "models"]:merged};
     const canonical = decode(result);
+    publish(canonical ? [...sources] : []);
     if (canonical) return {raw:result, canonical};
     console.warn("Model Store overlay exceeds desktop limits. Using the original directory.");
   };
@@ -103,3 +110,34 @@ function adapt(source) {
 }
 
 module.exports = {adapt, load, read, validate};
+
+// Runs in the desktop renderer. Use the same directory row on both surfaces.
+function linuxModelBadge(row) {
+  if (!row || row.imported) return null;
+  const id = row.identities?.find(identity => identity.role === "group")?.value;
+  const source = id && window.tiinyLinuxModelSource?.(id);
+  const label = {
+    linux:"TiinyOS Linux", personal:"Personal",
+    "linux-edit":"Tiiny · Linux edit", "personal-edit":"Tiiny · Personal edit",
+  }[source] || "Tiiny";
+  return Y.jsx("span", {
+    "data-linux-model-source":source || "upstream", title:"Listing source: " + label,
+    style:{display:"inline-flex",alignSelf:"center",flexShrink:0,width:"fit-content",whiteSpace:"nowrap",
+      fontSize:11,fontWeight:500,lineHeight:"16px",borderRadius:5,padding:"0 6px",
+      color:source ? "light-dark(#006859, #70e3cb)" : "inherit",
+      background:source ? "rgba(15,166,140,.14)" : "rgba(128,128,128,.13)"},
+    children:label,
+  });
+}
+
+function adaptBadges(source) {
+  for (const [marker, row] of [
+    ["{className:`model-store-row-name`,children:c})", "p"],
+    ["{id:j,children:Nv(t)})", "t.kind===`discover`?t.row:n"],
+  ]) {
+    if (source.split(marker).length !== 2) throw Error("Unrecognized TiinyOS Model Store heading");
+    source = source.replace(marker, marker + ",linuxModelBadge((" + row + ")?.data)");
+  }
+  return source + "\n" + linuxModelBadge.toString();
+}
+module.exports.adaptBadges = adaptBadges;

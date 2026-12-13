@@ -3,6 +3,10 @@
 const {ipcRenderer} = require("electron");
 
 if (process.isMainFrame && location.protocol === "tiiny-app:" && location.hostname === "desktop") {
+  let modelSources;
+  ipcRenderer.on("tiiny-linux:model-sources", (_event, rows) => { modelSources = new Map(rows); });
+  ipcRenderer.invoke("tiiny-linux:model-sources").then(rows => { modelSources ??= new Map(rows); }).catch(error => console.warn("Model Store sources:", error.message));
+  require("electron").contextBridge.exposeInMainWorld("tiinyLinuxModelSource", id => modelSources?.get(id));
   const downloadFailures = new Map();
   ipcRenderer.on("tiiny-linux:download-failure", (_event, id, started, reason) => {
     if (!Number.isSafeInteger(started)) return;
