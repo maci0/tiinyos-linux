@@ -75,7 +75,8 @@ PKG
 archive --zstd -cf "$out/$arch" -C "$work" .PKGINFO -C "$root" usr
 runtime="$work/runtime"
 curl -fsSL --retry 3 -H 'Accept: application/octet-stream' \
-  https://api.github.com/repos/AppImage/type2-runtime/releases/assets/657374641 -o "$runtime"
+  https://api.github.com/repos/AppImage/type2-runtime/releases/assets/657374641 -o "$runtime" ||
+  curl -fsSL --retry 3 https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64 -o "$runtime"
 echo "617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46  $runtime" | sha256sum -c -
 cp "$desktop" "$root/"
 cp docs/icon.png "$root/tiinyos.png"
