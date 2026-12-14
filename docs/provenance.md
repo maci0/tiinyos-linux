@@ -24,6 +24,21 @@ ArtCraft team owns the raven artwork.
 
 OpenCode and Pi use Tiiny's catalog icons. Pi’s catalog URL identified its image in the desktop artwork cache. [OpenCode](https://files.tiinycdn.com/aibox-app/blobs/agent_store/opencode.png), [Pi](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Pi.png).
 
+Decepticon's model connection is applied by `integrations/decepticon/provider.cjs`,
+which writes `~/.decepticon/.env` the way `decepticon onboard` does for its Custom
+OpenAI-compatible provider: generated LiteLLM/Postgres/Neo4j secrets, the Tiiny
+grant as `CUSTOM_OPENAI_*` (loopback host rewritten to `host.docker.internal`),
+and `DECEPTICON_AUTH_PRIORITY=custom_openai_api`. `integrations/decepticon/env.example`
+is Decepticon's v2.2.2 template, overlaid by the same algorithm the launcher's
+`WriteEnvFromEmbed` uses. Both are pinned to catalog v2.2.2 and unverified against
+a live Docker stack.
+
+Decepticon's icon crops the chameleon-and-magnifier mark from the publisher's
+banner onto a dark square tile, and its preview is the publisher's workspace
+screenshot. BitterSecurity owns both.
+[Banner](https://github.com/BitterSecurity/Decepticon/blob/main/assets/logo_banner.png),
+[Workspace screenshot](https://github.com/BitterSecurity/Decepticon/blob/main/assets/web-preview/01-workspace.png).
+
 TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [TradingAgents](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/TradingAgents.png),
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),

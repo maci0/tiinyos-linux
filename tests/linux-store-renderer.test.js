@@ -166,7 +166,7 @@ async function exerciseStore(platform, assets) {
       gallery.querySelector("header button").click();
       await until(() => !host.querySelector(".agent-screenshot-detail") && !detail.hidden, "return to agent details");
       if (detail.querySelector(".agent-store-author-avatar img")?.src !== icon) throw Error("Missing author artwork fallback");
-      if (host.querySelectorAll(".agent-store-card").length !== catalog.apps.length + 6)
+      if (host.querySelectorAll(".agent-store-card").length !== catalog.apps.length + 7)
         throw Error("Linux Store grid has missing or duplicate listings");
       for (const name of ["Tiiny Studio","ZCode","Memmy CLI","Gauntlet","Microagent"]) {
         host.querySelector(".agent-store-back").click();

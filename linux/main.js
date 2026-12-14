@@ -517,7 +517,7 @@ async function startLinuxAgent(event, owner, action, name, operation) {
     }
   }
   let gooseConnectionMarker;
-  if (action === "run" && ["opencode","pi","oh-my-pi","gauntlet","microagent","tradingagents","learnharness","genoffice","craft-anything","hermes","goose"].includes(name)) {
+  if (action === "run" && ["opencode","pi","oh-my-pi","gauntlet","microagent","tradingagents","decepticon","learnharness","genoffice","craft-anything","hermes","goose"].includes(name)) {
     let connection;
     try { connection = await require.cache[vendorMain]?.linuxCliModel?.(name, event.senderFrame); }
     catch { /* The session or service can retire while the grant is issued. */ }

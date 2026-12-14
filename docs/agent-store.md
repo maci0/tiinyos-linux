@@ -59,6 +59,16 @@ reviews with the connected Tiiny's default model. The Store connection
 applies to that launch. For your usual CLI configuration, run
 `tiinyos agents run gauntlet` with Gauntlet's own arguments.
 
+**Decepticon.** **Get** installs the checksum-verified Linux binary. **Open**
+writes `~/.decepticon/.env` with the connected Tiiny workspace as Decepticon's
+Custom OpenAI-compatible provider, then starts the terminal CLI. It needs Docker
+and Docker Compose on the host to bring up its local services; the LiteLLM
+container reaches the Tiiny endpoint over `host.docker.internal`. Each engagement
+starts from an operator-approved target and rules of engagement; use it only
+against systems you are authorized to test. The launcher owns only the `.env` it
+generates (marked with `.tiiny-managed`): if you run `decepticon onboard`
+yourself, that file is left untouched, and launching the CLI directly uses it.
+
 KiloCode works with VS Code, Cursor and VSCodium. OpenCode, Pi and OpenClaw
 open in your terminal or browser.
 

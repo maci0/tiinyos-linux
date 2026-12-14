@@ -99,7 +99,7 @@ test("Linux listings supply square artwork and locally authored pages supply bun
 test("desktop launch routing matches the platform shown on each card", () => {
   const {isTerminalAgent} = require("../linux/agent-store");
   for (const app of getReleases()) {
-    const cli = ["opencode", "pi", "memmy", "oh-my-pi", "gauntlet", "microagent", "tradingagents"].includes(app.linuxAgent);
+    const cli = ["opencode", "pi", "memmy", "oh-my-pi", "gauntlet", "microagent", "tradingagents", "decepticon"].includes(app.linuxAgent);
     assert.equal(isTerminalAgent(app.linuxAgent), cli, app.name);
     if (!app.catalogOnly) assert.equal(app.platforms[0].kind, cli ? "cli" : "desktop", app.name);
   }

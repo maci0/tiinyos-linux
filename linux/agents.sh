@@ -13,6 +13,7 @@ oh-my-pi|19.4.5|binary|https://github.com/can1357/oh-my-pi/releases/download/v19
 gauntlet|1.66.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.66.0/gauntlet_1.66.0_linux_amd64|1f46541530e7aa42843feb2200f32e542f0aa7791055e5eb8dde9a9c0142f677
 microagent|0.53.0|binary|https://github.com/maci0/microagent/releases/download/v0.53.0/microagent-v0.53.0-x86_64-linux-musl|e025d717abc8fdee49b2c542069efdcc18c00a7470c45b89740aeff546590b0c
 tradingagents|1.0.2|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.2/tradingagents-linux-x64|24e589a01d049377fa03a49e20850a9eaf576606e488d942b71949797c321f9f
+decepticon|2.2.2|binary|https://github.com/BitterSecurity/Decepticon/releases/download/v2.2.2/decepticon-linux-amd64|0916498688d10eafd751d1a11a4c153fe01c056c3945d607c06c8e6c6dfd7f93
 zcode|4.1.2|appimage|https://cdn-zcode.z.ai/zcode/electron/releases/4.1.2/linux-x64/ZCode-4.1.2-linux-x64.AppImage|50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568
 craft-anything|0.6.1|appimage|https://github.com/storytold/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-linux-x86_64.AppImage|7eadde1d74ab42cc838862fe3f831e3cf3c9fa6ba5e2bf04e2824bbc47146134
 learnharness|0.8.0|appimage|https://github.com/amosblomqvist/learnharness/releases/download/v0.8.0/LearnHarness-0.8.0-x86_64.AppImage|af789b9101975777d729aa04d76d26b06b8db14f3abcd8aea158557c614fa0ba
@@ -337,6 +338,11 @@ if [ "$action" = run ]; then
         if [ "$name" = hermes ]; then hermes_provider configure; else profile_driver configure; fi
         flock -u 9
         exec 9>&-
+        unset TIINY_CLI_MODEL_KEY TIINY_CLI_MODEL_ENDPOINT TIINY_PROVIDER_NODE
+    fi
+    if [ "$name" = decepticon ] && [ -n "${TIINY_CLI_MODEL_ENDPOINT:-}" ]; then
+        agent_node "$(dirname -- "$0")/integrations/decepticon/provider.cjs" configure ||
+            fail 'Could not configure the Decepticon model connection'
         unset TIINY_CLI_MODEL_KEY TIINY_CLI_MODEL_ENDPOINT TIINY_PROVIDER_NODE
     fi
     if [ "$kind" = appimage ] && ! appimage_can_mount; then

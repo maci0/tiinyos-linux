@@ -69,6 +69,21 @@
       "downloadBytes": 114075824
     }
   },
+  "decepticon": {
+    "version": "2.2.2",
+    "source": "https://github.com/BitterSecurity/Decepticon/releases/tag/v2.2.2",
+    "type": "Security",
+    "description": "Drive autonomous red-team engagements from an interactive terminal. Each run starts from an operator-approved target and rules of engagement before the agents work through reconnaissance, exploitation, and post-exploitation. Needs Docker and Docker Compose to start its local services.",
+    "previews": [
+      "decepticon-1"
+    ],
+    "platform": {
+      "license": "Apache-2.0",
+      "updatedAtSeconds": 1793167003,
+      "releaseNotes": "The interactive CLI groups commands behind a slash menu with autocomplete. Plan mode adds planning documents alongside the read-only engagement scope, and saved conversations resume after a pause.",
+      "downloadBytes": 13238456
+    }
+  },
   "zcode": {
     "version": "4.1.2",
     "source": "https://zcode.z.ai/en/changelog",
