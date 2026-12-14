@@ -47,7 +47,7 @@ def cli(home: Path, schema: Path):
         assert scoped["commands"] == [command]
         assert set(command.get("outcomes", [])) <= outcomes.keys()
         assert command["name"].encode() in run(*args, "--help")
-        if command["effects"] == "idempotent":
+        if any(arg["name"] == "--dry-run" for arg in command.get("args", [])):
             result = json.loads(run(*args, "gauntlet", "--dry-run", "--json"))
             assert result["dry_run"] and set(result) == {f["name"] for f in command["output_fields"]}
     assert json.loads(run("--json", "version"))["version"] == doc["version"]
