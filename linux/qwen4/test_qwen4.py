@@ -1,4 +1,4 @@
-"""Run with the exporter environment and PYTHONPATH=linux/qwen4."""
+"""Run with the exporter environment: python3 -m unittest discover -s linux/qwen4."""
 
 import json
 import unittest
