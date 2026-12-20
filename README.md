@@ -114,7 +114,7 @@ Load completions in the current shell after adding `tiinyos` to your PATH.
   Settings and built-in Tesseract OCR. Update the box OS from Settings.
 - Switch between **USB and Wi-Fi** while running. USB setup without
   NetworkManager prompts once for a password. TiinyOS detects active NetworkManager
-  VPNs, active WireGuard interfaces and KDE Plasma or GNOME manual proxy settings.
+  VPNs, active Tailscale interfaces and KDE Plasma or GNOME manual proxy settings.
 - For **API access from other programs**, one password prompt sets up names such as `openai.api.tiiny` in
   `/etc/hosts`. [Connection and setup guide](docs/how-it-works.md#reaching-the-box)
 - Use the **Agent Store** for desktop, terminal and box apps. Box apps, Hermes
@@ -227,8 +227,8 @@ See `7zz-License.txt` and the [7-Zip source](https://github.com/ip7z/7zip/releas
 
 ## Plugin Store
 
-Open **Plugin Store** or press Ctrl+Shift+P. Choose WireGuard or ZeroTier One to configure, start or disable the Pocket's systemd service. Check status lists both services and tunnel addresses. Setup uses SSH on localhost port 60022 and prompts for Pocket sudo in a terminal.
+Open **Plugin Store** or press Ctrl+Shift+P. Choose Tailscale or ZeroTier One to configure, start or disable the Pocket's systemd service. Check status lists both services and tunnel addresses. Setup uses SSH on localhost port 60022 and prompts for Pocket sudo in a terminal.
 
-Use a trusted split-tunnel wg-quick profile or a private ZeroTier network ID. Authorize the Pocket on your hub or controller. Keep Wi-Fi and power connected. Confirm the desktop can reach the Pocket's tunnel IPv4 address on TCP 39218, 80 and 3588.
+Open the Tailscale sign-in URL or enter a private ZeroTier network ID. Authorize the Pocket on the same network as the desktop. Keep Wi-Fi and power connected. Confirm the desktop can reach the Pocket's tunnel IPv4 address on TCP 39218, 80 and 3588.
 
 Quit TiinyOS and run `TIINY_POCKET_IP=10.12.0.2 ./tiinyos` with the actual tunnel address. This replaces local discovery for that launch. Use only a trusted VPN address. Omit the variable to restore USB and LAN discovery. Stop tunnels from a local connection to avoid losing access.

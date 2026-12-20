@@ -932,16 +932,16 @@ ipcMain.on("tiiny-linux:plugins", async event => {
     cancelId: buttons.length, defaultId: 0
   })).response;
   const plugin = await choose("Plugin Store", "Manage system services on the selected Pocket over SSH.",
-    ["WireGuard", "ZeroTier One", "Check status"]);
+    ["Tailscale", "ZeroTier One", "Check status"]);
   if (plugin >= 3) return;
   let action = "status";
   if (plugin < 2) {
-    const operation = await choose(plugin ? "ZeroTier One" : "WireGuard",
-      (plugin ? "Join a private network by network ID." : "Use a split-tunnel wg-quick profile.") +
-      " Setup enables startup at boot. Stopping your current tunnel disconnects this session.",
-      ["Set up or start", "Stop and disable"]);
+    const operation = await choose(plugin ? "ZeroTier One" : "Tailscale",
+      (plugin ? "Join a private network by network ID." : "Sign in with the Pocket’s built-in Tailscale service.") +
+      " TiinyOS manages Tailscale startup. Stopping your current tunnel disconnects this session.",
+      ["Set up or start", plugin ? "Stop and disable" : "Disconnect"]);
     if (operation >= 2) return;
-    action = (operation ? "stop-" : "") + (plugin ? "zerotier" : "wireguard");
+    action = (operation ? "stop-" : "") + (plugin ? "zerotier" : "tailscale");
   }
   if (owner.isDestroyed() || linuxAgentWindow(event) !== owner) return;
   const terminal = ["x-terminal-emulator", "konsole", "xterm", "ghostty", "gnome-terminal"]

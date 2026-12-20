@@ -5,45 +5,38 @@ base=/var/lib/tiiny-pocket-vpn
 cli=$base/zerotier-cli
 case "${1:-}" in
   status)
-    for unit in wg-quick@tiinywg zerotier-one; do
+    if pgrep -x tailscaled >/dev/null; then echo "Tailscale daemon running"; else echo "Tailscale daemon unavailable"; fi
+    for unit in zerotier-one; do
       echo "$unit"
       systemctl is-enabled "$unit" || :
       systemctl is-active "$unit" || :
     done
-    ip -br addr | grep -E '^(tiinywg|zt)' || :
+    ip -br addr | grep -E '^(tailscale|zt)' || :
     if [ "$(id -u)" = 0 ]; then
-      wg show tiinywg latest-handshakes || :
       if [ -x "$cli" ]; then "$cli" listnetworks; fi
     fi
     exit ;;
-  wireguard|zerotier|stop-wireguard|stop-zerotier) ;;
-  *) echo 'Usage: pocket-service status|wireguard|zerotier|stop-wireguard|stop-zerotier' >&2; exit 2 ;;
+  tailscale|zerotier|stop-tailscale|stop-zerotier) ;;
+  *) echo 'Usage: pocket-service status|tailscale|zerotier|stop-tailscale|stop-zerotier' >&2; exit 2 ;;
 esac
 [ "$(id -u)" = 0 ] || exec sudo -- "$0" "$@"
 case "$1" in
-  wireguard)
-    conf=/etc/wireguard/tiinywg.conf
-    if [ ! -f "$conf" ]; then
-      echo 'Paste a trusted split-tunnel wg-quick profile. Finish with END on its own line. Input is hidden.'
-      tmp=$(mktemp -d)
-      trap 'stty echo; rm -rf "$tmp"' EXIT
-      stty -echo
-      while IFS= read -r line; do
-        [ "$line" != END ] || break
-        printf '%s\n' "$line"
-      done > "$tmp/tiinywg.conf"
-      stty echo
-      file=$tmp/tiinywg.conf
-      if grep -Ei '^[[:space:]]*(PreUp|PostUp|PreDown|PostDown|DNS|Table|SaveConfig)[[:space:]]*=|/[0]([,[:space:]]|$)' "$file" >/dev/null; then
-        echo 'Hooks, DNS, routing overrides and default routes are unsupported.' >&2; exit 1
-      fi
-      grep -qi '^\[Peer\]' "$file"
-      grep -Eqi '^[[:space:]]*PrivateKey[[:space:]]*=' "$file"
-      wg-quick strip "$file" >/dev/null
-      install -m 600 "$file" "$conf"
-    fi
-    systemctl enable --now wg-quick@tiinywg
-    wg show tiinywg latest-handshakes ;;
+  tailscale|stop-tailscale)
+    # Use only the Tiiny container sharing the running daemon's cgroup.
+    pid=$(pgrep -xo tailscaled) || { echo 'Tiiny Tailscale daemon unavailable' >&2; exit 1; }
+    container=$(sed -n 's/.*docker-\([0-9a-f]*\)\.scope$/\1/p' "/proc/$pid/cgroup")
+    [ "${#container}" = 64 ] || { echo 'Unknown Tailscale container' >&2; exit 1; }
+    matched=false
+    for app in $(pgrep -x ai-box); do
+      if cmp -s "/proc/$pid/cgroup" "/proc/$app/cgroup"; then matched=true; fi
+    done
+    "$matched" || { echo 'Daemon is outside the Tiiny app container' >&2; exit 1; }
+    ts() { docker exec "$container" tailscale --socket=/run/tailscale/tailscaled.sock "$@"; }
+    ts version || { echo 'Bundled Tailscale CLI unavailable' >&2; exit 1; }
+    if [ "$1" = stop-tailscale ]; then ts down; exit; fi
+    echo 'Open the sign-in URL if prompted. Only authorize your own Pocket.'
+    ts up --timeout=5m
+    ts ip -4 ;;
   zerotier)
     printf 'ZeroTier network ID (blank to install only): '
     read -r nw
@@ -78,6 +71,5 @@ UNIT
     for n in 1 2 3 4 5; do "$cli" info && break; sleep 1; done
     if [ -n "$nw" ]; then "$cli" join "$nw"; fi
     "$cli" listnetworks ;;
-  stop-wireguard) systemctl disable --now wg-quick@tiinywg ;;
   stop-zerotier) systemctl disable --now zerotier-one ;;
 esac
