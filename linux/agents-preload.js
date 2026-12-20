@@ -54,3 +54,20 @@ if (process.isMainFrame && location.protocol === "tiiny-app:" && location.hostna
     }
   });
 }
+
+if (process.isMainFrame && location.protocol === "tiiny-app:" && location.hostname === "desktop") {
+  const openPlugins = () => ipcRenderer.send("tiiny-linux:plugins");
+  window.addEventListener("keydown", event => {
+    if (event.ctrlKey && event.shiftKey && event.code === "KeyP" && !event.repeat) {
+      event.preventDefault();
+      openPlugins();
+    }
+  });
+  window.addEventListener("DOMContentLoaded", () => {
+    const button = document.createElement("button");
+    button.textContent = "Plugin Store";
+    button.style.cssText = "position:fixed;bottom:14px;right:18px;z-index:1000;border:1px solid #8885;border-radius:18px;padding:7px 14px;background:Canvas;color:CanvasText;cursor:pointer;font:500 13px system-ui";
+    button.onclick = openPlugins;
+    document.body.append(button);
+  });
+}

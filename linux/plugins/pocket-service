@@ -1,0 +1,83 @@
+#!/bin/sh
+set -eu
+umask 077
+base=/var/lib/tiiny-pocket-vpn
+cli=$base/zerotier-cli
+case "${1:-}" in
+  status)
+    for unit in wg-quick@tiinywg zerotier-one; do
+      echo "$unit"
+      systemctl is-enabled "$unit" || :
+      systemctl is-active "$unit" || :
+    done
+    ip -br addr | grep -E '^(tiinywg|zt)' || :
+    if [ "$(id -u)" = 0 ]; then
+      wg show tiinywg latest-handshakes || :
+      if [ -x "$cli" ]; then "$cli" listnetworks; fi
+    fi
+    exit ;;
+  wireguard|zerotier|stop-wireguard|stop-zerotier) ;;
+  *) echo 'Usage: pocket-service status|wireguard|zerotier|stop-wireguard|stop-zerotier' >&2; exit 2 ;;
+esac
+[ "$(id -u)" = 0 ] || exec sudo -- "$0" "$@"
+case "$1" in
+  wireguard)
+    conf=/etc/wireguard/tiinywg.conf
+    if [ ! -f "$conf" ]; then
+      echo 'Paste a trusted split-tunnel wg-quick profile. Finish with END on its own line. Input is hidden.'
+      tmp=$(mktemp -d)
+      trap 'stty echo; rm -rf "$tmp"' EXIT
+      stty -echo
+      while IFS= read -r line; do
+        [ "$line" != END ] || break
+        printf '%s\n' "$line"
+      done > "$tmp/tiinywg.conf"
+      stty echo
+      file=$tmp/tiinywg.conf
+      if grep -Ei '^[[:space:]]*(PreUp|PostUp|PreDown|PostDown|DNS|Table|SaveConfig)[[:space:]]*=|/[0]([,[:space:]]|$)' "$file" >/dev/null; then
+        echo 'Hooks, DNS, routing overrides and default routes are unsupported.' >&2; exit 1
+      fi
+      grep -qi '^\[Peer\]' "$file"
+      grep -Eqi '^[[:space:]]*PrivateKey[[:space:]]*=' "$file"
+      wg-quick strip "$file" >/dev/null
+      install -m 600 "$file" "$conf"
+    fi
+    systemctl enable --now wg-quick@tiinywg
+    wg show tiinywg latest-handshakes ;;
+  zerotier)
+    printf 'ZeroTier network ID (blank to install only): '
+    read -r nw
+    if [ -n "$nw" ]; then echo "$nw" | grep -Eq '^[0-9a-fA-F]{16}$' || exit 2; fi
+    if [ ! -x "$cli" ]; then
+      [ "$(dpkg --print-architecture)" = arm64 ] && [ -c /dev/net/tun ] || exit 1
+      if systemctl cat zerotier-one >/dev/null 2>&1; then echo 'Existing ZeroTier unit found. Manage it separately.' >&2; exit 1; fi
+      tmp=$(mktemp -d)
+      trap 'rm -rf "$tmp"' EXIT
+      cd "$tmp"
+      curl --max-time 120 -fsSL https://download.zerotier.com/debian/bookworm/pool/main/z/zerotier-one/zerotier-one_1.16.2_arm64.deb -o z.deb
+      echo 'f301d9dac63fad57e8efe90d1221e740ece7e2c70ebda1684915fd7cb00cdc54  z.deb' | sha256sum -c -
+      dpkg-deb -x z.deb x
+      install -d -m 700 "$base" /var/lib/zerotier-one
+      install -m 755 x/usr/sbin/zerotier-one "$base/"
+      ln -sf zerotier-one "$cli"
+      cat >/etc/systemd/system/zerotier-one.service <<UNIT
+[Unit]
+Description=ZeroTier One on Tiiny Pocket
+After=network.target
+[Service]
+ExecStart=$base/zerotier-one /var/lib/zerotier-one
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+UNIT
+      chmod 644 /etc/systemd/system/zerotier-one.service
+      systemctl daemon-reload
+    fi
+    systemctl enable --now zerotier-one
+    for n in 1 2 3 4 5; do "$cli" info && break; sleep 1; done
+    if [ -n "$nw" ]; then "$cli" join "$nw"; fi
+    "$cli" listnetworks ;;
+  stop-wireguard) systemctl disable --now wg-quick@tiinywg ;;
+  stop-zerotier) systemctl disable --now zerotier-one ;;
+esac
