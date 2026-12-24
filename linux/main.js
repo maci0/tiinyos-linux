@@ -888,6 +888,37 @@ app.on("web-contents-created", (_event, contents) => {
   });
 });
 
+ipcMain.on("tiiny-linux:plugins", async event => {
+  const owner = linuxAgentWindow(event);
+  if (!owner || !owner.isFocused()) return;
+  const choose = async (message, detail, buttons) => (await dialog.showMessageBox(owner, {
+    title: "Plugin Store", message, detail, buttons: [...buttons, "Cancel"],
+    cancelId: buttons.length, defaultId: 0
+  })).response;
+  const plugin = await choose("Plugin Store", "Manage system services on the selected Pocket over SSH.",
+    ["Tailscale", "ZeroTier One", "Check status"]);
+  if (plugin >= 3) return;
+  let action = "status";
+  if (plugin < 2) {
+    const operation = await choose(plugin ? "ZeroTier One" : "Tailscale",
+      (plugin ? "Join a private network by network ID." : "Sign in with the Pocket’s built-in Tailscale service.") +
+      " TiinyOS manages Tailscale startup. Stopping your current tunnel disconnects this session.",
+      ["Set up or start", plugin ? "Stop and disable" : "Disconnect"]);
+    if (operation >= 2) return;
+    action = (operation ? "stop-" : "") + (plugin ? "zerotier" : "tailscale");
+  }
+  if (owner.isDestroyed() || linuxAgentWindow(event) !== owner) return;
+  const terminal = ["x-terminal-emulator", "konsole", "xterm", "ghostty", "gnome-terminal"]
+    .map(name => "/usr/bin/" + name).find(file => fs.existsSync(file));
+  if (!terminal) return dialog.showErrorBox("Plugin Store", "Install a terminal or run linux/plugins/pocket from the command line.");
+  const child = require("node:child_process").spawn(terminal, [
+    terminal.endsWith("gnome-terminal") ? "--" : "-e", "/bin/sh", "-c",
+    '"$1" "$2"; printf "\\nPress Enter to close."; read -r answer', "plugins",
+    path.join(__dirname, "plugins", "pocket"), action
+  ], {stdio:"ignore"});
+  child.on("error", error => dialog.showErrorBox("Plugin Store", error.message));
+});
+
 app.whenReady().then(() => {
   // USB links awaiting administrator approval have no discovery event yet.
   let timer, checking = false, pending = false;
@@ -922,35 +953,4 @@ app.whenReady().then(() => {
   }
   connect();
   timer = setTimeout(refresh, SETUP_POLL_MS);
-});
-
-ipcMain.on("tiiny-linux:plugins", async event => {
-  const owner = linuxAgentWindow(event);
-  if (!owner || !owner.isFocused()) return;
-  const choose = async (message, detail, buttons) => (await dialog.showMessageBox(owner, {
-    title: "Plugin Store", message, detail, buttons: [...buttons, "Cancel"],
-    cancelId: buttons.length, defaultId: 0
-  })).response;
-  const plugin = await choose("Plugin Store", "Manage system services on the selected Pocket over SSH.",
-    ["Tailscale", "ZeroTier One", "Check status"]);
-  if (plugin >= 3) return;
-  let action = "status";
-  if (plugin < 2) {
-    const operation = await choose(plugin ? "ZeroTier One" : "Tailscale",
-      (plugin ? "Join a private network by network ID." : "Sign in with the Pocket’s built-in Tailscale service.") +
-      " TiinyOS manages Tailscale startup. Stopping your current tunnel disconnects this session.",
-      ["Set up or start", plugin ? "Stop and disable" : "Disconnect"]);
-    if (operation >= 2) return;
-    action = (operation ? "stop-" : "") + (plugin ? "zerotier" : "tailscale");
-  }
-  if (owner.isDestroyed() || linuxAgentWindow(event) !== owner) return;
-  const terminal = ["x-terminal-emulator", "konsole", "xterm", "ghostty", "gnome-terminal"]
-    .map(name => "/usr/bin/" + name).find(file => fs.existsSync(file));
-  if (!terminal) return dialog.showErrorBox("Plugin Store", "Install a terminal or run linux/plugins/pocket from the command line.");
-  const child = require("node:child_process").spawn(terminal, [
-    terminal.endsWith("gnome-terminal") ? "--" : "-e", "/bin/sh", "-c",
-    '"$1" "$2"; printf "\\nPress Enter to close."; read -r answer', "plugins",
-    path.join(__dirname, "plugins", "pocket"), action
-  ], {stdio:"ignore"});
-  child.on("error", error => dialog.showErrorBox("Plugin Store", error.message));
 });
