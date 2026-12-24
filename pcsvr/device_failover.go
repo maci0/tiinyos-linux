@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptrace"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -13,7 +14,7 @@ import (
 )
 
 type deviceRoute struct {
-	id, address, alternate, usb string
+	id, address, alternate, usb, tailnet string
 }
 
 type deviceRouteKey struct{}
@@ -25,7 +26,7 @@ func (list deviceList) route(port int) deviceRoute {
 	if target == nil || net.ParseIP(target.DeviceIP) == nil {
 		return deviceRoute{}
 	}
-	route := deviceRoute{id: target.DeviceID, address: net.JoinHostPort(target.DeviceIP, strconv.Itoa(port))}
+	route := deviceRoute{id: target.DeviceID, address: net.JoinHostPort(target.DeviceIP, strconv.Itoa(port)), tailnet: target.tailnetIP}
 	if target.Local {
 		route.usb = target.DeviceIP
 	}
@@ -51,7 +52,7 @@ func (list deviceList) route(port int) deviceRoute {
 		}
 		if view.DeviceIP == target.DeviceIP {
 			for _, ip := range view.IPv4 {
-				if ip != target.DeviceIP {
+				if ip != target.DeviceIP && ip != target.tailnetIP {
 					route.alternate = ip
 					return route
 				}
@@ -101,7 +102,7 @@ type routeFailure struct {
 func newDeviceTransport(s *state, port int) *deviceTransport {
 	return &deviceTransport{state: s, port: port, now: time.Now, metadata: &http.Client{
 		Timeout:       httpDiscoverTimeout,
-		Transport:     &http.Transport{DisableKeepAlives: true},
+		Transport:     &http.Transport{DisableKeepAlives: true, DialContext: s.dialDevice},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}}
 }
@@ -113,7 +114,7 @@ func (t *deviceTransport) poolFor(id string) *http.Transport {
 		if t.pool != nil {
 			t.pool.CloseIdleConnections()
 		}
-		t.pool = &http.Transport{DialContext: (&net.Dialer{Timeout: deviceDialTimeout}).DialContext, IdleConnTimeout: 90 * time.Second}
+		t.pool = &http.Transport{DialContext: t.state.dialDevice, IdleConnTimeout: 90 * time.Second}
 		t.deviceID = id
 		t.failures = make(map[string]routeFailure)
 		t.usbIP = ""
@@ -157,6 +158,10 @@ func (t *deviceTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if t.preferAlternate(pool, route, primary) {
 			addresses[0], addresses[1] = addresses[1], addresses[0]
 		}
+	}
+	// Direct routes come first. Tailscale can relay through a distant server.
+	if route.tailnet != "" && !slices.Contains(addresses, route.tailnet) {
+		addresses = append(addresses, route.tailnet)
 	}
 	var lastError error
 	for _, ip := range addresses {

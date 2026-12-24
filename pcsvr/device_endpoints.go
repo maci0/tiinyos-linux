@@ -146,6 +146,11 @@ func (d *device) directEndpoints(links []endpointHostLink) []deviceEndpoint {
 	for _, ep := range byAddress {
 		endpoints = append(endpoints, ep)
 	}
+	sortEndpoints(endpoints)
+	return endpoints
+}
+
+func sortEndpoints(endpoints []deviceEndpoint) {
 	slices.SortFunc(endpoints, func(a, b deviceEndpoint) int {
 		if a.Reachable != b.Reachable {
 			if a.Reachable {
@@ -155,5 +160,4 @@ func (d *device) directEndpoints(links []endpointHostLink) []deviceEndpoint {
 		}
 		return cmp.Or(cmp.Compare(endpointOrder[a.Kind], endpointOrder[b.Kind]), strings.Compare(a.Family, b.Family), strings.Compare(a.Address, b.Address))
 	})
-	return endpoints
 }

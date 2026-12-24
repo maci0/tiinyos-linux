@@ -6,7 +6,6 @@ import (
 	"log"
 	"net"
 	"strconv"
-	"time"
 )
 
 // serveSSH forwards the loopback listener to the selected device's configured SSH port.
@@ -48,8 +47,7 @@ func proxySSH(ctx context.Context, client *net.TCPConn, s *state) {
 	if ip == "" {
 		return
 	}
-	dialer := net.Dialer{Timeout: 5 * time.Second}
-	remote, err := dialer.DialContext(ctx, "tcp", net.JoinHostPort(ip, strconv.Itoa(s.cfg.SSHTargetPort)))
+	remote, err := s.dialDevice(ctx, "tcp", net.JoinHostPort(ip, strconv.Itoa(s.cfg.SSHTargetPort)))
 	if err != nil {
 		return
 	}

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -121,6 +122,7 @@ func main() {
 	}
 	if cfg.Discover {
 		go state.discoverLoop(ctx)
+		go newTailnetDiscovery(state).run(ctx)
 	}
 	if cfg.DNS {
 		go serveDNS(ctx, cfg, state)
@@ -358,6 +360,7 @@ type published struct {
 	MetadataURL  string           `json:"metadata_url,omitempty"`
 	LastSeenAt   string           `json:"last_seen_at,omitempty"`
 	Endpoints    []deviceEndpoint `json:"endpoints,omitempty"`
+	tailnetIP    string
 }
 
 type deviceList struct {
@@ -420,6 +423,7 @@ type state struct {
 	cfg           config
 	mu            sync.Mutex
 	found         map[string]*device
+	tailnet       map[string]*tailnetPeer
 	selected      string
 	autoSelect    bool
 	selectedLocal *bool
@@ -462,25 +466,41 @@ func (s *state) currentLocked() snapshot {
 	snap.Data.Status = "ok"
 	var selected, preferred, alternate *published
 	deviceCount := 0
-	for id, dev := range s.found {
-		if now.Sub(dev.seen) > s.cfg.DeviceTTL {
-			delete(s.found, id)
-			continue
+	maps.DeleteFunc(s.found, func(_ string, dev *device) bool { return now.Sub(dev.seen) > s.cfg.DeviceTTL })
+	ids := slices.Collect(maps.Keys(s.found))
+	for id := range s.tailnet {
+		if s.found[id] == nil {
+			ids = append(ids, id)
 		}
-		pub := publish(dev)
-		if !pub.Reachable {
-			continue
-		}
-		deviceCount++
-		preferred = &pub
-		views := []published{pub}
-		if pub.Local {
-			network := false
-			lan := publishPath(dev, &network)
-			if lan.Reachable && lan.DeviceIP == dev.lanPeer && now.Before(dev.lanExpires) {
-				views = append(views, lan)
+	}
+	for _, id := range ids {
+		dev, peer := s.found[id], s.tailnet[id]
+		var views []published
+		if dev != nil {
+			if pub := publish(dev); pub.Reachable {
+				views = append(views, pub)
+				network := false
+				lan := publishPath(dev, &network)
+				if pub.Local && lan.Reachable && lan.DeviceIP == dev.lanPeer && now.Before(dev.lanExpires) {
+					views = append(views, lan)
+				}
 			}
 		}
+		if peer != nil {
+			if len(views) == 0 {
+				views = append(views, peer.publish())
+			}
+			for i := range views {
+				views[i].tailnetIP = peer.dev.probedIP
+				views[i].Endpoints = peer.mergeEndpoints(views[i].Endpoints)
+			}
+		}
+		if len(views) == 0 {
+			continue
+		}
+		pub := views[0]
+		deviceCount++
+		preferred = &pub
 		for _, view := range views {
 			if view.Local {
 				snap.Data.LocalDevices = append(snap.Data.LocalDevices, view)
@@ -491,7 +511,7 @@ func (s *state) currentLocked() snapshot {
 				s.selectedLocal == nil && view.Local == pub.Local) {
 				selected = &view
 			} else if id == s.selected && s.selectedLocal != nil &&
-				(view.Local || dev.lanPeer == view.DeviceIP && now.Before(dev.lanExpires)) {
+				(view.Local || view.DeviceIP == view.tailnetIP || dev.lanPeer == view.DeviceIP && now.Before(dev.lanExpires)) {
 				alternate = &view
 			}
 		}
@@ -1366,6 +1386,9 @@ func (s *state) selectDevice(w http.ResponseWriter, r *http.Request) {
 		var selected published
 		if dev := s.found[body.DeviceID]; dev != nil && time.Since(dev.seen) <= s.cfg.DeviceTTL {
 			selected = selectionView(dev, body.Local)
+		}
+		if peer := s.tailnet[body.DeviceID]; !selected.Reachable && peer != nil && !body.Local {
+			selected = peer.publish()
 		}
 		if !selected.Reachable {
 			s.mu.Unlock()
