@@ -148,11 +148,16 @@ func (b *fileBridgeState) runTransport(ctx context.Context, a *bridgeAttempt, ro
 	if err != nil {
 		return bridgeConfigUnavailable, 0
 	}
-	l, err := net.ListenTCP("tcp", source)
-	if err != nil {
-		return bridgeListenerUnavailable, 0
+	// An outbound connection has no listener. The request still names the default port.
+	listen := &net.TCPAddr{IP: source.IP, Zone: source.Zone, Port: 60023}
+	var l *net.TCPListener
+	if !route.outbound() {
+		if l, err = net.ListenTCP("tcp", source); err != nil {
+			return bridgeListenerUnavailable, 0
+		}
+		defer l.Close()
+		listen = l.Addr().(*net.TCPAddr)
 	}
-	defer l.Close()
 	t := bridgeTransport{b: b, a: a, ctx: ctx, runtime: route.initial["box_runtime_id"].(string)}
 	box := route.initial.object("box")
 	uid, _ := box["target_uid"].(json.Number).Int64()
@@ -167,12 +172,17 @@ func (b *fileBridgeState) runTransport(ctx context.Context, a *bridgeAttempt, ro
 	}}
 	cfg.AddHostKey(signer)
 	b.mu.Lock()
-	a.mount = &bridgeMount{listen: l.Addr().String(), runtime: t.runtime}
+	a.mount = &bridgeMount{runtime: t.runtime}
+	if l != nil {
+		a.mount.listen = listen.String()
+	}
 	a.mount.applyReport(route.initial)
 	b.mu.Unlock()
-	go t.accept(l, cfg, net.ParseIP(a.target.DeviceIP))
+	if l != nil {
+		go t.accept(l, cfg, net.ParseIP(a.target.DeviceIP))
+	}
 	address := net.JoinHostPort(a.target.DeviceIP, strconv.Itoa(port))
-	_, failure, remote := route.start(ctx, address, key, l.Addr().(*net.TCPAddr))
+	dataPort, failure, remote := route.start(ctx, address, key, listen)
 	if failure.code != 0 {
 		return failure, remote
 	}
@@ -186,6 +196,9 @@ func (b *fileBridgeState) runTransport(ctx context.Context, a *bridgeAttempt, ro
 	}
 	b.mu.Unlock()
 	close(a.control)
+	if dataPort != 0 {
+		go t.connectData(route, net.JoinHostPort(a.target.DeviceIP, strconv.Itoa(dataPort)), cfg)
+	}
 	tick := time.NewTicker(5 * time.Second)
 	defer tick.Stop()
 	for ctx.Err() == nil {
@@ -225,6 +238,27 @@ func (b *fileBridgeState) runTransport(ctx context.Context, a *bridgeAttempt, ro
 		return problem, 0
 	}
 	return bridgeManagementCanceled, 0
+}
+
+// The device cannot reopen an outbound connection, so losing it ends the attempt.
+func (t *bridgeTransport) connectData(route *bridgeRoute, address string, cfg *ssh.ServerConfig) {
+	conn, err := route.dialData(t.ctx, address)
+	if err != nil {
+		t.a.cancel(bridgeFailure{56003, "data transport could not start"})
+		return
+	}
+	t.b.mu.Lock()
+	session := t.session
+	t.b.mu.Unlock()
+	session.serve(conn, cfg)
+	t.b.mu.Lock()
+	stop := t.a.stop
+	t.b.mu.Unlock()
+	if stop != nil {
+		// A requested disconnect also closes the connection. Let its result decide.
+		<-stop.done
+	}
+	t.a.cancel(bridgeFailure{56003, "SSH connection closed; connect again explicitly"})
 }
 
 func (t *bridgeTransport) accept(l *net.TCPListener, cfg *ssh.ServerConfig, peer net.IP) {

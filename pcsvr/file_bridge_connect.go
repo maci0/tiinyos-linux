@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 )
 
@@ -134,6 +135,31 @@ func (b *fileBridgeState) bindDevice(ctx context.Context, peer bridgeBinding) er
 type bridgeRoute struct {
 	source  atomic.Pointer[net.TCPAddr]
 	initial bridgeFields
+}
+
+const bridgeOutbound = "pc_outbound"
+
+// Firmware that supports it asks the PC to open the data connection, so a PC
+// firewall that blocks incoming connections does not matter.
+func (r *bridgeRoute) outbound() bool {
+	return r.initial.object("transport").oneOf("mode", bridgeOutbound)
+}
+
+// The device may still be opening its data port when it answers connect.
+func (r *bridgeRoute) dialData(ctx context.Context, address string) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	for {
+		conn, err := r.dial(ctx, "tcp", address)
+		if !errors.Is(err, syscall.ECONNREFUSED) {
+			return conn, err
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 func (r *bridgeRoute) dial(ctx context.Context, network, address string) (net.Conn, error) {
@@ -426,28 +452,44 @@ func (r *bridgeRoute) client() *http.Client {
 	}
 }
 
-func (r *bridgeRoute) start(ctx context.Context, address, key string, listener *net.TCPAddr) (bridgeFields, bridgeFailure, int) {
+// start returns the device's data port when it offered an outbound transport.
+func (r *bridgeRoute) start(ctx context.Context, address, key string, listener *net.TCPAddr) (int, bridgeFailure, int) {
 	ssh := map[string]any{"ipv4": "", "ipv6": "", "port": listener.Port}
 	if listener.IP.To4() != nil {
 		ssh["ipv4"] = listener.IP.String()
 	} else {
 		ssh["ipv6"] = listener.IP.String()
 	}
-	body, err := json.Marshal(map[string]any{"schema_version": 3, "pc": map[string]any{"ssh": ssh}})
+	request := map[string]any{"schema_version": 3, "pc": map[string]any{"ssh": ssh}}
+	if r.outbound() {
+		request["transport"] = bridgeOutbound
+	}
+	body, err := json.Marshal(request)
 	if err != nil {
-		return nil, bridgeListenerUnavailable, 0
+		return 0, bridgeListenerUnavailable, 0
 	}
 	res, failure, remote := bridgeManagement(ctx, r.client(), address, key, "connect", body)
 	if failure.code != 0 {
-		return nil, failure, remote
+		return 0, failure, remote
 	}
 	if !sameBridgeBox(r.initial, res) {
-		return nil, bridgeFailure{56003, "connect response box metadata changed"}, 0
+		return 0, bridgeFailure{56003, "connect response box metadata changed"}, 0
 	}
 	if runtime, exists := res["box_runtime_id"]; exists && runtime != r.initial["box_runtime_id"] || !res.oneOf("connection_state", "connecting", "connected") {
-		return nil, bridgeFailure{56003, "box did not accept the connection"}, 0
+		return 0, bridgeFailure{56003, "box did not accept the connection"}, 0
 	}
-	return res, bridgeFailure{}, 0
+	if !r.outbound() {
+		return 0, bridgeFailure{}, 0
+	}
+	transport := res.object("transport")
+	if transport == nil {
+		return 0, bridgeFailure{56003, "box did not provide an outbound data transport"}, 0
+	}
+	if !transport.oneOf("mode", bridgeOutbound) || !transport.integer("port", 1, math.MaxUint16) {
+		return 0, bridgeFailure{56003, "box returned an invalid outbound data port"}, 0
+	}
+	port, _ := transport["port"].(json.Number).Int64()
+	return int(port), bridgeFailure{}, 0
 }
 
 func sameBridgeBox(a, b bridgeFields) bool {

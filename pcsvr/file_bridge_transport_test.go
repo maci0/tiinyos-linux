@@ -392,6 +392,158 @@ func TestBridgeMountedTransfer(t *testing.T) {
 
 }
 
+func TestBridgeOutboundConnection(t *testing.T) {
+	const key = "Bearer fixture"
+	for _, tc := range []struct {
+		name, transport, want string
+	}{
+		{"connects", `{"mode":"pc_outbound","port":%d}`, "SSH connection closed; connect again explicitly"},
+		{"disconnects", `{"mode":"pc_outbound","port":%d}`, ""},
+		{"no transport", `null`, "box did not provide an outbound data transport"},
+		{"invalid port", `{"mode":"pc_outbound","port":65536}`, "box returned an invalid outbound data port"},
+		{"refused", `{"mode":"pc_outbound","port":%d}`, "data transport could not start"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("TIINY_DATA_DIR", t.TempDir())
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			const status = `{"schema_version":3,"status":"ok","error_code":0,"msg":"","connection_state":"connecting","box_runtime_id":"fixture-runtime","status_seq":1,"transport":%s,"report":{"connection":{"state":"connecting","retry":{"used":0,"max":5,"next_retry_at":null}},"fuse":{"state":"mounting","mount_path":"/mnt","retry_count":0,"next_retry_at":null},"config":{"state":"pending","applied_revision":null},"audit":{"state":"healthy","write_failures":0},"last_error":null},"box":{"device_id":"fixture","serial_number":"serial","device_name":"Fixture","target_uid":1000,"target_gid":1000}}`
+			// Reserve a port, then open it only after the PC has been told to dial.
+			reserved, err := net.Listen("tcp4", "127.0.0.2:0")
+			must(err)
+			data := reserved.Addr().String()
+			must(reserved.Close())
+			transport := tc.transport
+			if strings.Contains(transport, "%d") {
+				transport = fmt.Sprintf(transport, reserved.Addr().(*net.TCPAddr).Port)
+			}
+			var client net.Conn
+			accepted := make(chan error, 1)
+			var closeData func()
+			box := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.URL.Path {
+				case "/file_bridge/status":
+					fmt.Fprintf(w, status, `{"mode":"pc_outbound"}`)
+				case "/file_bridge/connect":
+					var body struct {
+						Transport string
+						PC        struct{ SSH struct{ Port int } }
+					}
+					if json.NewDecoder(r.Body).Decode(&body) != nil || body.Transport != "pc_outbound" || body.PC.SSH.Port != 60023 {
+						t.Error("bad outbound connect request", body)
+					}
+					fmt.Fprintf(w, status, transport)
+					if tc.name != "connects" && tc.name != "disconnects" {
+						return
+					}
+					go func() {
+						time.Sleep(150 * time.Millisecond)
+						l, err := net.Listen("tcp4", data)
+						if err == nil {
+							client, err = l.Accept()
+							l.Close()
+						}
+						accepted <- err
+					}()
+				case "/file_bridge/disconnect":
+					// Firmware closes the data connection before it answers.
+					closeData()
+					time.Sleep(50 * time.Millisecond)
+					io.WriteString(w, strings.Replace(fmt.Sprintf(status, "null"), `"connecting","box`, `"idle","box`, 1))
+				}
+			}))
+			box.Listener.Close()
+			box.Listener, err = net.Listen("tcp4", "127.0.0.2:0")
+			must(err)
+			box.Start()
+			defer box.Close()
+			s := newState(config{DeviceTTL: time.Minute})
+			s.observe(&device{DeviceID: "fixture", IPv4Addresses: []ipOnIface{{Address: "127.0.0.2"}}})
+			local := httptest.NewServer(serviceMux(s, box.Listener.Addr().(*net.TCPAddr).Port))
+			defer local.Close()
+			done := make(chan map[string]any, 1)
+			go func() { done <- workspaceCall(t, local, "POST", "connect", "{}", key) }()
+			lastError := func() string {
+				s.bridge.mu.Lock()
+				defer s.bridge.mu.Unlock()
+				message, _ := s.bridge.lastConnectionError["msg"].(string)
+				return message
+			}
+			if tc.name != "connects" && tc.name != "disconnects" {
+				select {
+				case res := <-done:
+					if res["status"] == "ok" || lastError() != tc.want {
+						t.Fatal(res, lastError())
+					}
+				case <-time.After(8 * time.Second):
+					t.Fatal("connect did not fail")
+				}
+				return
+			}
+			select {
+			case err := <-accepted:
+				must(err)
+			case <-time.After(3 * time.Second):
+				t.Fatal("PC did not open the data connection")
+			}
+			if ip := client.RemoteAddr().(*net.TCPAddr).IP.String(); ip != "127.0.0.1" {
+				t.Fatal("data connection left the management route", ip)
+			}
+			attempt := s.bridge.attempt.Load()
+			host, err := ssh.NewPublicKey(s.bridge.hostKey.Public())
+			must(err)
+			conn, chans, reqs, err := ssh.NewClientConn(client, data, &ssh.ClientConfig{User: "pc-bridge", Auth: []ssh.AuthMethod{ssh.Password("fixture")}, HostKeyCallback: ssh.FixedHostKey(host)})
+			must(err)
+			remote := ssh.NewClient(conn, chans, reqs)
+			closeData = func() { remote.Close() }
+			session, err := remote.NewSession()
+			must(err)
+			in, err := session.StdinPipe()
+			must(err)
+			out, err := session.StdoutPipe()
+			must(err)
+			must(session.RequestSubsystem("file-bridge-events"))
+			must(writeBridgeFrame(in, map[string]any{"schema_version": 3, "type": "hello", "box_service_version": "fixture-3", "box_runtime_id": "fixture-runtime"}))
+			_, err = readBridgeFrame(out)
+			must(err)
+			update, err := readBridgeFrame(out)
+			must(err)
+			must(writeBridgeFrame(in, map[string]any{"type": "workspaces_ack", "schema_version": 3, "status": "ok", "revision": update["revision"], "error_code": 0, "msg": ""}))
+			report := decodeBridgeObject([]byte(fmt.Sprintf(status, "null"))).object("report")
+			report.object("connection")["state"] = "connected"
+			report.object("fuse")["state"] = "mount_ready"
+			report.object("config")["state"] = "applied"
+			report.object("config")["applied_revision"] = update["revision"]
+			must(writeBridgeFrame(in, map[string]any{"type": "bridge_status", "schema_version": 3, "box_runtime_id": "fixture-runtime", "status_seq": 2, "report": report}))
+			select {
+			case res := <-done:
+				if res["status"] != "ok" || s.bridge.status()["listen_address"] != nil {
+					t.Fatal(res, s.bridge.status()["listen_address"])
+				}
+			case <-time.After(3 * time.Second):
+				t.Fatal("outbound mount remained pending")
+			}
+			if tc.name == "connects" {
+				closeData()
+			} else if res := workspaceCall(t, local, "POST", "disconnect", "{}", key); res["status"] != "ok" {
+				t.Fatal(res)
+			}
+			select {
+			case <-attempt.ended:
+			case <-time.After(3 * time.Second):
+				t.Fatal("attempt outlived its data connection")
+			}
+			if got := lastError(); got != tc.want {
+				t.Fatalf("last error %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestBridgeRecoveryDeadline(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancelCause(t.Context())

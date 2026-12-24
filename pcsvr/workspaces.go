@@ -571,7 +571,9 @@ func (b *fileBridgeState) status() map[string]any {
 	}
 	if active != nil && active.mount != nil {
 		m := active.mount
-		result["listen_address"] = m.listen
+		if m.listen != "" {
+			result["listen_address"] = m.listen
+		}
 		observed := "fresh"
 		if time.Since(m.observed) > 15*time.Second {
 			observed = "stale"
