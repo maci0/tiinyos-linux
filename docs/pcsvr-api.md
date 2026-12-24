@@ -11,6 +11,15 @@ The box contract is byte-for-byte equal as JSON. Its 123 registered routes and
 The 1.1.5 desktop adds 12 device routes for Tailscale, recovery keys, storage
 cleanup and download cancellation. The device proxy forwards them unchanged.
 
+### Container model gateway
+
+This listener exists only on Linux. While an unexpired model grant for `decepticon`
+exists, the service also listens on the `docker0` IPv4 address at the API port. It
+closes within two seconds of the grant's removal or expiry. Requests must come from
+an address on a Docker bridge (`docker0` or `br-<12 hex digits>`), carry that grant's
+key and use a `/agent-model/v1/` route. Grant management, account and device routes
+are unavailable there.
+
 ### Outbound file bridge
 
 A device whose bridge status reports `transport.mode: "pc_outbound"` waits for the

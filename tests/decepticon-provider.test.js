@@ -29,6 +29,7 @@ test("the custom OpenAI provider carries the grant and reaches the host from Doc
   assert.equal(env.CUSTOM_OPENAI_API_BASE, "http://host.docker.internal:60000/agent-model/v1");
   assert.equal(env.CUSTOM_OPENAI_API_KEY, KEY);
   assert.equal(env.CUSTOM_OPENAI_MODEL, "default");
+  assert.equal(env.DECEPTICON_LITELLM_MODELS, "custom/default");
   assert.equal(env.DECEPTICON_AUTH_PRIORITY, "custom_openai_api");
   assert.equal(env.DECEPTICON_MODEL_PROFILE, "eco");
   assert.match(env.LITELLM_MASTER_KEY, /^sk-[0-9a-f]{64}$/);

@@ -139,6 +139,9 @@ func main() {
 
 	transport := newDeviceTransport(state, deviceHTTPPort)
 	mux := serviceMuxWithTransport(state, transport)
+	grants := http.NewServeMux()
+	state.registerModelGrants(grants, transport)
+	go (&containerGateway{state, grants, containerNetworks}).run(ctx, port)
 	if ui != nil {
 		uiServer := &http.Server{Handler: controlCenterMux(mux), ReadHeaderTimeout: 5 * time.Second}
 		defer uiServer.Close()

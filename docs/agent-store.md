@@ -62,10 +62,12 @@ applies to that launch. For your usual CLI configuration, run
 **Decepticon.** **Get** installs the checksum-verified Linux binary. **Open**
 writes `~/.decepticon/.env` with the connected Tiiny workspace as Decepticon's
 Custom OpenAI-compatible provider, then starts the terminal CLI. It needs Docker
-and Docker Compose on the host to bring up its local services. The model
-connection is unverified and is expected to fail with Docker Engine: containers
-reach the host at Docker's bridge address, and the Tiiny model endpoint listens
-only on `127.0.0.1`. Each engagement
+and Docker Compose on the host to bring up its local services. While Decepticon
+is connected, containers can reach the Tiiny model endpoint on Docker's default
+bridge address, port 60000. This needs Docker Engine with its `docker0` bridge.
+Docker Desktop and rootless Docker are untested. A host firewall must allow
+containers to reach that port. Open Decepticon again after 24 hours to renew its
+model access. Each engagement
 starts from an operator-approved target and rules of engagement; use it only
 against systems you are authorized to test. The launcher owns only the `.env` it
 generates (marked with `.tiiny-managed`): if you run `decepticon onboard`

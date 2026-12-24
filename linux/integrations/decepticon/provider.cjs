@@ -5,9 +5,9 @@
 // non-interactive onboard, and `decepticon start` refuses the shipped fallback
 // secrets, so the connection is applied by generating a complete .env here.
 //
-// shortcut: unverified against a live Decepticon + Docker stack. env.example,
-// the secret shapes, and the custom-openai routing are pinned to catalog
-// v2.2.2; re-check them when the Decepticon pin moves.
+// shortcut: env.example, the secret shapes, and the custom-openai routing are
+// pinned to catalog v2.2.2. Its LiteLLM container was tested with this .env, the
+// full agent stack was not; re-check when the Decepticon pin moves.
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -70,8 +70,8 @@ function renderEnv(template, values) {
   return out.join("\n");
 }
 
-// The LiteLLM container reaches host services over host.docker.internal; a
-// loopback host in the grant URL would resolve to the container itself.
+// In a container, a loopback host resolves to the container itself. The PC
+// service answers host.docker.internal while Decepticon holds a grant.
 function containerBase(endpoint) {
   try {
     const url = new URL(endpoint);
@@ -115,6 +115,8 @@ function configure(endpoint, apiKey) {
     CUSTOM_OPENAI_API_BASE: containerBase(endpoint),
     CUSTOM_OPENAI_API_KEY: apiKey,
     CUSTOM_OPENAI_MODEL: "default",
+    // Agents request this route, but the proxy only registers models listed here.
+    DECEPTICON_LITELLM_MODELS: "custom/default",
   };
   const body = renderEnv(fs.readFileSync(TEMPLATE, "utf8"), values);
   fs.mkdirSync(home, { recursive: true });

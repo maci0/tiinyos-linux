@@ -30,8 +30,7 @@ OpenAI-compatible provider: generated LiteLLM/Postgres/Neo4j secrets, the Tiiny
 grant as `CUSTOM_OPENAI_*` (loopback host rewritten to `host.docker.internal`),
 and `DECEPTICON_AUTH_PRIORITY=custom_openai_api`. `integrations/decepticon/env.example`
 is Decepticon's v2.2.2 template, overlaid by the same algorithm the launcher's
-`WriteEnvFromEmbed` uses. Both are pinned to catalog v2.2.2 and unverified against
-a live Docker stack.
+`WriteEnvFromEmbed` uses. Both are pinned to catalog v2.2.2.
 
 Decepticon's icon crops the chameleon-and-magnifier mark from the publisher's
 banner onto a dark square tile, and its preview is the publisher's workspace
@@ -43,6 +42,21 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [TradingAgents](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/TradingAgents.png),
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
+
+## 2026-12-24 (Decepticon model connection)
+
+- **Owner and reason.** The repository owner asked to fix the connection recorded
+  as not expected to work on 2026-12-23.
+- **Change.** `pcsvr` serves the model routes on Docker's default bridge while
+  Decepticon holds a grant. [Rules](pcsvr-api.md#container-model-gateway) The
+  generated `.env` also sets `DECEPTICON_LITELLM_MODELS=custom/default`.
+  Decepticon 2.2.2 agents request that model, and its proxy rejected it as unknown
+  without this setting.
+- **Verification.** Decepticon's published 2.2.2 LiteLLM container, on its own bridge
+  network and with the generated `.env`, returned a chat reply from a simulated
+  Tiiny. Another container got 404 for the device list and grant routes and 401
+  without a key. A Go test covers peer, key, path and revocation checks.
+- **Not verified.** The complete Decepticon stack and a physical Tiiny.
 
 ## 2026-12-23 (TiinyOS 1.1.5, agent updates, Tailscale and outbound file bridge)
 
