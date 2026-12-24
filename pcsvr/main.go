@@ -876,6 +876,11 @@ func (s *state) discoverLoop(ctx context.Context) {
 }
 
 func (s *state) probe(ctx context.Context) {
+	if peer := os.Getenv("TIINY_POCKET_IP"); peer != "" {
+		s.probePocket(ctx, peer)
+		s.publishChange()
+		return
+	}
 	links := discoveryLinks()
 	hosts := endpointHostLinks(links)
 	s.probeUDP(ctx, links, hosts)

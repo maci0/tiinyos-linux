@@ -1,0 +1,11 @@
+#!/bin/sh
+set -eu
+case "${1:-}" in status|tailscale|zerotier|stop-tailscale|stop-zerotier) ;; *) echo 'Choose status, tailscale, zerotier, stop-tailscale or stop-zerotier'; exit 2;; esac
+host=${POCKET_HOST:-tiiny@127.0.0.1}
+port=${POCKET_PORT:-60022}
+connect() { ssh ${POCKET_ALIAS:+-oHostKeyAlias="$POCKET_ALIAS"} -p "$port" "$@"; }
+dir=$(connect "$host" 'mktemp -d')
+echo "$dir" | grep -Eq '^/tmp/tmp\.[a-zA-Z0-9]+$' || exit 1
+trap 'connect "$host" "rm -f $dir/service; rmdir $dir"' EXIT
+connect "$host" "cat >$dir/service && chmod 700 $dir/service" < "$(dirname "$0")/pocket-service"
+connect -t "$host" "$dir/service $1"

@@ -225,3 +225,11 @@ fallback version. Rebuild and smoke-test startup, the Store and offline mode.
 This repository uses the [MIT license](LICENSE). TiinyOS remains under Tiiny’s
 terms. The executable bundles 7-Zip 26.05 (`7zz`, LGPL-2.1 with BSD parts).
 See `7zz-License.txt` and the [7-Zip source](https://github.com/ip7z/7zip/releases/tag/26.05).
+
+## Plugin Store
+
+Open **Plugin Store** or press Ctrl+Shift+P. Choose Tailscale or ZeroTier One to configure, start or disable the Pocket's systemd service. Check status lists both services and tunnel addresses. Setup uses SSH on localhost port 60022 and prompts for Pocket sudo in a terminal.
+
+Open the Tailscale sign-in URL or enter a private ZeroTier network ID. Authorize the Pocket on the same network as the desktop. Keep Wi-Fi and power connected. Confirm the desktop can reach the Pocket's tunnel IPv4 address on TCP 39218, 80 and 3588.
+
+Quit TiinyOS and run `TIINY_POCKET_IP=10.12.0.2 ./tiinyos` with the actual tunnel address. This replaces local discovery for that launch. Use only a trusted VPN address. Omit the variable to restore USB and LAN discovery. Stop tunnels from a local connection to avoid losing access.

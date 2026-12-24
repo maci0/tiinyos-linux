@@ -123,6 +123,9 @@ func (d *device) directEndpoints(links []endpointHostLink) []deviceEndpoint {
 				return (kind != "usb" || link.usb) && link.network.Contains(addr) && link.network.Addr() != addr
 			})
 		}
+		if name == "vpn" && addr.String() == d.probedIP && addr.String() == d.lanPeer {
+			reachable = true
+		}
 		ep := deviceEndpoint{name, kind, family, addr.String(), reachable}
 		if previous, exists := byAddress[addr]; exists && previous.specificity() >= ep.specificity() {
 			return

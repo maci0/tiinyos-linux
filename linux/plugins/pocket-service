@@ -1,0 +1,75 @@
+#!/bin/sh
+set -eu
+umask 077
+base=/var/lib/tiiny-pocket-vpn
+cli=$base/zerotier-cli
+case "${1:-}" in
+  status)
+    if pgrep -x tailscaled >/dev/null; then echo "Tailscale daemon running"; else echo "Tailscale daemon unavailable"; fi
+    for unit in zerotier-one; do
+      echo "$unit"
+      systemctl is-enabled "$unit" || :
+      systemctl is-active "$unit" || :
+    done
+    ip -br addr | grep -E '^(tailscale|zt)' || :
+    if [ "$(id -u)" = 0 ]; then
+      if [ -x "$cli" ]; then "$cli" listnetworks; fi
+    fi
+    exit ;;
+  tailscale|zerotier|stop-tailscale|stop-zerotier) ;;
+  *) echo 'Usage: pocket-service status|tailscale|zerotier|stop-tailscale|stop-zerotier' >&2; exit 2 ;;
+esac
+[ "$(id -u)" = 0 ] || exec sudo -- "$0" "$@"
+case "$1" in
+  tailscale|stop-tailscale)
+    # Use only the Tiiny container sharing the running daemon's cgroup.
+    pid=$(pgrep -xo tailscaled) || { echo 'Tiiny Tailscale daemon unavailable' >&2; exit 1; }
+    container=$(sed -n 's/.*docker-\([0-9a-f]*\)\.scope$/\1/p' "/proc/$pid/cgroup")
+    [ "${#container}" = 64 ] || { echo 'Unknown Tailscale container' >&2; exit 1; }
+    matched=false
+    for app in $(pgrep -x ai-box); do
+      if cmp -s "/proc/$pid/cgroup" "/proc/$app/cgroup"; then matched=true; fi
+    done
+    "$matched" || { echo 'Daemon is outside the Tiiny app container' >&2; exit 1; }
+    ts() { docker exec "$container" tailscale --socket=/run/tailscale/tailscaled.sock "$@"; }
+    ts version || { echo 'Bundled Tailscale CLI unavailable' >&2; exit 1; }
+    if [ "$1" = stop-tailscale ]; then ts down; exit; fi
+    echo 'Open the sign-in URL if prompted. Only authorize your own Pocket.'
+    ts up --timeout=5m
+    ts ip -4 ;;
+  zerotier)
+    printf 'ZeroTier network ID (blank to install only): '
+    read -r nw
+    if [ -n "$nw" ]; then echo "$nw" | grep -Eq '^[0-9a-fA-F]{16}$' || exit 2; fi
+    if [ ! -x "$cli" ]; then
+      [ "$(dpkg --print-architecture)" = arm64 ] && [ -c /dev/net/tun ] || exit 1
+      if systemctl cat zerotier-one >/dev/null 2>&1; then echo 'Existing ZeroTier unit found. Manage it separately.' >&2; exit 1; fi
+      tmp=$(mktemp -d)
+      trap 'rm -rf "$tmp"' EXIT
+      cd "$tmp"
+      curl --max-time 120 -fsSL https://download.zerotier.com/debian/bookworm/pool/main/z/zerotier-one/zerotier-one_1.16.2_arm64.deb -o z.deb
+      echo 'f301d9dac63fad57e8efe90d1221e740ece7e2c70ebda1684915fd7cb00cdc54  z.deb' | sha256sum -c -
+      dpkg-deb -x z.deb x
+      install -d -m 700 "$base" /var/lib/zerotier-one
+      install -m 755 x/usr/sbin/zerotier-one "$base/"
+      ln -sf zerotier-one "$cli"
+      cat >/etc/systemd/system/zerotier-one.service <<UNIT
+[Unit]
+Description=ZeroTier One on Tiiny Pocket
+After=network.target
+[Service]
+ExecStart=$base/zerotier-one /var/lib/zerotier-one
+Restart=on-failure
+RestartSec=5
+[Install]
+WantedBy=multi-user.target
+UNIT
+      chmod 644 /etc/systemd/system/zerotier-one.service
+      systemctl daemon-reload
+    fi
+    systemctl enable --now zerotier-one
+    for n in 1 2 3 4 5; do "$cli" info && break; sleep 1; done
+    if [ -n "$nw" ]; then "$cli" join "$nw"; fi
+    "$cli" listnetworks ;;
+  stop-zerotier) systemctl disable --now zerotier-one ;;
+esac
