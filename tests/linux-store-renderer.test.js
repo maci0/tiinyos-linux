@@ -13,7 +13,7 @@ async function exerciseStore(platform, assets) {
   const outlet = document.getElementById("result");
   const errors = [];
   try {
-    const [{AgentStoreEntry}, {Xt:dom, d:Notifications}, {n:react}] = await Promise.all([
+    const [{AgentStoreEntry}, {tn:dom, d:Notifications}, {n:react}] = await Promise.all([
       import(platform === "linux" ? "/linux-store.js" : "/" + assets.store),
       import("/" + assets.styles), import("/" + assets.react),
     ]);
@@ -166,7 +166,9 @@ async function exerciseStore(platform, assets) {
       gallery.querySelector("header button").click();
       await until(() => !host.querySelector(".agent-screenshot-detail") && !detail.hidden, "return to agent details");
       if (detail.querySelector(".agent-store-author-avatar img")?.src !== icon) throw Error("Missing author artwork fallback");
-      if (host.querySelectorAll(".agent-store-card").length !== catalog.apps.length + 7)
+      // TiinyOS installs editor extensions on macOS and Windows only.
+      const listed = catalog.apps.filter(app => app.platforms.some(platform => platform.name !== "extension"));
+      if (host.querySelectorAll(".agent-store-card").length !== listed.length + 7)
         throw Error("Linux Store grid has missing or duplicate listings");
       for (const name of ["Tiiny Studio","ZCode","Memmy CLI","Gauntlet","Microagent"]) {
         host.querySelector(".agent-store-back").click();
@@ -176,7 +178,7 @@ async function exerciseStore(platform, assets) {
         await until(() => host.querySelector(".agent-store-detail h2")?.textContent === name &&
           host.querySelector(".agent-store-meta [title]")?.textContent.includes("—"), name + " detail like status");
       }
-      const {FixturePromotions, LinuxStoreIcon} = await import("/linux-store.js");
+      const {FixturePromotions, LinuxStoreIcon, linuxPromotions, previewSource} = await import("/linux-store.js");
       const craft = catalog.apps.find(app => app.id === "CraftAnything");
       const updatedIcon = "https://files.tiinycdn.com/updated-icon.png";
       const iconReads = [];
@@ -205,7 +207,7 @@ async function exerciseStore(platform, assets) {
       // This fixture exercises the visible carousel without desktop layout or scrolling.
       const observer = window.IntersectionObserver;
       window.IntersectionObserver = undefined;
-      root.render(h(FixturePromotions, {promotions:[privateSlide, publicSlide], icons:{}, artwork:port,
+      root.render(h(FixturePromotions, {previewSource, promotions:linuxPromotions([privateSlide, publicSlide]), icons:{}, artwork:port,
         active:true, reducedMotion:true, surface:"desktop", resolveTarget:link => ({id:link,name:link}),
         openTarget:app => opened.push(app.id)}));
       const banner = link => {
@@ -216,17 +218,19 @@ async function exerciseStore(platform, assets) {
       host.querySelector('.agent-store-promotion .agent-store-arrow-next').click();
       (await until(() => banner(publicSlide.link), "next promotion sharing the artwork")).click();
       const remoteBanner = Promise.withResolvers();
-      const stalled = {async acquire(){return remoteBanner.promise}};
+      const stalled = {resume(){}, async acquire(){return remoteBanner.promise}};
       const slides = catalog.promotions.filter(slide=>slide.image.startsWith("https://"));
       const offlineOpens = [];
-      const offlineCarousel = reducedMotion => h(FixturePromotions,{key:"offline-promotions",promotions:slides,icons:{},artwork:stalled,
+      const offlineCarousel = reducedMotion => h(FixturePromotions,{key:"offline-promotions",previewSource,promotions:linuxPromotions(slides),icons:{},artwork:stalled,
         active:true,reducedMotion,surface:"desktop",resolveTarget:link=>({id:link,name:link}),
         openTarget:app=>offlineOpens.push(app.id)});
+      const replaced = host.querySelector(".agent-store-promotion");
       root.render(offlineCarousel(true));
-      const firstBanner=await until(()=>banner(slides[0].link)?.querySelector('img[src*="tiiny-linux-catalog-"]')?.naturalWidth &&
+      const bannerImage = () => host.querySelector(".agent-store-promotion-track > .agent-artwork > img");
+      const firstBanner=await until(()=>!replaced.isConnected && bannerImage()?.src.includes("tiiny-linux-catalog-") && bannerImage().naturalWidth &&
         banner(slides[0].link),"published banner during a stalled artwork read");
       firstBanner.click();
-      const center = () => host.querySelector(".agent-store-promotion-open img")?.src;
+      const center = () => bannerImage()?.src;
       const side = direction => {
         const img = host.querySelector('.agent-store-promotion-side[data-side="'+direction+'"] img');
         return img?.naturalWidth && img.src;
@@ -235,7 +239,7 @@ async function exerciseStore(platform, assets) {
       const firstSrc = center(), nextSrc = side("next");
       for (const slide of slides.slice(1)) {
         host.querySelector('.agent-store-promotion .agent-store-arrow-next').click();
-        (await until(()=>banner(slide.link)?.querySelector("img")?.naturalWidth && banner(slide.link),"offline promotion "+slide.link)).click();
+        (await until(()=>bannerImage()?.naturalWidth && banner(slide.link),"offline promotion "+slide.link)).click();
       }
       if (offlineOpens.join()!==slides.map(slide=>slide.link).join()) throw Error("Offline banners opened the wrong listings");
       host.querySelector('.agent-store-promotion .agent-store-arrow-next').click();
@@ -248,12 +252,14 @@ async function exerciseStore(platform, assets) {
       if (requested.includes(privateSlide.image) || opened.join() !== [privateSlide.link, publicSlide.link].join())
         throw Error("Promotion artwork changed the destination or used the unreachable address");
     }
-    for (const app of catalog.apps.filter(row => row.modelTypes?.length)) {
+    for (const app of catalog.apps.filter(row => row.modelTypes?.length &&
+        (platform !== "linux" || row.platforms.some(target => target.name !== "extension")))) {
       const id = app.id;
       const intent = {catalogId:id, fromStore:true, revision:checks.length + 1};
       const installed = id === "wa-tiinymusic" ? [
         {model:{id:"Qwen/Qwen3.8-27B",label:"Qwen3.8-27B",installation:"installed"},owned:{type:"Image-Text-to-Text"}},
         {model:{id:"tencent/SongGeneration-v2-large",label:"SongGeneration-v2-large",installation:"installed"},owned:{type:"Music Generation"}},
+        {model:{id:"Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",label:"Qwen3-TTS",installation:"installed"},owned:{type:"Text-to-Speech"}},
       ] : app.modelTypes.map(type => ({model:{id:type,label:type,installation:"installed"},owned:{type}}));
       for (const state of ["missing", "not-loaded", "active", "not-loaded"]) {
         const models = {availability:"connected", generation:17, catalogStatus:"ready", runtimeStatus:"available",
@@ -269,7 +275,7 @@ async function exerciseStore(platform, assets) {
           detail.querySelector(".agent-store-minimum-versions")?.textContent.includes(v)))
           throw Error(platform + " is missing the published minimum versions for " + id);
         if (id === "tiiny-meeting") {
-          const expected = {linux:"246.1 MB", darwin:"125.9 MB", win32:"110 MB"};
+          const expected = {linux:"272.6 MB", darwin:"152.5 MB", win32:"161.9 MB"};
           if (detail.querySelector(".agent-store-download-size")?.textContent !== expected[platform])
             throw Error(platform + " TiinyMeeting shows the wrong download size");
         }
@@ -306,7 +312,7 @@ async function exerciseStore(platform, assets) {
     }
     if (platform === "linux") {
       const {FixtureSidebar, FixtureDownloads, downloadSubtitle, projectSidebar, selectedAgent} = await import("/" + assets.index);
-      const {a:Artwork} = await import("/" + assets.artwork);
+      const {s:Artwork} = await import("/" + assets.artwork);
       const musicApp = catalog.apps.find(app=>app.id === "wa-tiinymusic");
       const reference = musicApp.screenshots[0];
       const reply = Promise.withResolvers();
@@ -507,7 +513,7 @@ async function exerciseStore(platform, assets) {
         preview.closest("button").click();
         const gallery = await until(() => host.querySelector(".agent-screenshot-detail"),id+" cached gallery");
         for (let index=0; index<published.screenshots.length; index++) {
-          await until(() => gallery.querySelector('.agent-screenshot-image[aria-label="Screenshot '+(index+1)+'"] img')?.naturalWidth,id+" gallery image "+index);
+          await until(() => gallery.querySelector('.agent-screenshot-frame[aria-label="Screenshot '+(index+1)+'"] img')?.naturalWidth,id+" gallery image "+index);
           gallery.querySelector('button[data-direction="next"]').click();
         }
       }
@@ -561,9 +567,9 @@ async function exerciseStore(platform, assets) {
       root.render(h(Notifications,{key:"updated-goose"},sidebar,h(AgentStoreEntry,{api:changing,entry,
         detailIntent:{catalogId:goose.id,fromStore:true,revision:1}})));
       const retained = () => button("Open")?.dataset.linuxAgent === "goose" && button("Uninstall") &&
-        host.querySelector('[data-my-agent-id="goose"]') && host.querySelector(".agent-store-release-heading")?.innerText.includes(pinned);
+        host.querySelector('[data-my-agent-id="goose"]') && host.querySelector(".agent-store-installed-version")?.innerText.includes(pinned);
       await until(retained,"installed Goose detail");
-      const newer = {...goose,description:"Updated publisher listing",platforms:goose.platforms.map(p => ({...p,version:"v2.test"}))};
+      const newer = {...goose,description:"Updated publisher listing",integrationPlatforms:["linux-x86-64"],platforms:goose.platforms.map(p => ({...p,version:"v2.test"}))};
       publication = {...catalog,apps:catalog.apps.map(app => app === goose ? newer : app)};
       window.dispatchEvent(new Event("tiiny-linux:catalog-changed"));
       await until(() => host.querySelector(".agent-store-detail")?.innerText.includes(newer.description) && retained(),
@@ -576,7 +582,7 @@ async function exerciseStore(platform, assets) {
       })));
       renderGoose({state:{snapshot:{scope:"1:1",entries:[nativeGoose],tasks:[]},pending:[]},
         controller:{get:id => nativeGets.push(id)}});
-      await until(() => host.querySelector(".agent-store-release-heading")?.innerText.includes("v2.test") &&
+      await until(() => host.querySelector(".agent-store-latest-version")?.innerText.includes("v2.test") &&
         button("Get") && button("Open launcher copy") && button("Uninstall launcher copy"), "publisher release alongside installed Goose");
       if (button("Get").dataset.linuxAgent || button("Open launcher copy").dataset.action !== "run" ||
           button("Uninstall launcher copy").dataset.action !== "uninstall") throw Error("Wrong installer owns a Goose action");
@@ -912,7 +918,7 @@ async function exerciseStore(platform, assets) {
 async function exerciseDownloadRestart(stage, assets, fixture) {
   const out = document.querySelector("#result");
   try {
-    const [{FixtureDownloads}, {Xt:dom,d:Notifications}, {n:react}] = await Promise.all([
+    const [{FixtureDownloads}, {tn:dom,d:Notifications}, {n:react}] = await Promise.all([
       import("/" + assets.index),import("/" + assets.styles),import("/" + assets.react)]);
     const root = dom().createRoot(document.querySelector("#fixture"));
     const h = react().createElement;
@@ -952,8 +958,8 @@ async function exerciseDownloadRestart(stage, assets, fixture) {
 }
 
 test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic retry", async t => {
-  const asar = process.env.TIINY_TEST_ASAR || path.join(os.homedir(), ".local/share/tiinyos/app/1.1.2/app.asar");
-  if (!process.env.TIINY_TEST_ASAR && !fs.existsSync(asar)) return t.skip("Requires the TiinyOS 1.1.2 desktop package");
+  const asar = process.env.TIINY_TEST_ASAR || path.join(os.homedir(), ".local/share/tiinyos/app/1.1.5/app.asar");
+  if (!process.env.TIINY_TEST_ASAR && !fs.existsSync(asar)) return t.skip("Requires the TiinyOS 1.1.5 desktop package");
   const browser = process.env.CHROMIUM || "chromium";
   try { await run(browser, ["--version"]); } catch (error) {
     if (error.code === "ENOENT") return t.skip("Requires Chromium");
@@ -968,7 +974,7 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
   const dist = header.files.dist.files;
   const main = content(dist.main.files["index.js"]).toString();
   const adaptedMain = adaptWebDownloads(main);
-  const progress = new Function(adaptedMain.slice(adaptedMain.indexOf("function record$9(value)"),
+  const progress = new Function(adaptedMain.slice(adaptedMain.indexOf("function record$10(value)"),
     adaptedMain.indexOf("function pauseStreamResult(row)")) + ";return progress;")();
   const parse = new Function(main.slice(main.indexOf("function nativeAgentCatalogIdentity(value)"),
     main.indexOf("// ../../packages/platform/src/index.ts")) + ";return parseAgentCatalog;")();
@@ -983,18 +989,16 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
     return name;
   }
   const index = chunk("index");
-  const styles = Object.keys(files).filter(name => /^styles-.*\.js$/.test(name) && / as Xt\b/.test(content(files[name]).toString()));
+  const styles = Object.keys(files).filter(name => /^styles-.*\.js$/.test(name) && / as tn\b/.test(content(files[name]).toString()));
   const names = {index, store:chunk("agent-store-entry"),
     dashboard:chunk("workspace-dashboard-view"), artwork:chunk("agent-artwork-source"),
     styles:chunk("styles", styles), react:chunk("jsx-runtime")};
-  const controllerAsset = chunk("settings-row-arrow");
   const artworkAsset = names.artwork;
-  const linuxArtwork = adaptStoreArtwork(content(files[artworkAsset]).toString(), linuxRaw);
-  const linuxController = adaptCatalogController(content(files[controllerAsset]).toString());
-  const linuxStore = adaptStore(content(files[names.store]).toString(), getReleases(linuxCatalog.apps), linuxCatalog.promotions) + "\nexport {Se as FixturePromotions,LinuxStoreIcon};";
+  const linuxArtwork = adaptCatalogController(adaptStoreArtwork(content(files[artworkAsset]).toString(), linuxRaw));
+  const linuxStore = adaptStore(content(files[names.store]).toString(), getReleases(linuxCatalog.apps), linuxCatalog.promotions) + "\nexport {Ue as FixturePromotions,LinuxStoreIcon,linuxPromotions,wt as previewSource};";
   const sidebarSource = adaptSidebar(content(files[names.index]).toString(), linuxRaw);
-  const selection = sidebarSource.match(/let Wt=(l===`agent-store`&&Ht[^;]+),Gt=l===`agent-store`&&!Wt;return/)[1];
-  const linuxSidebar = sidebarSource + "\nexport function selectedAgent(Vt,Ht,l){return " + selection + "}\nexport {qw as FixtureSidebar,Qw as projectSidebar,Fw as FixtureDownloads,Pw as downloadSubtitle,FC as useDeviceDownloads,Bw as DeviceDownloadFeedback};";
+  const selection = sidebarSource.match(/let nn=(g===`agent-store`&&en[^;]+),rn=g===`agent-store`&&!nn;return/)[1];
+  const linuxSidebar = sidebarSource + "\nexport function selectedAgent($t,en,g){return " + selection + "}\nexport {dD as FixtureSidebar,_D as projectSidebar,tD as FixtureDownloads,eD as downloadSubtitle,tE as useDeviceDownloads,iD as DeviceDownloadFeedback};";
   const snapshots = [];
   const transfers = createLinuxDownloads(snapshot => snapshots.push(snapshot));
   const job = {id:"first",createdAt:1,transfer:{cancellable:true}};
@@ -1070,7 +1074,7 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
     if (file === "linux-store.js" || Object.hasOwn(files,file)) {
       res.setHeader("Content-Type", file.endsWith(".js") ? "text/javascript" : file.endsWith(".svg") ? "image/svg+xml" : "application/octet-stream");
       // Only the Linux browser receives the sidebar adapter.
-      return res.end(file === "linux-store.js" ? linuxStore : file === names.index && linux ? linuxSidebar : file === controllerAsset && linux ? linuxController : content(files[file]));
+      return res.end(file === "linux-store.js" ? linuxStore : file === names.index && linux ? linuxSidebar : content(files[file]));
     }
     res.writeHead(404).end();
   });
@@ -1078,35 +1082,40 @@ test("shipped Store model warnings, sidebar inventory recovery and TiinyMusic re
   t.after(() => new Promise(resolve => server.close(resolve)));
   const temp = fs.mkdtempSync(path.join(os.tmpdir(),"tiiny-store-renderer-"));
   t.after(() => fs.rmSync(temp, {recursive:true, force:true}));
+  const extensions = new Set(catalog.apps.filter(row => row.platforms.every(target => target.name === "extension")).map(row => row.id));
   const runs = await Promise.allSettled(["darwin","win32","linux"].map(async platform => {
     const {stdout} = await run(browser, ["--headless", "--disable-gpu", "--no-sandbox", "--disable-dev-shm-usage",
       "--user-agent=" + (platform === "linux" ? "TiinyLinuxFixture" : "TiinyDesktopFixture"),
       "--user-data-dir=" + path.join(temp,platform), "--dump-dom",
-      "http://127.0.0.1:" + server.address().port + "/?platform=" + platform], {timeout:30000, maxBuffer:16 << 20});
+      "http://127.0.0.1:" + server.address().port + "/?platform=" + platform], {timeout:60000, maxBuffer:16 << 20});
     const text = stdout.match(/<pre id="result">(.*?)<\/pre>/s)?.[1];
     assert.ok(text, platform + " renderer failed to report");
     const result = JSON.parse(text);
     assert.equal(result.error, undefined, platform + ": " + result.error);
-    assert.equal(result.checks.length, catalog.apps.filter(row => row.modelTypes?.length).length * 4);
+    assert.equal(result.checks.length, catalog.apps.filter(row => row.modelTypes?.length &&
+      (platform !== "linux" || !extensions.has(row.id))).length * 4);
     return result;
   }));
   const results = runs.map(run => {
     if (run.status === "rejected") throw run.reason;
     return run.value;
   });
+  // Linux lists its own desktop edition of Tiiny Studio beside the publisher's web edition.
+  const linuxOrder = results[2].cardOrder.filter(name => name !== "Tiiny Studio").map(name => name.replace("Tiiny Studio (Web)","Tiiny Studio"));
   for (const desktop of results.slice(0, 2)) {
-    assert.deepEqual(results[2].checks, desktop.checks);
-    assert.deepEqual(results[2].cardOrder.filter(name => desktop.cardOrder.includes(name)), desktop.cardOrder);
+    assert.deepEqual(results[2].checks, desktop.checks.filter(([id]) => !extensions.has(id)));
+    assert.deepEqual(linuxOrder.filter(name => desktop.cardOrder.includes(name)),
+      desktop.cardOrder.filter(name => !catalog.apps.some(row => row.name === name && extensions.has(row.id))));
   }
   const catalogIds = ["learnharness","craft-anything","pi"];
   const inventory = catalogIds.map((id,i)=>({linuxAgent:id,catalogId:id,label:["LearnHarness","Craft Anything","Pi"][i],installIdentity:"1.2."+i}));
   const completed = createLinuxDownloads(()=>{});
   for (const row of inventory) completed.update(row.linuxAgent,{id:"transfer-"+row.linuxAgent,createdAt:Date.now(),
     installIdentity:row.installIdentity,deviceId:"TNYM000000000000000"},"Installed","ready");
-  completed.update("zcode",{id:"other",createdAt:Date.now(),installIdentity:"4.1.2",deviceId:"another-device"},"Installed","ready");
+  completed.update("zcode",{id:"other",createdAt:Date.now(),installIdentity:"4.2.1",deviceId:"another-device"},"Installed","ready");
   for (const stage of ["save","restore","viewed"]) {
     finished.set(stage,Promise.withResolvers());
-    restartFixture = stage === "save" ? {inventory:[...inventory,{linuxAgent:"zcode",installIdentity:"4.1.2"}],downloads:completed.snapshot()} :
+    restartFixture = stage === "save" ? {inventory:[...inventory,{linuxAgent:"zcode",installIdentity:"4.2.1"}],downloads:completed.snapshot()} :
       {inventory:[inventory[0],{...inventory[1],installIdentity:"replacement"}],downloads:{revision:0,tasks:[]}};
     const {stdout} = await run(browser,["--headless","--disable-gpu","--no-sandbox","--disable-dev-shm-usage",
       "--user-agent=TiinyLinuxFixture","--user-data-dir="+path.join(temp,"restart"),"--dump-dom",

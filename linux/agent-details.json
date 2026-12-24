@@ -1,78 +1,78 @@
 {
   "microagent": {
-    "version": "0.53.0",
-    "source": "https://github.com/maci0/microagent/releases/tag/v0.53.0",
-    "type": "Developer",
+    "version": "0.70.0",
+    "source": "https://github.com/maci0/microagent/releases/tag/v0.70.0",
+    "type": "Coding",
     "description": "Work on a codebase in an interactive terminal session using the connected Tiiny's default model. To install on the box, run tiinyos agents device install microagent.",
     "previews": ["microagent-1"],
     "platform": {
       "license": "MIT",
-      "updatedAtSeconds": 1797098145,
-      "releaseNotes": "Updated to 0.53.0.",
-      "downloadBytes": 1285736
+      "updatedAtSeconds": 1797948841,
+      "releaseNotes": "Adds the guard_credentials setting for the credentials file refusal, exports telemetry when a run is interrupted, and speeds up file scanning.",
+      "downloadBytes": 1661264
     }
   },
   "gauntlet": {
-    "version": "1.66.0",
-    "source": "https://github.com/maci0/gauntlet/releases/tag/v1.66.0",
-    "type": "Developer",
+    "version": "1.67.0",
+    "source": "https://github.com/maci0/gauntlet/releases/tag/v1.67.0",
+    "type": "Coding",
     "description": "Compose a review run for a Git repository. Install OpenCode, then select it in Gauntlet to review with the connected Tiiny model. To install on the box, run tiinyos agents device install gauntlet.",
     "previews": ["gauntlet-1"],
     "platform": {
       "license": "AGPL-3.0-or-later",
-      "updatedAtSeconds": 1797135291,
-      "releaseNotes": "Updated to 1.66.0.",
-      "downloadBytes": 20525216
+      "updatedAtSeconds": 1797231633,
+      "releaseNotes": "Adds responsiveness and prefetch reviews to the frontend set. Performance reviews now separate measurements from projections.",
+      "downloadBytes": 20787360
     }
   },
   "tiiny-studio": {
-    "version": "0.7.3",
-    "source": "https://github.com/thezolon/tiiny-studio/releases/tag/v0.7.3",
+    "version": "0.7.4",
+    "source": "https://github.com/thezolon/tiiny-studio/releases/tag/v0.7.4",
     "type": "Creative",
     "description": "Use your Tiiny Pocket to generate images, transcribe audio, make music, extract text from documents, and chat. Open the Models panel to choose and load the models for each workspace.",
     "modelTypes": [],
     "previews": ["tiiny-studio-1"],
     "platform": {
       "license": "Apache-2.0",
-      "updatedAtSeconds": 1796071978,
-      "releaseNotes": "Restores free-space reporting, power controls, and Parakeet transcription on TiinyOS 0.1.60.",
-      "downloadBytes": 156711416
+      "updatedAtSeconds": 1797434940,
+      "releaseNotes": "Adds seven image style presets and restores GLM-OCR text extraction on current TiinyOS.",
+      "downloadBytes": 157194744
     }
   },
   "oh-my-pi": {
-    "version": "19.4.5",
-    "source": "https://github.com/can1357/oh-my-pi/releases/tag/v19.4.5",
-    "type": "Developer",
+    "version": "19.8.10",
+    "source": "https://github.com/can1357/oh-my-pi/releases/tag/v19.8.10",
+    "type": "Coding",
     "description": "Code from the terminal with an agent that can inspect a repository, edit files, and run tools. Use the integrated debugger and language-server tools to investigate changes.",
     "previews": [
       "oh-my-pi-1"
     ],
     "platform": {
       "license": "MIT",
-      "updatedAtSeconds": 1796501348,
-      "releaseNotes": "The resume picker groups rewinds, edits, and retries into one conversation. Provider usage polling can now be configured or turned off.",
-      "downloadBytes": 316803248
+      "updatedAtSeconds": 1797967321,
+      "releaseNotes": "Adds WAV and MP3 attachments for models that accept audio, and lets compaction use the destination model’s image and audio limits.",
+      "downloadBytes": 387992080
     }
   },
   "tradingagents": {
-    "version": "1.0.2",
-    "source": "https://github.com/TauricResearch/TradingAgents/releases/tag/v1.0.2",
-    "type": "Research",
+    "version": "1.0.3",
+    "source": "https://github.com/TauricResearch/TradingAgents/releases/tag/v1.0.3",
+    "type": "Data & Finance",
     "description": "Coordinate specialist agents to research markets, review news, and debate trading decisions. The lead agent brings their reports together for review.",
     "previews": [
       "tradingagents-1"
     ],
     "platform": {
       "license": "Apache-2.0",
-      "updatedAtSeconds": 1796411045,
-      "releaseNotes": "Research now produces a partial answer when a limit is reached. Interrupted replies from OpenAI-compatible servers are retried.",
-      "downloadBytes": 114075824
+      "updatedAtSeconds": 1797194014,
+      "releaseNotes": "Restores compatibility with Tauric through its 2.x API. Price history now covers the whole requested range.",
+      "downloadBytes": 114268336
     }
   },
   "decepticon": {
     "version": "2.2.2",
     "source": "https://github.com/BitterSecurity/Decepticon/releases/tag/v2.2.2",
-    "type": "Security",
+    "type": "Automation",
     "description": "Drive autonomous red-team engagements from an interactive terminal. Each run starts from an operator-approved target and rules of engagement before the agents work through reconnaissance, exploitation, and post-exploitation. Needs Docker and Docker Compose to start its local services.",
     "previews": [
       "decepticon-1"
@@ -85,39 +85,39 @@
     }
   },
   "zcode": {
-    "version": "4.1.2",
+    "version": "4.2.1",
     "source": "https://zcode.z.ai/en/changelog",
-    "type": "Developer",
+    "type": "Coding",
     "description": "Work with coding agents across local and remote projects. Manage worktrees, search project files, and preview attachments alongside a conversation.",
     "previews": [
       "zcode-1"
     ],
     "platform": {
       "license": "Publisher terms",
-      "updatedAtSeconds": 1796083200,
-      "releaseNotes": "Remote projects now support worktrees. The side panel adds search, browser access, and previews for documents and media.",
-      "downloadBytes": 265279987
+      "updatedAtSeconds": 1797292800,
+      "releaseNotes": "Adds undo and redo for conversation actions and a reminder when usage limits pause a workflow. Fixes subprocess environment variables on Linux.",
+      "downloadBytes": 265472173
     }
   },
   "craft-anything": {
-    "version": "0.6.1",
-    "source": "https://github.com/storytold/craft-anything/releases/tag/v0.6.1",
-    "type": "Design",
+    "version": "0.7.0",
+    "source": "https://github.com/storytold/craft-anything/releases/tag/v0.7.0",
+    "type": "Creative",
     "description": "Build projects in a desktop workbench for creative tools. Work on websites, games, and media projects in the same environment.",
     "previews": [
       "craft-anything-1"
     ],
     "platform": {
       "license": "MIT OR Apache-2.0",
-      "updatedAtSeconds": 1794447682,
-      "releaseNotes": "Improves handling of Mach-O sections, SQLite column defaults, and Rust dependency version detection.",
-      "downloadBytes": 66660856
+      "updatedAtSeconds": 1796751600,
+      "releaseNotes": "Builder commands now have a time limit, and rate-limited builds retry by themselves. Adds a custom endpoint tab that can test an address before saving it.",
+      "downloadBytes": 70179320
     }
   },
   "learnharness": {
-    "version": "0.8.0",
-    "source": "https://github.com/amosblomqvist/learnharness/releases/tag/v0.8.0",
-    "type": "Education",
+    "version": "0.9.3",
+    "source": "https://github.com/amosblomqvist/learnharness/releases/tag/v0.9.3",
+    "type": "Learning",
     "description": "Learn through adaptive lessons and practice. A knowledge graph tracks what you understand across sessions.",
     "previews": [
       "teaching-session",
@@ -125,29 +125,29 @@
     ],
     "platform": {
       "license": "AGPL-3.0",
-      "updatedAtSeconds": 1796469326,
-      "releaseNotes": "Browse community plugins in Settings, review their documentation, and choose which plugins to enable.",
-      "downloadBytes": 196619547
+      "updatedAtSeconds": 1797813860,
+      "releaseNotes": "Adds Session Notes, a shared right panel, and tutor access to earlier sessions. The transcript has a calmer layout.",
+      "downloadBytes": 200892090
     }
   },
   "genoffice": {
-    "version": "0.14.96",
-    "source": "https://github.com/genspark-ai/genoffice/releases/tag/v0.14.96",
-    "type": "Productivity",
+    "version": "0.15.259",
+    "source": "https://github.com/genspark-ai/genoffice/releases/tag/v0.15.259",
+    "type": "Office",
     "description": "Create and edit documents, spreadsheets, and slide decks in a desktop office suite. Use its slide editor for charts, equations, and presentation layouts.",
     "previews": [
       "genoffice-1"
     ],
     "platform": {
       "license": "Apache-2.0",
-      "updatedAtSeconds": 1796219663,
-      "releaseNotes": "Slides adds PowerPoint-style menus and ribbon controls, with improvements to SmartArt, equations, transitions, and charts.",
-      "downloadBytes": 202103954
+      "updatedAtSeconds": 1797886101,
+      "releaseNotes": "Adds experimental voice control and a Whiteboard editor. The AI panel is now the same in every editor.",
+      "downloadBytes": 211908863
     }
   },
   "coopanion": {
-    "version": "0.2.28",
-    "source": "https://github.com/Pal-AI-Lab/Coopanion/releases/tag/v0.2.28",
+    "version": "0.2.30",
+    "source": "https://github.com/Pal-AI-Lab/Coopanion/releases/tag/v0.2.30",
     "type": "Assistants",
     "description": "Keep a companion on your desktop, customize its appearance, and organize activities into separate worlds. Review how each world uses your model budget.",
     "previews": [
@@ -156,15 +156,15 @@
     ],
     "platform": {
       "license": "AGPL-3.0",
-      "updatedAtSeconds": 1796342987,
-      "releaseNotes": "The usage and cost chart now breaks down spending by world. This release also updates the built-in characters and adjusts their hover controls.",
-      "downloadBytes": 198056598
+      "updatedAtSeconds": 1797914477,
+      "releaseNotes": "Redesigns the provider page, adds export and import for world groups, and fixes tail animation.",
+      "downloadBytes": 200065719
     }
   },
   "hermes": {
     "modelTypes": ["Text Generation", "Image-Text-to-Text"],
-    "version": "0.23.6",
-    "source": "https://github.com/NousResearch/hermes-agent/releases/tag/v0.23.6",
+    "version": "1.0.8",
+    "source": "https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8",
     "type": "Assistants",
     "description": "Give a personal agent tasks across sessions. Hermes keeps memory, builds reusable skills, and can work with messaging services and local tools.",
     "previews": [
@@ -172,13 +172,13 @@
     ],
     "platform": {
       "license": "MIT",
-      "updatedAtSeconds": 1796189759,
-      "releaseNotes": "Version 0.23.6 collects fixes and updates for the CLI, desktop installers, and container distribution."
+      "updatedAtSeconds": 1797754036,
+      "releaseNotes": "Redesigns the desktop app around one navigation rail, adds an MCP server screen, and shares projects across agents. Remote agents can work on this computer when you allow it."
     }
   },
   "memmy": {
-    "version": "1.2.8",
-    "source": "https://github.com/MemTensor/memmy-agent/releases/tag/v1.2.8",
+    "version": "1.3.0",
+    "source": "https://github.com/MemTensor/memmy-agent/releases/tag/v1.3.0",
     "type": "Assistants",
     "description": "Connect agents to a shared memory hub. Search conversation history, recall project context, and resume work from the terminal.",
     "previews": [
@@ -186,9 +186,9 @@
     ],
     "platform": {
       "license": "MIT",
-      "updatedAtSeconds": 1796031205,
-      "releaseNotes": "Adds Antigravity integration, real-time voice input, and on-demand tool discovery. Memory recall filtering has also been improved.",
-      "downloadBytes": 23526253
+      "updatedAtSeconds": 1797560786,
+      "releaseNotes": "Finds skills by typing / in a conversation, keeps memory migrations running through startup, and can ask a project member’s agent for help.",
+      "downloadBytes": 23620264
     }
   }
 }

@@ -34,3 +34,26 @@ func TestServiceDocsExtraction(t *testing.T) {
 		}
 	}
 }
+
+func TestNestedServiceNames(t *testing.T) {
+	tool, err := sevenZip()
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The stand-in writes the path it finds in the "installer", like 7zz x -o<dir>.
+	script := "#!/bin/sh\nname=$(cat \"$4\")\n[ -n \"$name\" ] || exit 0\nmkdir -p \"${3#-o}/$(dirname \"$name\")\"\nprintf service > \"${3#-o}/$name\"\n"
+	if err := os.WriteFile(tool, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Remove(tool) })
+	for _, name := range []string{"$PLUGINSDIR/candidate.exe", "pcsvr.exe", ""} {
+		installer := filepath.Join(t.TempDir(), "installer")
+		if err := os.WriteFile(installer, []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		got, err := readNestedService(installer, t.TempDir())
+		if (name == "") != (err != nil) || name != "" && string(got) != "service" {
+			t.Errorf("%q: %q, %v", name, got, err)
+		}
+	}
+}

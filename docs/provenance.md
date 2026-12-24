@@ -44,6 +44,39 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-23 (TiinyOS 1.1.5, agent updates, Tailscale and outbound file bridge)
+
+- **Owner and reason.** The repository owner asked to upgrade to the latest
+  versions and reverse engineer what changed.
+- **Desktop.** The published pin is 1.1.5, SHA-256
+  `ff8d2dcd50447bb2841d5279cf81231ad76de018cb8dc55c0d0bacb4c51d8e19`,
+  147,772,792 bytes. Tiiny Help lists it and the update endpoint offers it.
+  Builds up to 1.1.7 exist on the CDN and are not offered. The Store adapters,
+  packaged catalog, artwork and API tracker follow 1.1.5. The tracker gained 12
+  paths and lost none.
+- **Agents.** Tiiny Studio 0.7.4, Oh My Pi 19.8.10, Gauntlet 1.67.0, Microagent
+  0.70.0, TradingAgents 1.0.3, ZCode 4.2.1, Craft Anything 0.7.0, LearnHarness
+  0.9.3, GenOffice 0.15.259, Coopanion 0.2.30, Memmy 1.3.0, Hermes 1.0.8 and
+  TiinyMeeting 1.1.4. OpenCode, Pi, Goose and Cline stay at the versions in
+  Tiiny's catalog because the Store offers them only on an exact match.
+- **Service.** PC service 0.1.64 was compared with the 1.1.2 service by function
+  list, strings and disassembly. `pcsvr` gained the outbound file bridge and
+  Tailscale discovery. [Rules](pcsvr-api.md#tiinyos-115)
+- **Fetcher.** 1.1.5 renamed the packed service program, so new installs lost the
+  offline API documents. Both names are now read.
+- **Dependency.** `golang.org/x/crypto` 0.62.0.
+- **Correction.** The Decepticon guide claimed its container reaches the Tiiny
+  endpoint. The endpoint listens on loopback only, so Docker Engine containers
+  are not expected to reach it. No live Docker stack was tested.
+- **Verification.** The Go, Store, Chromium renderer, desktop helper, Python and
+  release checks passed with the 1.1.5 bundle and Electron 45.2.2. In a network
+  namespace, a stand-in `tailscale` and device appeared in the 1.1.5 desktop's
+  device list, received requests from the Tailscale address and disappeared when
+  the tunnel stopped. Oh My Pi, Microagent, TradingAgents, Craft Anything and
+  Hermes replied through a simulated model endpoint.
+- **Not verified.** Nothing ran against a physical Tiiny or a real tailnet. ZCode,
+  Tiiny Studio, Coopanion and Memmy were downloaded and checksummed, not run.
+
 ## 2026-12-06 (connection warnings)
 
 The 1.1.2 Apple Silicon installer has SHA-256

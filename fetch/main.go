@@ -58,7 +58,7 @@ const (
 	noVersion    = "0.0.0"
 	httpTimeout  = 60 * time.Second
 	keepVersions = 2
-	// Match the Electron release used by the TiinyOS 1.1.2 bundle.
+	// Match the Electron release used by the TiinyOS 1.1.5 bundle.
 	electronVersion = runtimecheck.Version
 	sharpWasm       = "@img/sharp-wasm32"
 	emnapi          = "@emnapi/runtime"
@@ -75,10 +75,10 @@ var (
 	npmRegistry  = "https://registry.npmjs.org"
 	// shortcut: Tiiny's update endpoint offers 1.1.0; refresh this floor when Tiiny Help publishes a newer supported build.
 	publishedRelease = release{
-		version: "1.1.2",
-		url:     "https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-windows-amd64.exe",
-		size:    135407784,
-		sha256:  "92a984937f520056a7095955531fce0f2e05727f1a0d7fe43844afa8152c24d3",
+		version: "1.1.5",
+		url:     "https://files.tiinycdn.com/update/blobs/tiinyos-1.1.5-windows-amd64.exe",
+		size:    147772792,
+		sha256:  "ff8d2dcd50447bb2841d5279cf81231ad76de018cb8dc55c0d0bacb4c51d8e19",
 	}
 	// No overall timeout for installer size. The server must start responding within httpTimeout.
 	client = &http.Client{Transport: &http.Transport{Proxy: http.ProxyFromEnvironment, ResponseHeaderTimeout: httpTimeout}}

@@ -75,8 +75,8 @@ sudo sysctl --system
 
 ## Status
 
-TiinyOS 1.1.2 launches on KDE Wayland and Xvfb and connects to the Linux PC
-service. Earlier hardware checks used TiinyOS 1.0.3 and box OS 0.1.39. See the
+TiinyOS 1.1.5 launches under Xvfb and connects to the Linux PC service. Version
+1.1.2 also ran on KDE Wayland. Earlier hardware checks used TiinyOS 1.0.3 and box OS 0.1.39. See the
 [box app checks on OS 0.1.61](agent-store.md#box-apps-partial-support).
 
 Hardware checks with TiinyOS 1.0.3 under Xvfb used mouse and keyboard input: chat
@@ -151,7 +151,24 @@ uses its publisher's Linux source installer. On Open, the Linux launcher passes
 a model-only credential to the configuration driver packaged with Tiiny's
 Hermes integration. The driver records field ownership in the Hermes profile
 so changing profiles or uninstalling restores the earlier settings and keeps
-subsequent user edits. Tiiny Meeting has no Linux build.
+subsequent user edits.
+
+## Remote access with Tailscale
+
+Install Tailscale from your distribution, run `tailscale up`, then turn on
+remote access for the Tiiny in TiinyOS Settings with the same Tailscale account.
+
+The PC service runs `tailscale status --json` every two seconds and asks your
+other computers on that account for `device.json` on port 39218. One that
+identifies itself as a Tiiny appears in the device list. Computers that are
+tagged, shared with you or owned by another user are never contacted. USB and
+local network routes are used first. Requests over Tailscale leave only from
+this computer's Tailscale address, so they fail if the tunnel is down.
+
+The service uses `tailscale` only from a system location, with a file owned by
+root. Folder sharing with the Tiiny needs USB or the local network. The API names
+in `/etc/hosts` follow the current route, so TiinyOS can ask for your password
+again when you leave home or return.
 
 ## Uninstalling integrations
 
@@ -160,7 +177,7 @@ bundle and app. These files remain:
 
 | Integration | Files |
 |---|---|
-| KiloCode | the extension in your editor; `~/.config/kilo`, `~/.local/share/kilo`; `kilo-code.new.model.providerID`/`modelID` in the editor's `settings.json` |
+| KiloCode (from TiinyOS 1.1.2 or earlier) | the extension in your editor; `~/.config/kilo`, `~/.local/share/kilo`; `kilo-code.new.model.providerID`/`modelID` in the editor's `settings.json` |
 | OpenCode | `~/.opencode`; the `hardware-box` provider in `~/.config/opencode/opencode.json` |
 | Pi | the `hardware-box` provider in `~/.pi/agent` |
 | OpenClaw | `~/.openclaw` |

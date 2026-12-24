@@ -66,8 +66,8 @@ var linuxArtifacts = []linuxArtifact{
 		sha256: "72cb599004b4cbba2643b0a0344ddde3fe8d8569b1f59de6f3d559561b42a520", size: 170534396,
 	},
 	// The Meeting launcher pairs the shared Electron app with its Linux runtime.
-	{appID: "tiiny-meeting", bundleVersion: "1.1.2", version: "1.1.2", filename: "TiinyMeeting-1.1.2-mac-arm64.zip",
-		url: "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip", sha256: "68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292", size: 132001050},
+	{appID: "tiiny-meeting", bundleVersion: "1.1.4", version: "1.1.4", filename: "TiinyMeeting-1.1.4-mac-arm64.zip",
+		url: "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879/TiinyMeeting-1.1.4-mac-arm64.zip", sha256: "0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879", size: 159869168},
 	// OpenClaw downloads its own Linux-compatible install script.
 	{appID: "Openclaw", bundleVersion: "v2026.9.9"},
 }

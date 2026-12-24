@@ -1,6 +1,6 @@
 "use strict";
 
-// Adjust the read budgets in the shipped TiinyOS 1.1.2 desktop hosts.
+// Adjust the read budgets in the shipped TiinyOS 1.1.5 desktop hosts.
 function adaptWorkspaceReads(source) {
   const edits = [
     // Wi-Fi discovery can report the new DHCP lease before the advertised Wi-Fi list changes.
@@ -120,8 +120,8 @@ function adaptDashboardNavigation(source) {
           if(draining||!l.controller.signal.aborted){l.refresh=t;c=true;u({...i,pending:true});return}
           draining=l;
         }`],
-    ['!v&&(0,N.jsxs)(`div`,{className:`dashboard-chart-footer`,children:[(0,N.jsxs)',
-      '(0,N.jsxs)(`div`,{className:`dashboard-chart-footer`,children:[!v&&(0,N.jsxs)'],
+    ['!_&&(0,N.jsxs)(`div`,{className:`dashboard-chart-footer`,children:[(0,N.jsxs)',
+      '(0,N.jsxs)(`div`,{className:`dashboard-chart-footer`,children:[!_&&(0,N.jsxs)'],
     ['className:`dashboard-skeleton-footer`,children:[(0,N.jsx)(`i`,{}),(0,N.jsx)(`i`,{})]',
       'className:`dashboard-skeleton-footer`,children:[(0,N.jsx)(`i`,{}),(0,N.jsx)(`button`,{type:`button`,className:`dashboard-refresh dashboard-refresh-footer`,"aria-label":$.text(`refreshAll`),onClick:r,children:$.text(`refresh`)})]'],
     ["n.read().pending||(t.current?.refresh(),n.refresh())", "if(!n.read().pending)t.current?.refresh();n.refresh()"],

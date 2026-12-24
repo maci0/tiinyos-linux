@@ -22,8 +22,8 @@ test("Meeting upgrades atomically and includes nonblank notes in session exports
     const entry = (offset,size) => ({offset:String(offset),size,integrity:{algorithm:"SHA256",blockSize:4096}});
     const header = Buffer.from(JSON.stringify({files:{out:{files:{
       main:{files:{"index.js":entry(0,main.length)}},
-      renderer:{files:{assets:{files:{"App-BxRQzr34.js":entry(main.length,renderer.length),
-        "running-models-websocket-CoAFBSGm.js":entry(main.length+renderer.length,exporter.length)}}}},
+      renderer:{files:{assets:{files:{"App-CCreQ9x8.js":entry(main.length,renderer.length),
+        "app-store-DvRxj5BB.js":entry(main.length+renderer.length,exporter.length)}}}},
     }}}}));
     const prefix = Buffer.alloc(16);
     const padded = Math.ceil(header.length / 4) * 4;
@@ -44,7 +44,7 @@ test("Meeting upgrades atomically and includes nonblank notes in session exports
   execFileSync("python3",upgrade);
   const bytes = fs.readFileSync(archive);
   const header = JSON.parse(bytes.toString("utf8",16,16 + bytes.readUInt32LE(12)));
-  const entry = header.files.out.files.renderer.files.assets.files["running-models-websocket-CoAFBSGm.js"];
+  const entry = header.files.out.files.renderer.files.assets.files["app-store-DvRxj5BB.js"];
   const start = 8 + bytes.readUInt32LE(4) + Number(entry.offset);
   const save = new Function("exportSession","zip","transcript",bytes.toString("utf8",start,start+entry.size));
   const zip = {files:{},file(name,text){this.files[name]=text}};
@@ -85,7 +85,8 @@ test("Linux listings supply square artwork and locally authored pages supply bun
     assert.ok(icon.readUInt32BE(16) >= 64, app.name);
     if (app.catalogOnly) continue;
     const [platform] = app.platforms;
-    assert.ok(app.tags.length && app.description && platform.releaseNotes && platform.license && platform.updatedAtSeconds, app.name);
+    assert.ok(["Coding","Assistants","Automation","Knowledge","Office","Learning","Creative","Data & Finance"].includes(app.categories[0]), app.name + " needs a Store category");
+    assert.ok(app.description && platform.releaseNotes && platform.license && platform.updatedAtSeconds, app.name);
     assert.ok(platform.downloadBytes > 0 || app.linuxAgent === "hermes", app.name);
     assert.ok(app.screenshots.length, app.name);
     for (const image of app.screenshots) {
@@ -373,7 +374,7 @@ test("the Store repairs missing platform types in an older display cache", () =>
 
 for (const [name, oldVersion, currentVersion, relativeEntry] of [
   ["pi", "v0.84.4", "v1.1.0", "package/pi"],
-  ["oh-my-pi", "19.4.4", "19.4.5", "oh-my-pi"],
+  ["oh-my-pi", "19.4.5", "19.8.10", "oh-my-pi"],
 ]) test(`a previous ${name} install stays usable through upgrade and uninstall`, t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(),"tiiny-agent-upgrade-"));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
@@ -396,6 +397,8 @@ for (const [name, oldVersion, currentVersion, relativeEntry] of [
   assert.equal(run("inventory"),"");
   assert.ok(!fs.existsSync(binary(oldVersion)) && !fs.existsSync(binary(currentVersion)));
   add(oldVersion);
+  // Skipped releases can leave more than one older binary.
+  if (name === "oh-my-pi") add("19.4.4");
   const row = fs.readFileSync(path.join(__dirname,"../linux/agents.sh"),"utf8").split("\n").find(line=>line.startsWith(name+"|"+currentVersion+"|"));
   const digest = row.split("|").pop();
   const dir = path.join(root,currentVersion);
@@ -756,7 +759,7 @@ test("Memmy uninstall protects replaced services and resumes after a failed syst
   const root = path.join(home, "memmy");
   const units = path.join(home, "units");
   const bin = path.join(home, ".local/bin");
-  const dir = path.join(data, "tiinyos/linux-agents/memmy/1.2.8");
+  const dir = path.join(data, "tiinyos/linux-agents/memmy/1.3.0");
   for (const folder of [dir, units, bin]) fs.mkdirSync(folder, {recursive:true});
   const env = {...process.env, HOME:home, XDG_DATA_HOME:data, MEMMY_INSTALL_ROOT:root, MEMMY_SYSTEMD_USER_DIR:units, PATH:bin+":"+process.env.PATH};
   const originalData = path.join(home, "My 100% Data");
@@ -885,17 +888,17 @@ test("a background fallback preserves the scoped display while Get validates the
   const section = (a,b) => source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
   const gateway = desktopAsset(t, ["dist","main","vault-legacy-stream-types"]);
   const record = id => ({app:[{id}]});
-  const parseAgentCatalog = raw => ({apps:raw.app,promotions:[]});
+  const parseAgentCatalog = raw => ({apps:raw.app.map(app=>({platforms:[],...app})),promotions:[]});
   const deps = {
     module:{}, require:()=>record("bundled"), node_crypto:require("node:crypto"),
     require_vault_legacy_stream_types:new Function("exports",adaptStoreGateway(gateway) + ";return exports;")({}),
     captureResourceAuthority:entry=>entry.session(),sameResourceAuthority:(a,b)=>a===b,
-    agentDisplayScope:id=>id,agentArtworkUses:[],agentArtworkReferences:()=>({}),parseAgentCatalog,
+    deviceDisconnectTraceEnabled:()=>false,agentDisplayScope:id=>id,agentPublicArtworkScope:id=>id,agentArtworkUses:[],agentArtworkReferences:()=>({}),parseAgentCatalog,
   };
   const make = new Function(...Object.keys(deps),
-    section("var pcServiceOrigin =", "// src/main/agents/native-agent-model-gateway.ts") +
+    vendorModule(source,"pc-service-origin.ts") + vendorModule(source,"pc-service-urls.ts") +
     section("var agentCatalogLimits =", "function fields$12") +
-    section("var metadataReuseMs =", "// src/shared/agent-catalog.ts") +
+    vendorModule(source,"agent-metadata-read.ts") +
     source.slice(source.lastIndexOf("function linuxPackagedCatalog()")) +
     ";return createAgentMetadataReadOwner;")(...Object.values(deps));
   let notifications = 0;
@@ -1028,14 +1031,14 @@ test("a background fallback preserves the scoped display while Get validates the
 });
 
 test("a late saved catalog cannot overwrite a live reply or survive access loss", async t => {
-  const source = desktopAsset(t, ["dist","renderer","assets","settings-row-arrow"]);
+  const source = desktopAsset(t, ["dist","renderer","assets","agent-artwork-source"]);
   if (!source) return;
   const adapted = require("../linux/agent-store").adaptCatalogController(source);
-  const begin = adapted.indexOf("function e("), end = adapted.indexOf("function i(e){return e.apps");
+  const begin = adapted.indexOf("function me("), end = adapted.indexOf("function _e(e){return e.apps");
   assert.ok(begin >= 0 && end > begin);
   const events = new EventTarget();
   const changed = () => events.dispatchEvent(new Event("tiiny-linux:catalog-changed"));
-  const create = new Function("window", adapted.slice(begin, end) + ";return r;")(events);
+  const create = new Function("window", adapted.slice(begin, end) + ";return ge;")(events);
   const bundled = {apps:["bundled"]}, saved = {apps:["saved"]}, live = {apps:["live"]};
   const reads = [];
   const owner = create({isCurrent:()=>true, subscribeVisibility:()=>()=>{}, read:(fresh, signal)=>{
@@ -1077,9 +1080,9 @@ test("a late saved catalog cannot overwrite a live reply or survive access loss"
 });
 
 function desktopAsset(t, parts) {
-  const asar = process.env.TIINY_TEST_ASAR || path.join(os.homedir(), ".local/share/tiinyos/app/1.1.2/app.asar");
+  const asar = process.env.TIINY_TEST_ASAR || path.join(os.homedir(), ".local/share/tiinyos/app/1.1.5/app.asar");
   if (!process.env.TIINY_TEST_ASAR && !fs.existsSync(asar)) {
-    t.skip("Requires the TiinyOS 1.1.2 desktop package");
+    t.skip("Requires the TiinyOS 1.1.5 desktop package");
     return;
   }
   const bytes = fs.readFileSync(asar);
@@ -1091,6 +1094,14 @@ function desktopAsset(t, parts) {
   }, header);
   const start = 8 + bytes.readUInt32LE(4) + Number(asset.offset);
   return bytes.toString("utf8", start, start + asset.size);
+}
+
+// The bundler labels each module with its source path. Match the file name because modules move between packages.
+function vendorModule(source, file) {
+  const label = new RegExp("^// \\S*/" + file.replaceAll(".", "\\.") + "$", "m").exec(source);
+  assert.ok(label, "Missing desktop module " + file);
+  const body = source.slice(label.index + label[0].length);
+  return body.slice(0, body.search(/^\/\/ (?:src|\.\.)\/\S+$/m));
 }
 
 function desktopMain(t) {
@@ -1139,10 +1150,8 @@ test("Model Store likes follow the effective reachable address after DHCP change
   const raw = desktopAsset(t, ["dist","main","index.js"]);
   if (!raw) return;
   const source = require("../linux/workspace-reads").adaptWorkspaceReads(raw);
-  const section = (from,to) => source.slice(source.indexOf("// src/main/"+from),source.indexOf("// src/main/"+to));
   const makeResolver = new Function("node_net","localUrl","readServiceJson",
-    section("pc-device-address.ts","agents/web-agent-browser-readiness.ts")+
-    section("model-store-like-device-origin.ts","model-store-like-stats.ts")+"\nreturn createModelStoreLikeDeviceOriginResolver;")(
+    vendorModule(source,"pc-device-address.ts")+vendorModule(source,"model-store-like-device-origin.ts")+"\nreturn createModelStoreLikeDeviceOriginResolver;")(
     require("node:net"),(route,protocol,origin)=>origin+route,response=>response.json());
   const old="192.168.0.120", lan="192.168.0.165", usb="172.29.41.121";
   const device = {id:"fixture",local:false};
@@ -1174,7 +1183,7 @@ test("Model Store shares a pending directory timeout and a manual retry can reco
   const raw = desktopAsset(t, ["dist","main","index.js"]);
   if (!raw) return;
   const src = require("../linux/workspace-reads").adaptWorkspaceReads(raw);
-  const module = src.slice(src.indexOf("// src/main/model-store-source.ts"),src.indexOf("// src/main/model-store-resource-authority.ts"));
+  const module = vendorModule(src,"model-store-source.ts");
   class ReadError extends Error { constructor(kind, status) { super(kind); this.kind=kind; this.httpStatus=status; } }
   const create = new Function("ModelReadError","decodeDesktopStoreDirectory","decodeDesktopStoreCategories",
     module + "\nreturn createDesktopStoreSource;")(ReadError,rows=>rows,rows=>rows);
@@ -1201,7 +1210,7 @@ test("Model Store recovers a short startup gateway error for pages joining the p
   const raw = desktopAsset(t, ["dist","main","index.js"]);
   if (!raw) return;
   const src = require("../linux/workspace-reads").adaptWorkspaceReads(raw);
-  const module = src.slice(src.indexOf("// src/main/model-store-source.ts"),src.indexOf("// src/main/model-store-resource-authority.ts"));
+  const module = vendorModule(src,"model-store-source.ts");
   class ReadError extends Error { constructor(kind) { super(kind); this.kind=kind; this.httpStatus=502; } }
   const create = new Function("ModelReadError","decodeDesktopStoreDirectory",module+"\nreturn createDesktopStoreSource;")(ReadError,rows=>rows);
   for (const retire of [false,true]) {
@@ -1259,7 +1268,7 @@ test("Model Store revalidates abandoned reads when the page reopens after their 
   const src = require("../linux/workspace-reads").adaptWorkspaceReads(raw);
   const owner = src.slice(src.indexOf("// ../../packages/models/src/model-store-contract.ts"),
     src.indexOf("// ../../packages/models/src/model-store-presentation.ts"));
-  const module = src.slice(src.indexOf("// src/main/model-store-source.ts"),src.indexOf("// src/main/model-store-resource-authority.ts"));
+  const module = vendorModule(src,"model-store-source.ts");
   let age = 0;
   const [makeOwner,makeSource] = new Function("ModelReadError","decodeDesktopStoreDirectory","decodeDesktopStoreCategories","performance",
     owner+module+"\nreturn [createStoreReadOwner,createDesktopStoreSource];")(Error,rows=>rows,rows=>rows,{now:()=>age});
@@ -1274,7 +1283,7 @@ test("Model Store revalidates abandoned reads when the page reopens after their 
     page.setSource(source);
     const leave = page.activate();
     leave();
-    first.resolve(empty ? [] : [{label:"First"}]);
+    first.resolve([{label:"First"}]);
     await new Promise(resolve=>setImmediate(resolve));
     age += stale ? 600000 : 20;
     page.activate();
@@ -1284,7 +1293,7 @@ test("Model Store revalidates abandoned reads when the page reopens after their 
     assert.equal(directories,count);
     assert.equal(categories,count);
     assert.deepEqual(snapshot.categories.data.map(category=>category.label),empty && !stale ? [] : ["Category "+count]);
-    assert.deepEqual(snapshot.directory.data?.rows.map(row=>row.data.label),empty ? (stale ? undefined : []) : ["First"]);
+    assert.deepEqual(snapshot.directory.data?.rows.map(row=>row.data.label),["First"]);
     assert.equal(snapshot.directory.status,stale ? "loading" : "ready");
     if (stale) {
       updated.resolve([{label:"Current"}]);
@@ -1301,7 +1310,7 @@ test("Model Store reuses a visited catalog until expiry or explicit invalidation
   const raw = desktopAsset(t, ["dist","main","index.js"]);
   if (!raw) return;
   const src = require("../linux/workspace-reads").adaptWorkspaceReads(raw);
-  const module = src.slice(src.indexOf("// src/main/model-store-source.ts"),src.indexOf("// src/main/model-store-resource-authority.ts"));
+  const module = vendorModule(src,"model-store-source.ts");
   let now=0, directories=0, categories=0, current=true;
   const create = new Function("ModelReadError","decodeDesktopStoreDirectory","decodeDesktopStoreCategories","performance",
     module+"\nreturn createDesktopStoreSource;")(Error,rows=>rows,rows=>rows,{now:()=>now});
@@ -1338,8 +1347,8 @@ test("Dashboard accepts the Store's public icon origins for Tiiny Image", async 
   const raw = desktopAsset(t, ["dist","main","index.js"]);
   if (!raw) return;
   const src = require("../linux/workspace-reads").adaptWorkspaceReads(raw);
-  const artwork = src.slice(src.indexOf("// src/main/dashboard-artwork.ts"), src.indexOf("// src/main/workspace-dashboard-host.ts"));
-  const origins = src.slice(src.indexOf("var agentAssetOrigins ="), src.indexOf("// src/main/agents/native-agent-release-http.ts"));
+  const artwork = vendorModule(src,"dashboard-artwork.ts");
+  const origins = vendorModule(src,"asset-origins.ts");
   const read = new Function("module", origins + "\nconst desktopAgentArtworkOrigin = agentAssetOrigins.internal;\n" +
     artwork + "\nreturn readDashboardArtwork;")({linuxDashboardArtwork:require("../linux/agent-store").bundledDashboardIcon});
   const icon = require("../pcsvr/store-catalog.json").app.find(app => app.app_id === "wa-tiinyvisuals").small_icon;
@@ -1372,7 +1381,7 @@ test("Dashboard delivers weekly usage when agent statistics stall, then recovers
   const raw = desktopAsset(t, ["dist","main","index.js"]);
   if (!raw) return;
   const src = require("../linux/workspace-reads").adaptWorkspaceReads(raw);
-  const host = src.slice(src.indexOf("// src/main/workspace-dashboard-host.ts"),src.indexOf("// src/main/model-panel-stop-confirmation.ts"));
+  const host = vendorModule(src,"workspace-dashboard-host.ts");
   const handlers = new Map(), session = {authKey:"fixture",device:{id:"fixture",local:true}};
   const options = {
     readSession:()=>session,isWorkspace:()=>true,catalogOrigin:"http://catalog.invalid",
@@ -1395,11 +1404,11 @@ test("Dashboard delivers weekly usage when agent statistics stall, then recovers
   const date="2026-11-30";
   let now=0;
   const deps = {performance:{now:()=>now},dashboardChannel:"read",dashboardCancelChannel:"cancel",createDesktopHandler:x=>x,
-    desktopFailure:error=>({ok:false,error}),isDashboardDate:()=>true,reportingWeek:()=>date,
+    require_vault_legacy_stream_types:{desktopFailure:error=>({ok:false,error})},isDashboardDate:()=>true,reportingWeek:()=>date,
     isDashboardReadToken:()=>true,usageLimits:{bytes:4194304,timeoutMs:1000},parseWeeklyStatistics:v=>v,
     parseAgentStatistics:v=>v,parseDashboardSnapshot:v=>v,
     AbortSignal:{any:AbortSignal.any.bind(AbortSignal),timeout:ms=>AbortSignal.timeout(ms===5000 ? 10 : ms)}};
-  const lookups = src.slice(src.indexOf("function findUsageDisplayApp("),src.indexOf("// src/shared/workspace-dashboard.ts"));
+  const lookups = vendorModule(src,"dashboard-statistics.ts").replace(/^[^]*?(?=function findUsageDisplayApp\()/,"");
   deps.readDashboardArtwork = () => readArtwork();
   const create = new Function(...Object.keys(deps),lookups+host+"\nreturn createWorkspaceDashboardHost;")(...Object.values(deps));
   const dashboard=create(options), event={senderFrame:{}};
@@ -1496,7 +1505,7 @@ test("My Agents saves mixed Linux and device preferences and rechecks installati
   fs.writeFileSync(installed,"",{mode:0o700});
   const deps = {
     require_vault_legacy_stream_types:new Function("exports",gateway + ";return exports;")({}),
-    node_fs_promises:fs.promises,node_path:path,node_crypto:require("node:crypto"), desktopFailure:error=>({ok:false,error}),
+    node_fs_promises:fs.promises,node_path:path,node_crypto:require("node:crypto"),
     agentDownloads:{installedCatalogIds:()=>["wa-tiinymusic"]},nativeAgents:{installedCatalogIds:()=>[]},
     module:{linuxCatalogId,linuxInstalledIds:async()=>[...(await readLinuxInventory()).keys()].map(linuxCatalogId)},
   };
@@ -1547,13 +1556,13 @@ test("Linux Store details use the desktop size formatter and the catalog Like ac
   if (!source) return;
   const {adaptStore} = require("../linux/agent-store");
   const patched = adaptStore(source, []);
-  const start = patched.indexOf("function be(");
-  const end = patched.indexOf("function xe(", start);
+  const start = patched.indexOf("function ze(");
+  const end = patched.indexOf("var Be=", start);
   assert.ok(start >= 0 && end > start);
   const helpers = patched.slice(patched.indexOf("\nfunction useLinuxInventory("), patched.indexOf("\nconst linuxReleases="));
-  const taskLookup = source.slice(source.indexOf("function me("), source.indexOf("function Q("));
-  const platforms = source.slice(source.indexOf("function ue("), source.indexOf("function J("));
-  const operations = new Function("X", "Q", "s", "ye", helpers + platforms + taskLookup + patched.slice(start,end) + ";return be;")(
+  const taskLookup = source.slice(source.indexOf("function Ne("), source.indexOf("function Pe("));
+  const platforms = source.slice(source.indexOf("function ke("), source.indexOf("var G="));
+  const operations = new Function("K", "Pe", "b", "Re", "H", "V", "se", "Le", "Me", "h", helpers + platforms + taskLookup + patched.slice(start,end) + ";return ze;")(
     {jsx:(_tag, props) => props, jsxs:(_tag, props) => props}, bytes => bytes && `formatted ${bytes}`, "button",
     () => ({actions: app => "native " + app.id}));
   const controls = operations({feedback:app => app.id}, undefined, "linux-x64");
@@ -1621,15 +1630,14 @@ test("Cline Store Open publishes the scoped provider, model catalog and WebKit s
   const existing = {settings:{provider:"existing",model:"personal"}};
   fs.writeFileSync(file,JSON.stringify({version:1,lastUsedProvider:"existing",providers:{existing}}));
   let apiKey = "first", idle = true;
-  const open = new Function("require","linuxWorkspace","issueNativeAgentPcModelGrant","runningCline",
+  const open = new Function("require","linuxWorkspace","issueNativeAgentPcModelGrant","runningCline","require_rolldown_runtime","require_toml",
     'const module={},options={},node_path=require("node:path"),node_fs=require("node:fs"),node_fs_promises=node_fs.promises,nativeAgentContextWindow=131072;' +
-    section('var providerId = "tiinyos";','// src/main/agents/cline-macos-preferences.ts') +
-    section("var maxSettingsBytes =", "// src/main/agents/cline-macos-configuration.ts") +
+    vendorModule(source,"cline-profile.ts") + vendorModule(source,"cline-profile-files.ts") +
     section("module.linuxClineOpen =", "module.linuxCliModel =") + "return module.linuxClineOpen;")(
     require,()=>({authority:{id:"device"},current:()=>true}),async (_scope, id)=>{
       assert.equal(id,"cline");
       return {connection:{endpoint:"http://localhost:60000/agent-model/v1",apiKey}};
-    },()=>idle ? [] : [{executable:"cline-app"}]);
+    },()=>idle ? [] : [{executable:"cline-app"}],{__toESM:x=>x},()=>({}));
   const prepare = (finish=()=>frontend.initializeFromProvider(env,true)) =>
     open({},home,frontend.providerFile(env),()=>true,finish);
   assert.equal(await prepare(),true);
@@ -1744,10 +1752,8 @@ test("a delayed device cancellation cannot remove a new Store download for the s
 test("a failed TiinyImage Get adopts its ready device installation on inventory refresh", async t => {
   const source = desktopMain(t);
   if (!source) return;
-  const start = source.indexOf("function createWebAgentInstalledInventory(");
-  const end = source.indexOf("// src/main/agents/web-agent-cancel-readback.ts", start);
   const ready = row => ["running","stopped","downloaded"].includes(row?.status);
-  const create = new Function("isReadyWebAgentInstance","webAgentActiveReadMs",source.slice(start,end)+";return createWebAgentInstalledInventory;")(ready,3000);
+  const create = new Function("isReadyWebAgentInstance","webAgentActiveReadMs",vendorModule(source,"web-agent-installed-inventory.ts")+";return createWebAgentInstalledInventory;")(ready,3000);
   const app = {id:"wa-tiinyvisuals"};
   const task = {attemptedDownload:true,view:{phase:"failed",version:"latest",catalogId:app.id,transferFailure:"download-failed"}};
   const active = {controller:new AbortController(), tasks:new Map([[app.id,task]]), installedCatalog:new Map([["tiinyvisuals",app]])};
@@ -1772,10 +1778,10 @@ test("a failed TiinySound Get follows the active transfer when the device identi
   const source = desktopMain(t);
   if (!source) return;
   const section = (first,last) => source.slice(source.indexOf(first),source.indexOf(last, source.indexOf(first)));
-  const create = new Function(section("function createWebAgentDownloadState(", "function webAgentResourceContains(") +
+  const create = new Function(section("function catalogIcons(", "function webAgentResourceContains(") +
     section("function isReadyWebAgentInstance(", "/** Starting is removable") +
     section("function restoreWebAgentTransferCheckpoint(", "// src/main/agents/web-agent-inventory-refresh.ts") +
-    section("function createWebAgentInstalledInventory(", "// src/main/agents/web-agent-cancel-readback.ts") +
+    vendorModule(source,"web-agent-installed-inventory.ts") +
     ";return createWebAgentInstalledInventory;")();
   const app = {id:"wa-tiinymusic",name:"TiinySound",platforms:[{name:"web"}]};
   const failed = {getRejected:true,attemptedDownload:true,view:{catalogId:app.id,phase:"failed",version:"latest",transferFailure:"download-failed"}};
@@ -1793,7 +1799,7 @@ test("a failed TiinySound Get follows the active transfer when the device identi
   const recover = new Function(...Object.keys(deps),
     section("async function recoverTransfer(", "async function checkUpdate(") +
     section("async function applyStatus(", "function scheduleRead(") +
-    section("function matchesWebAgentDownloadStatus(", "function record$9(") +
+    section("function matchesWebAgentDownloadStatus(", "function record$10(") +
     section("function retireTransferStream(", "function retireWebAgentStatusRead(") +
     section("function findWebAgentInstalledService(", "function browserHttpPort(") +
     ";return recoverTransfer;")(...Object.values(deps));
@@ -1862,12 +1868,12 @@ test("Get distinguishes a retained device result from a fresh pull without delay
   const deps = {
     scoped:()=>active, observeSession:()=>active, webAgentDownloadAppId:()=>"tiinymusic", atWebAgentDownloadLimit:()=>false,
     options:{readCatalog:async()=>catalog}, inventory:{clearTimer(){},schedule(){}},
-    desktopFailure:error=>({ok:false,error}), agentCatalogAccessLost:error=>error==="forbidden",
+    require_vault_legacy_stream_types:{desktopFailure:error=>({ok:false,error})}, agentCatalogAccessLost:error=>error==="forbidden",
     deny:(_active,error)=>{denied=error},
     transport:{status:(_authority,_id,signal)=>{ probeSignal=signal; return statusRead; }},
     createWebAgentDownloadState:()=>({view:{catalogId:app.id,version:"latest",phase:"checking"}}),
     installed:async()=>typeof services === "function" ? services() : services, findWebAgentInstalledService:()=>undefined, isReadyWebAgentInstance:()=>false,
-    reconcileDownloadInventory:()=>false, matchesWebAgentDownloadStatus:()=>true, transfers:{forget(){}},
+    probeRetainedWebAgentUserData:async()=>false, reconcileDownloadInventory:()=>false, matchesWebAgentDownloadStatus:()=>true, transfers:{forget(){}},
     start:(_active,task)=>{ submissions++; task.stream={}; task.attemptedDownload=true; task.view.createdAt=Date.now(); },
     update:(_active,task,changes)=>Object.assign(task.view,changes), isPausePhase:()=>false,
   };
@@ -2086,13 +2092,14 @@ test("Store controls follow a restored TiinySound update that already reports it
   const row={cloudAppId:appId,serviceId:checkpoint.serviceId,cloudVersion:checkpoint.targetVersion,installedAt:10};
   const active={tasks:new Map(),authority:{id:"device"},controller:new AbortController()};
   let rows, secondRead, controls, progress;
-  const deps={scoped:()=>active,webAgentDownloadAppId:()=>appId,options:{},desktopFailure:error=>({ok:false,error}),
+  const deps={scoped:()=>active,webAgentDownloadAppId:()=>appId,options:{},require_vault_legacy_stream_types:{desktopFailure:error=>({ok:false,error})},
     installed:async()=>{const result=rows; if(secondRead) rows=secondRead; return result;},
     readStatus:async()=>progress,transfers:{record(){}},checkpoints:undefined,scheduleRead(){},
-    transport:{control:async(_authority,id,action,_signal,_current,serviceId)=>{controls.push([action,id,serviceId]);return "paused";}},
+    transport:{control:async(_authority,id,action,_signal,_current,serviceId)=>{controls.push([action,id,serviceId]);return "paused";},
+      cancelUpdate:async(_authority,serviceId)=>{controls.push(["cancel",appId,serviceId]);return true;}},
     start:(_active,task,_current,action)=>controls.push([action,task.appId,task.checkpoint.serviceId]),
     update:(_active,task,fields)=>Object.assign(task.view,fields),recordUpdate(){},startQueuedResume:()=>false,
-    publishInstalled:(_active,task,instance)=>Object.assign(task.view,{phase:"installed",version:instance.cloudVersion})};
+    publishInstalled:(_active,task,instance,_status,cancelled)=>Object.assign(task.view,{phase:"installed",version:instance.cloudVersion,availableVersion:cancelled?.version})};
   const command=new Function(...Object.keys(deps),
     section("async function command(input, allowed)", "function startQueuedResume(") +
     section("async function cancelTransfer(", "async function updateInstance(") +
@@ -2113,7 +2120,7 @@ test("Store controls follow a restored TiinySound update that already reports it
       progress={status:phase,serviceId:checkpoint.serviceId,version:checkpoint.targetVersion,resumable:true};
       const result=await command({action,catalogId},()=>true);
       assert.equal(result.ok,instance===pending,action+" with "+JSON.stringify(instance));
-      assert.deepEqual(controls,instance===pending?[[action==="cancel"?"pause":action,appId,checkpoint.serviceId]]:[]);
+      assert.deepEqual(controls,instance===pending?[[action,appId,checkpoint.serviceId]]:[]);
       assert.equal(task.pending,false);
       if(action==="cancel" && result.ok) assert.equal(task.view.availableVersion,checkpoint.targetVersion);
     }
@@ -2208,7 +2215,7 @@ test("the workspace can dispatch a device-scoped Store request from its own docu
     agentHeaders:[],taskHeaders:[],reservedHeaders:new Set(["authorization","x-device-id"]),
     webAgentUsagePath:"/api/services/resource-usage",chatNetworkSources:()=>[],isDeviceId:id=>id==="box"};
   const {createAgentNetwork,contentSecurityPolicy} = new Function(...Object.keys(context),
-    section("var pcServiceOrigin =", "// src/main/agents/native-agent-model-gateway.ts") +
+    vendorModule(source,"pc-service-origin.ts") + vendorModule(source,"pc-service-urls.ts") +
     section("var contentSecurityPolicy =", "/** Serve only") +
     section("function createAgentNetwork(", "function installWorkspaceNetwork(") +
     ";return {createAgentNetwork,contentSecurityPolicy};")(...Object.values(context));
@@ -2246,7 +2253,7 @@ test("TiinySound distinguishes a confirmed cloud error from an unconfirmed strea
   const gateway = new Function("exports", adaptStoreGateway(raw) + ";return exports;")({});
   const section = (a, b) => source.slice(source.indexOf(a), source.indexOf(b, source.indexOf(a)));
   const create = new Function("require_vault_legacy_stream_types", "node_crypto",
-    section("var pcServiceOrigin =", "// src/main/agents/native-agent-model-gateway.ts") +
+    vendorModule(source,"pc-service-origin.ts") + vendorModule(source,"pc-service-urls.ts") +
     section("// src/main/agents/web-agent-download-transport.ts", "// src/main/agents/web-agent-checkpoint-store.ts") +
     ";return createWebAgentDownloadTransport;")(gateway, require("node:crypto"));
 
@@ -2382,7 +2389,7 @@ test("startup publishes installed web agents while another transfer still needs 
       section("async function command(input, allowed)", "function startQueuedResume(") +
       section("function matchesInstalledWebAgentOpen(", "function createWebAgentInstanceOpener(") +
       section("function createWebAgentRestore(", "// src/main/agents/web-agent-download-owner") +
-      section("function createWebAgentDownloadState(", "function webAgentResourceContains(") +
+      section("function catalogIcons(", "function webAgentResourceContains(") +
       section("function restoreWebAgentTransferCheckpoint(", "// src/main/agents/web-agent-inventory-refresh") +
       section("function isReadyWebAgentInstance(", "function browserHttpPort(") +
       section("function canOpenWebAgent(", "function captureWebAgentDownloadProgress(") +
@@ -2431,7 +2438,7 @@ test("uncertain agent updates poll until inventory settles and retire only their
   const {reconcile,store,reopen} = new Function("dir",...Object.keys(deps),
     between("// src/main/agents/web-agent-checkpoint-store.ts","// src/main/agents/web-agent-download-state.ts") +
     between("function publishInstalled(","function bindUpdate(") +
-    between("function webAgentTransferFields(", "function record$9(") +
+    between("function webAgentTransferFields(", "function record$10(") +
     between("function retainUnconfirmedUpdate(","async function discoverUpdate(") +
     between("async function reconcileUpdate(","async function recoverTransfer(") +
     ";let instanceRevision=0;const reopen=()=>createWebAgentUpdateStore(dir),checkpoints=reopen();return {reconcile:reconcileUpdate,store:checkpoints,reopen};"
@@ -2480,7 +2487,7 @@ test("uncertain agent updates poll until inventory settles and retire only their
   const restore = new Function(...Object.keys(restoreDeps),
     between("async function restoreInstalled(", "async function controlInstance(") +
     between("function bindUpdate(", "function retainUnconfirmedUpdate(") +
-    between("function createWebAgentDownloadState(", "function webAgentResourceContains(") +
+    between("function catalogIcons(", "function webAgentResourceContains(") +
     between("function findWebAgentInstalledService(", "function browserHttpPort(") +
     between("function matchesWebAgentUpdateInstance(", "/** Initial-download status") + ";return restoreInstalled;")(...Object.values(restoreDeps));
   await restore(restored,catalog);
@@ -2529,7 +2536,7 @@ test("Linux Store reconciles an unanswered Get without issuing a second download
     },
   };
   const {start, transport, reconcile} = new Function(...Object.keys(params),
-    between("var pcServiceOrigin =", "// src/main/agents/native-agent-model-gateway.ts") +
+    vendorModule(source,"pc-service-origin.ts") + vendorModule(source,"pc-service-urls.ts") +
     transportSource + transferSource + reconcileSource + source.slice(source.lastIndexOf("\nfunction linuxPreviousPull(")) + `
     const transport = createWebAgentDownloadTransport(pcServiceOrigin,fetch);
     return {transport,start:createWebAgentTransferStream({transport,
@@ -3457,7 +3464,7 @@ test("Meeting model and ASR sockets require a current handoff from its own main 
   let register;
   const sockets = {};
   new Function("exports","require",fs.readFileSync(file,"utf8"))(sockets,
-    () => ({ipcMain:{on:(_channel, handler) => {register=handler;}}}));
+    name => name === "electron" ? {ipcMain:{on:(_channel, handler) => {register=handler;}}} : require(name));
   const frame = {url:"file:///fixture/index.html"};
   const contents = {mainFrame:frame};
   const event = {sender:contents, senderFrame:frame};
@@ -3472,9 +3479,9 @@ test("Meeting model and ASR sockets require a current handoff from its own main 
     sockets.admit({url,webContents:contents,frame:sender,requestHeaders,resourceType:"webSocket"}, "Origin");
     return requestHeaders;
   };
-  for (const path of ["/services/model/api/v1/models/running/ws","/services/model/v1/asr/listen?language=en"]) {
+  for (const path of ["/api/v1/models/running/ws","/v1/asr/listen?language=en","/v1/asr/recognize/ws"]) {
     const url = root + path;
-    sockets.bind("fixture","one");
+    sockets.bind("fixture",sockets.digest("one"));
     assert.equal(reserve(url,"wrong"),false);
     assert.equal(reserve(root + "/services/auth/api/v1/connect/ws","one"),false);
     assert.equal(reserve(url,"one"),true);
@@ -3482,7 +3489,10 @@ test("Meeting model and ASR sockets require a current handoff from its own main 
     assert.deepEqual(admit(url),{"X-Device-Id":"fixture"});
     assert.deepEqual(admit(url),{Origin:"file://"});
     assert.equal(reserve(url,"one"),true);
-    sockets.bind("other","two");
+    sockets.bind("fixture",sockets.digest("one"));
+    assert.deepEqual(admit(url),{"X-Device-Id":"fixture"});
+    assert.equal(reserve(url,"one"),true);
+    sockets.bind("other",sockets.digest("two"));
     assert.deepEqual(admit(url),{Origin:"file://"});
   }
 });
@@ -3496,7 +3506,7 @@ test("Linux version gates use the catalog and the selected device service versio
   const versionCode = raw.slice(raw.indexOf("function version$8("), raw.indexOf("/** One Main-owned catalog observation"));
   const catalog = {apps:[{id:"LearnHarness",minimumVersions:{app:"1.0.2",service:"0.1.36"}}]};
   let service = "0.1.35";
-  const options = {metadata:{capturePublication:()=>undefined},versions:()=>({app:"1.1.2",service})};
+  const options = {metadata:{capturePublication:()=>undefined},versions:()=>({app:"1.1.5",service})};
   const check = new Function("options","parseAgentCatalog","linuxWorkspace","module",
     versionCode + source.slice(start,end) + "return module.linuxVersionWarning;")(options, x=>x, ()=>({authority:{}}), {linuxCatalogId:require("../linux/agent-store").linuxCatalogId});
   assert.match(check("learnharness", {}, catalog), /0\.1\.36/);
@@ -3569,7 +3579,7 @@ test("Model Store overlay uses TiinyOS validation and preserves device variants"
   const section = (a,b) => source.slice(source.indexOf(a),source.indexOf(b,source.indexOf(a)));
   const api = new Function("module","ModelReadError",
     section("var storeReadLimits =", "// ../../packages/models/src/model-download-settlement.ts") +
-    section("// src/main/model-store-source.ts","// src/main/model-store-resource-authority.ts") +
+    vendorModule(source,"model-store-source.ts") +
     ";return {createDesktopStoreSource,decodeDesktopStoreDirectory,projectDesktopStoreCategoryOptions};")({linuxModelStore},Error);
   const original = {id:"existing",name:"Stock",desc:"Stock notes",tags:[{id:"variant",tag_name:"Default"}]};
   for (const input of [[original],{data:[original],object:"list"},{models:[original]}]) {

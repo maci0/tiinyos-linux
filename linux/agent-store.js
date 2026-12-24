@@ -1,4 +1,4 @@
-// Adapt the TiinyOS 1.1.2 desktop catalog component.
+// Adapt the TiinyOS 1.1.5 desktop catalog component.
 const fs = require("node:fs");
 const path = require("node:path");
 const {createHash} = require("node:crypto");
@@ -36,11 +36,16 @@ function adaptStoreArtwork(source, catalog) {
   }
   const assets = [...references].map(ref => [ref, catalogArtwork(ref)]).filter(([,asset]) => asset);
   // The image lease replaces the placeholder when the original is ready.
-  const render = '):a?(0,l.jsx)(`span`,{"aria-hidden":`true`,className:`agent-artwork-fallback`';
-  const open = 'disabled:!r,"aria-label":a.text(`openScreenshot`,{n:_+1})';
-  if (source.split(render).length !== 2 || source.split(open).length !== 2) throw Error("Unrecognized TiinyOS catalog artwork");
-  return source.replace(render, '):i&&linuxArtworkFiles.has(p)?(0,l.jsx)(`img`,{src:linuxArtworkFiles.get(p),alt:"",loading:"lazy",draggable:false}'+render)
-    .replace(open, open.replace('!r','!r&&!linuxArtworkFiles.has(e.screenshots[_])')) +
+  const render = '):a?(0,m.jsx)(`span`,{"aria-hidden":`true`,className:`agent-artwork-fallback`';
+  const open = 'disabled:!r,"aria-label":s.text(`openScreenshot`,{n:g+1})';
+  // Carousels only move to a slide that reports ready.
+  const states = [["if(!g||!r)return S(`failed`),", "if(!g||!r)return S(linuxArtworkFiles.has(g)?`ready`:`failed`),"],
+    ["t&&g!==t||S(`failed`)", "t&&g!==t||S(linuxArtworkFiles.has(g)?`ready`:`failed`)"]];
+  if (source.split(render).length !== 2 || source.split(open).length !== 2 ||
+      states.some(([before]) => source.split(before).length !== 2)) throw Error("Unrecognized TiinyOS catalog artwork");
+  for (const [before, after] of states) source = source.replace(before, after);
+  return source.replace(render, '):i&&linuxArtworkFiles.has(g)?(0,m.jsx)(`img`,{src:linuxArtworkFiles.get(g),alt:"",loading:"lazy",draggable:false}'+render)
+    .replace(open, open.replace('!r','!r&&!linuxArtworkFiles.has(e.screenshots[g])')) +
     "\nconst linuxArtworkFiles=new Map(" + JSON.stringify(assets) + ");";
 }
 
@@ -70,12 +75,11 @@ function linuxAdapterId(id) {
   return id.replaceAll(" ", "").replaceAll("-", "").toLowerCase();
 }
 
-function findStoreCard(cards, id, releases) {
-  const exact = cards.find(card => card.id === id);
-  if (exact) return exact;
+function findStoreCard(cards, id, releases, selectable = false) {
   const key = linuxAdapterId(id);
-  if (releases.some(release => linuxAdapterId(release.id) === key))
-    return cards.find(card => linuxAdapterId(card.id) === key);
+  const card = cards.find(card => card.id === id) ?? (releases.some(release => linuxAdapterId(release.id) === key) ?
+    cards.find(card => linuxAdapterId(card.id) === key) : undefined);
+  if (!selectable || !card?.comingSoon) return card;
 }
 
 function linuxStorePlatform(app, version) {
@@ -96,25 +100,13 @@ function linuxPromotions(slides) {
   });
 }
 
-function linuxPromotionPort(source) {
-  return {async acquire(reference, use, signal, ...options) {
-    const cached = linuxPromotionFiles.get(reference);
-    try {
-      const lease = await source?.acquire(reference, use, signal, ...options);
-      if (lease) return lease;
-    } catch (error) { if (!cached) throw error; }
-    if (cached && !signal.aborted) return {src:cached,release(){},updateVisibility(){}};
-  }};
-}
-
-// Run inside the shipped renderer so refreshed icons use its normal artwork cache.
 function LinuxStoreIcon({app, ...props}) {
-  if (!app.linuxIcon) return X.jsx(G, props);
+  if (!app.linuxIcon) return LinuxUI.jsx(LinuxUI.Artwork, props);
   const bundled = linuxArtwork(app);
   if (!props.reference || (linuxAdapterId(app.id) === "craftanything" &&
     (props.reference.endsWith("/735fede761bf4c6c776a9a772b1ef2982861e3e7cdbf45649191b695a5927559.png") ||
      props.reference.endsWith("/07220ca33032f512a0de7a6a04c6270ddb63242146191df35c18133034ed244e.png")))) return bundled;
-  return X.jsx(G, {...props, fallback:undefined, placeholder:bundled});
+  return LinuxUI.jsx(LinuxUI.Artwork, {...props, fallback:undefined, placeholder:bundled});
 }
 
 // In the renderer, prefer a live listing that supports Linux.
@@ -180,75 +172,72 @@ function mergeLinuxAgents(apps, visible, releases, inventory, downloads, nativeO
 function adaptStore(source, releases, promotions = []) {
   const bannerFiles = promotions.map(({image}) => [image,catalogArtwork(image)]).filter(([,file]) => file);
   const changes = [
-    ["function Se({promotions:e,icons:t,artwork:n,active:r,reducedMotion:i,surface:a,resolveTarget:o,openTarget:s}){let c=",
-      "function Se({promotions:slides,icons:t,artwork:source,active:r,reducedMotion:i,surface:a,resolveTarget:o,openTarget:s}){let n=Y.useMemo(()=>linuxPromotionPort(source),[source]),e=Y.useMemo(()=>linuxPromotions(slides),[slides]),c="],
-    ["P=N&&e[(N.index+O-1)%O]?.image,F=N&&e[(N.index+1)%O]?.image,I=a===`desktop`,", "I=a===`desktop`,"],
-    ["z=I&&O>1&&N,", `cachedBanner=r&&!R&&N?.index!==k&&linuxPromotionFiles.get(A),
-      visibleIndex=cachedBanner?k:N?.index,
-      P=e[(visibleIndex+O-1)%O]?.image,F=e[(visibleIndex+1)%O]?.image,
-      z=I&&O>1&&visibleIndex!==undefined,`],
-    ["H=xe(z?n:void 0,", "H=xe(M&&z?n:void 0,"],
-    ["s=a?.lease.src??(o?.port===n?o?.src:void 0),c=r?", "s=a?.lease.src??(o?.port===n?o?.src:void 0)??linuxPromotionFiles.get(t),c=r?"],
-    ["O<2||i||E?.request!==v)return;let e=I&&N?N.index:k", "O<2||i||E?.request!==v&&!cachedBanner)return;let e=I?(visibleIndex??k):k"],
-    ["[M,m,g,O,i,E,v,I,N,k]", "[M,m,g,O,i,E,v,I,visibleIndex,cachedBanner,k]"],
-    ["let re=I&&N&&o?.(e[N.index]?.link),ie=N&&(0,X.jsx)(`img`,{src:N.lease.src",
-      "let re=I&&visibleIndex!==undefined&&o?.(e[visibleIndex]?.link),ie=(N||cachedBanner)&&(0,X.jsx)(`img`,{src:cachedBanner||N.lease.src"],
-    ["function U(e){I&&N&&E?.request!==v||", "function U(e){if(!R&&linuxPromotionFiles.has(A)&&(N?.index!==k||E?.request!==v)){y(t=>({index:(t.index+O+e)%O}));return}I&&N&&E?.request!==v||"],
-    ["onSidebarBack:_}){let v=", "onSidebarBack:_}){const linuxDownloads=useLinuxDownloads(Y),linuxInventory=useLinuxInventory(Y,linuxDownloads);let v="],
-    ["installedBadge:o?.installedBadge", "installedBadge:app=>linuxInstalled(linuxInventory,app)?linuxInstalledBadge():o?.installedBadge?.(app)"],
-    ["V.find(e=>e.id===b.catalogId)", "findStoreCard(V,b.catalogId,linuxReleases)"],
-    ["let e=V.find(e=>e.id===p.catalogId&&!e.comingSoon);if(!e)return", "let e=findStoreCard(V,p.catalogId,linuxReleases);if(!e||e.comingSoon)return"],
-
-    ["y.catalog.apps.filter(e=>e.platforms.some(e=>e.name===`web`)||!B||B(e))",
-      "mergeLinuxAgents(y.catalog.apps,B,linuxReleases,linuxInventory,linuxDownloads,o?.nativeOffer)"],
-    ["mergeLinuxAgents(y.catalog.apps,B,linuxReleases,linuxInventory,linuxDownloads,o?.nativeOffer):[],[y.catalog,t,B]", "mergeLinuxAgents(y.catalog.apps,B,linuxReleases,linuxInventory,linuxDownloads,o?.nativeOffer):t===`desktop`&&!y.retired?mergeLinuxAgents([],B,linuxReleases,linuxInventory,linuxDownloads):[],[y.catalog,y.retired,t,B,linuxInventory,linuxDownloads,o?.nativeOffer]"],
-    ["nativeVisible:u,identityMeta:", `nativeVisible:u,nativeOffer:(app,version)=>{
-      const native=o(app);
+    // The Store shows a bundled banner until the published image is ready.
+    ["function wt(e){return Ct.get(e)}", "function wt(e){return Ct.get(e)??linuxPromotionFiles.get(e)}"],
+    ["version:C?.detailVersion?.(Y,Q),", "version:linuxDetailVersion(Y,Q,linuxInventory)??C?.detailVersion?.(Y,Q),"],
+    ["promotions:M.catalog.promotions", "promotions:linuxPromotions(M.catalog.promotions)"],
+    ["onSidebarBack:A}){let j=", `onSidebarBack:A}){
+      const linuxDownloads=useLinuxDownloads(G),linuxInventory=useLinuxInventory(G,linuxDownloads);
+      const vendorInstalled=C?.isInstalled,vendorBadge=C?.installedBadge;
+      const linuxOwned=G.useCallback(app=>linuxInstalled(linuxInventory,app)||!!vendorInstalled?.(app),[linuxInventory,vendorInstalled]);
+      const linuxBadge=G.useCallback(app=>linuxInstalled(linuxInventory,app)?LinuxUI.jsx(LinuxUI.InstalledBadge,{}):vendorBadge?.(app),[linuxInventory,vendorBadge]);
+      let j=`],
+    ["Ie=C?.isInstalled,", "Ie=linuxOwned,"],
+    ["installedBadge:C?.installedBadge", "installedBadge:linuxBadge"],
+    ["J.find(e=>e.id===N.catalogId&&!e.comingSoon)", "findStoreCard(J,N.catalogId,linuxReleases,true)"],
+    ["let e=J.find(e=>e.id===E.catalogId&&!e.comingSoon);", "let e=findStoreCard(J,E.catalogId,linuxReleases,true);"],
+    ["M.catalog.apps.filter(e=>e.platforms.some(e=>e.name===`web`)||!Fe||Fe(e)):[],[M.catalog,t,Fe]",
+      "mergeLinuxAgents(M.catalog.apps,Fe,linuxReleases,linuxInventory,linuxDownloads,C?.nativeOffer):t===`desktop`&&!M.retired?mergeLinuxAgents([],Fe,linuxReleases,linuxInventory,linuxDownloads):[],[M.catalog,M.retired,t,Fe,linuxInventory,linuxDownloads,C?.nativeOffer]"],
+    ["nativeVisible:d,detailVersion", `nativeVisible:d,nativeOffer:(app,version)=>{
+      const native=s(app);
       if(native?.availability!=="available" || native.version && native.version!==version)return false;
-      const task=me(t.state.snapshot.tasks,native.id);
+      const task=LinuxUI.nativeTask(t.state.snapshot.tasks,native.id);
       return native.canGet || native.canOpen || native.installed.status==="present" || nativeTransferActive(task);
-    },identityMeta:`],
-    ["(y.catalog||t===`web`)", "(y.catalog||V.length||t===`web`)"],
-    [",ve=y.catalog&&", ',partialStore=_e&&t==="desktop"&&V.length>0&&["unavailable","timeout","busy"].includes(y.issue),ve=y.catalog&&'],
-    [":_e?(0,X.jsxs)", ":_e&&!partialStore?(0,X.jsxs)"],
-    ["children:ve}):(0,X.jsx)(O,{})", `children:ve}):partialStore?q?null:X.jsxs("div",{
-      className:"agent-store-refresh agent-store-service-status",role:"status",children:[
-        W.text("serviceUnavailable"),X.jsx(s,{variant:"secondary",onClick:v.refresh,children:"Retry"})]}):(0,X.jsx)(O,{})`],
-    ["(0,X.jsx)(`span`,{children:W.text(`serviceHelp`)})", "(0,X.jsx)(`span`,{children:W.text(`serviceHelp`)}),t===`desktop`&&X.jsx(s,{variant:'secondary',onClick:v.refresh,children:'Retry'})"],
-    ["ref:F,hidden:q,inert:q,children:[y.catalog?", "ref:F,hidden:q,inert:q,children:[y.catalog||V.length?"],
+    },detailVersion`],
+    ["if(!M.catalog||Z||He.length===0)", "if(!J.length||Z||He.length===0)"],
+    ["Tt=!M.catalog&&M.issue&&M.issue!==`cancelled`,", 'Tt=!M.catalog&&M.issue&&M.issue!==`cancelled`,partialStore=Tt&&t==="desktop"&&J.length>0&&["unavailable","timeout","busy"].includes(M.issue),'],
+    [":Tt?(0,K.jsxs)", ":Tt&&!partialStore?(0,K.jsxs)"],
+    ["(0,K.jsx)(`span`,{children:W.text(`serviceHelp`)})]}):(0,K.jsxs)(K.Fragment,{children:[M.catalog?",
+      `(0,K.jsx)("span",{children:W.text("serviceHelp")}),t==="desktop"&&K.jsx(b,{variant:"secondary",onClick:j.refresh,children:"Retry"})]}):(0,K.jsxs)(K.Fragment,{children:[partialStore&&!Z&&K.jsxs("div",{
+        className:"agent-store-refresh agent-store-service-status",role:"status",children:[
+          W.text("serviceUnavailable"),K.jsx(b,{variant:"secondary",onClick:j.refresh,children:"Retry"})]}),M.catalog||J.length?`],
+    ["(M.catalog||t===`web`)&&(0,K.jsxs)", "(M.catalog||J.length||t===`web`)&&(0,K.jsxs)"],
+    ["hidden:Z,inert:Z,children:[M.catalog?(0,K.jsxs)", "hidden:Z,inert:Z,children:[M.catalog||J.length?(0,K.jsxs)"],
     // Device catalog refresh can take 30 seconds. Displayed cards remain usable.
-    ["y.pending&&y.catalog&&", "t!==`desktop`&&y.pending&&y.catalog&&"],
-    ["o?.community?.(H)", "(!H.linuxAgent||H.catalogBacked)&&o?.community?.(H)"],
-    ["catalogCount:e.catalogLikes,icon:o", "catalogCount:e.catalogLikes,local:!!e.linuxAgent,icon:o"],
-    ["catalogCount:H.catalogLikes,icon:n.detailHeart", "catalogCount:H.catalogLikes,local:!!H.linuxAgent,icon:n.detailHeart"],
-    ["function Ce({agentId:e,counts:t,catalogCount:n,icon:r,surface:i})", "function Ce({agentId:e,counts:t,catalogCount:n,local,icon:r,surface:i})"],
+    ["M.pending&&M.catalog&&", "t!==`desktop`&&M.pending&&M.catalog&&"],
+    ["C?.community?.(Y)", "(!Y.linuxAgent||Y.catalogBacked)&&C?.community?.(Y)"],
+    ["catalogCount:e.catalogLikes,icon:s", "catalogCount:e.catalogLikes,local:!!e.linuxAgent,icon:s"],
+    ["catalogCount:Y.catalogLikes,icon:p.detailHeart", "catalogCount:Y.catalogLikes,local:!!Y.linuxAgent,icon:p.detailHeart"],
+    ["function We({agentId:e,counts:t,catalogCount:n,icon:r,surface:i})", "function We({agentId:e,counts:t,catalogCount:n,local,icon:r,surface:i})"],
     ["if(s===void 0)return null;let c=", "if(s===void 0&&!local)return null;const label=s===void 0?'Tiiny has no published like count for this agent':undefined;let c="],
-    ["(0,X.jsxs)(`small`,{children:[c,s]}):(0,X.jsxs)(`span`,{children:[c,s]})", "(0,X.jsxs)(`small`,{title:label,'aria-label':label,children:[c,s??'—']}):(0,X.jsxs)(`span`,{title:label,'aria-label':label,children:[c,s??'—']})"],
-    ["o.actions?.(H)", "o.actions?.(H,linuxInventory,linuxDownloads.find(task=>task.linuxAgent===H.linuxAgent))"],
-    ["o.feedback?.(H)", "o.feedback?.(H,linuxInventory)"],
-    ["actions:t=>u(t)?o(t)?a?.actions?.(t):l(t)?d(t):e.actions?.(t):null",
-      "actions:(app,inventory,task)=>task?.phase==='paused'||task?.phase==='cancelling'||localActions(app,inventory)?linuxAction(app,inventory,task):u(app)?o(app)?linuxNativeActions(app,inventory,o(app),t.state,a?.actions?.(app)):l(app)?d(app):e.actions?.(app):null"],
-    ["feedback:t=>o(t)||l(t)||r(t)?", "feedback:(t,inventory)=>localActions(t,inventory)?(t.catalogBacked?i(t):null):o(t)||l(t)||r(t)?"],
-    ["function d(e){let r=n===null", "function localActions(app,inventory){return app.linuxAgent&&linuxOwnsActions(app,inventory,o(app),t?.state)}function d(e){let r=n===null"],
-    ["identityMeta:(t,n)=>{let r=(", 'identityMeta:(t,n)=>{let r=t.linuxDownloadBytes?Q(t.linuxDownloadBytes):t.linuxAgent&&!t.catalogOnly&&!t.nativeLinuxOffer?(Q(n?.downloadBytes)??"Source installer"):('],
-    ["(0,X.jsx)(ie,{app:H,surface:t,icons:n,artwork:P", "(!H.linuxAgent||H.screenshots.length>0)&&(0,X.jsx)(ie,{app:H,surface:t,icons:n,artwork:linuxPreviewPort(H,P)"],
-    ["initialIndex:U.index,artwork:P", "initialIndex:U.index,artwork:linuxPreviewPort(H,P)"],
-    ["(0,X.jsx)(G,{reference:e.icon??e.smallIcon,alternate:t===", "(0,X.jsx)(LinuxStoreIcon,{app:e,reference:e.icon??e.smallIcon,alternate:t==="],
-    ["(0,X.jsx)(G,{reference:H.icon??H.smallIcon", "(0,X.jsx)(LinuxStoreIcon,{app:H,reference:H.icon??H.smallIcon"],
-    ["(e.icon??e.smallIcon)&&(0,X.jsx)(G,{reference:e.icon??e.smallIcon", "(e.linuxIcon||e.icon||e.smallIcon)&&(0,X.jsx)(LinuxStoreIcon,{app:e,reference:e.icon??e.smallIcon"],
-    ["(0,X.jsx)(G,{reference:a??i,use:`icon`,port:n,active:r,placeholder:o})",
-      "e.linuxIcon&&!a?(0,X.jsx)(LinuxStoreIcon,{app:e,reference:i,use:`icon`,port:n,active:r}):(0,X.jsx)(G,{reference:a??i,use:`icon`,port:e.linuxAgent&&a?.startsWith('/assets/tiiny-linux-')?bundledPreviews:n,active:r,placeholder:e.linuxIcon?linuxArtwork(e):o})"],
+    ["(0,K.jsxs)(`small`,{children:[c,s]}):(0,K.jsxs)(`span`,{children:[c,s]})", "(0,K.jsxs)(`small`,{title:label,'aria-label':label,children:[c,s??'—']}):(0,K.jsxs)(`span`,{title:label,'aria-label':label,children:[c,s??'—']})"],
+    ["C.actions?.(Y)", "C.actions?.(Y,linuxInventory,linuxDownloads.find(task=>task.linuxAgent===Y.linuxAgent))"],
+    ["C.feedback?.(Y)", "C.feedback?.(Y,linuxInventory)"],
+    ["actions:t=>d(t)?s(t)?a?.actions?.(t):c(t)?f(t):e.actions?.(t):null",
+      "actions:(app,inventory,task)=>task?.phase==='paused'||task?.phase==='cancelling'||localActions(app,inventory)?linuxAction(app,inventory,task):d(app)?s(app)?linuxNativeActions(app,inventory,s(app),t.state,a?.actions?.(app)):c(app)?f(app):e.actions?.(app):null"],
+    ["feedback:t=>s(t)||c(t)||r(t)?", "feedback:(t,inventory)=>localActions(t,inventory)?(t.catalogBacked?i(t):null):s(t)||c(t)||r(t)?"],
+    ["function f(e){let r=n===null", "function localActions(app,inventory){return app.linuxAgent&&linuxOwnsActions(app,inventory,s(app),t?.state)}function f(e){let r=n===null"],
+    ["identityMeta:(t,n)=>{let r=(", 'identityMeta:(t,n)=>{let r=t.linuxDownloadBytes?LinuxUI.formatBytes(t.linuxDownloadBytes):t.linuxAgent&&!t.catalogOnly&&!t.nativeLinuxOffer?(LinuxUI.formatBytes(n?.downloadBytes)??"Source installer"):('],
+    ["(0,K.jsx)(s,{app:Y,surface:t,icons:p,artwork:Te", "(!Y.linuxAgent||Y.screenshots.length>0)&&(0,K.jsx)(s,{app:Y,surface:t,icons:p,artwork:linuxPreviewPort(Y,Te)"],
+    ["initialIndex:fe.current,artwork:Te", "initialIndex:fe.current,artwork:linuxPreviewPort(Y,Te)"],
+    ["(0,K.jsx)(h,{reference:t===`desktop`?", "(0,K.jsx)(LinuxStoreIcon,{app:e,reference:t===`desktop`?"],
+    ["(0,K.jsx)(h,{reference:Y.icon??Y.smallIcon", "(0,K.jsx)(LinuxStoreIcon,{app:Y,reference:Y.icon??Y.smallIcon"],
+    ["(e.icon??e.smallIcon)&&(0,K.jsx)(h,{reference:e.icon??e.smallIcon", "(e.linuxIcon||e.icon||e.smallIcon)&&(0,K.jsx)(LinuxStoreIcon,{app:e,reference:e.icon??e.smallIcon"],
+    ["(0,K.jsx)(h,{reference:c??s,use:`icon`,port:i,active:a,placeholder:l})",
+      "e.linuxIcon&&!c?(0,K.jsx)(LinuxStoreIcon,{app:e,reference:s,use:`icon`,port:i,active:a}):(0,K.jsx)(h,{reference:c??s,use:`icon`,port:e.linuxAgent&&c?.startsWith('/assets/tiiny-linux-')?bundledPreviews:i,active:a,placeholder:e.linuxIcon?linuxArtwork(e):l})"],
   ];
   for (const [before, after] of changes) {
     if (source.split(before).length !== 2) throw Error("Unrecognized TiinyOS Agent Store component");
     source = source.replace(before, () => after);
   }
-  return source + "\n" + useLinuxDownloads.toString() + "\n" + useLinuxInventory.toString() + "\n" + linuxInstalled.toString() + "\n" + linuxAction.toString() + "\n" + linuxOwnsActions.toString() + "\n" + linuxNativeActions.toString() + "\n" + nativeTransferActive.toString() + "\n" + nativeActionBusy.toString() +
-    "\nfunction linuxInstalledBadge(){return X.jsx(pe,{})}" + "\n" + linuxAdapterId.toString() + "\n" + findStoreCard.toString() + "\n" + linuxStorePlatform.toString() + "\n" + mergeLinuxAgents.toString() +
-    "\n" + LinuxStoreIcon.toString() + "\nfunction linuxArtwork(app){return X.jsx('span',{className:'agent-artwork',children:X.jsx('img',{src:app.linuxIcon,alt:'',draggable:false})})}" +
+  return source + "\n" + useLinuxDownloads.toString() + "\n" + useLinuxInventory.toString() + "\n" + linuxInstalled.toString() + "\n" + linuxDetailVersion.toString() + "\n" + linuxAction.toString() + "\n" + linuxOwnsActions.toString() + "\n" + linuxNativeActions.toString() + "\n" + nativeTransferActive.toString() + "\n" + nativeActionBusy.toString() +
+    // The helpers below use these names. The right side holds this release's minified bindings.
+    "\nconst LinuxUI={jsx:K.jsx,jsxs:K.jsxs,Fragment:K.Fragment,Button:b,IconButton:se,TransferControl:V,RemoveHelp:Le,InstalledBadge:Me,Artwork:h,text:H,nativeTask:Ne,formatBytes:Pe};" +
+    "\n" + linuxAdapterId.toString() + "\n" + findStoreCard.toString() + "\n" + linuxStorePlatform.toString() + "\n" + mergeLinuxAgents.toString() +
+    "\n" + LinuxStoreIcon.toString() + "\nfunction linuxArtwork(app){return LinuxUI.jsx('span',{className:'agent-artwork',children:LinuxUI.jsx('img',{src:app.linuxIcon,alt:'',draggable:false})})}" +
     "\nconst bundledPreviews={resume(){},async acquire(src,use,signal){if(!signal.aborted&&/^\\/assets\\/tiiny-linux-[a-z0-9-]+\\.webp$/.test(src))return {src,release(){},updateVisibility(){}}}};" +
     "\nfunction linuxPreviewPort(app,standard){return app.linuxAgent&&app.screenshots[0]?.startsWith('/assets/tiiny-linux-')?bundledPreviews:standard}" +
-    "\n" + linuxPromotions.toString() + "\n" + linuxPromotionPort.toString() +
+    "\n" + linuxPromotions.toString() +
     "\nconst linuxPromotionFiles=new Map(" + JSON.stringify(bannerFiles) + ");\nconst linuxReleases=" + JSON.stringify(releases) + ";";
 }
 
@@ -400,29 +389,30 @@ function linuxStalePull(task, status, rows, found) {
 // The controller owns the current scope, visibility and abort signal for both reads.
 function adaptCatalogController(source) {
   const changes = [
-    ["function g(i){if(!m()||!c||o)return;", `let readingFresh=false,displayPending=false,displayRead=0;
+    ["function p(t){if(!d()||!a||r)return;", `let readingFresh=false,displayPending=false,displayRead=0;
       function refreshDisplay(){
-        if(!m()) return;
-        if(!c || o && !readingFresh){ displayPending=true; return; }
+        if(!d()) return;
+        if(!a || r && !readingFresh){ displayPending=true; return; }
         displayPending=false;
-        if(!o){ g(false,true); return; }
-        const flight=o, read=++displayRead;
-        r.read(false,flight.signal).then(result=>{
-          if(o!==flight || flight.signal.aborted || !m() || !c) return;
-          if(!result.ok){ if(t(result.error)) p(); return; }
+        if(!r){ p(false,true); return; }
+        const flight=r, read=++displayRead;
+        e.read(false,flight.signal).then(result=>{
+          if(r!==flight || flight.signal.aborted || !d() || !a) return;
+          if(!result.ok){ if(he(result.error)) u(); return; }
           if(read!==displayRead) return;
-          const catalog=e(a.catalog,result.value);
-          if(catalog!==a.catalog) h({...a,catalog});
+          const catalog=me(n.catalog,result.value);
+          if(catalog!==n.catalog) f({...n,catalog});
         },()=>{});
       }
-      function g(i,displayOnly=false){if(!m()||!c||o)return;readingFresh=i;`],
-    ["r.read(i,s.signal).then(l,()=>l(n(`unavailable`)))", "r.read(i,s.signal).then(l,()=>l(n(`unavailable`))),i&&displayPending&&refreshDisplay()"],
-    ["!i&&n.refresh&&g(!0)", "!i&&!displayOnly&&n.refresh&&g(!0),displayPending&&refreshDisplay()"],
-    [":h({...a,pending:!1,issue:n.error})", `:displayPending?(displayPending=false,g(false,displayOnly)):h({...a,pending:!1,issue:n.error})`],
-    ["start(){l||(l=!0,g(!1))}", "start(){l||(l=!0,r.subscribeVisibility&&window.addEventListener('tiiny-linux:catalog-changed',refreshDisplay),g(!1))}"],
-    ["function p(){if(s)return;s=!0;", "function p(){if(s)return;s=!0;if(l&&r.subscribeVisibility)window.removeEventListener('tiiny-linux:catalog-changed',refreshDisplay);"],
-    ["else if(l&&(!a.catalog||u||a.issue)){let e=!!a.catalog;u=!1,g(e)}",
-     "else if(l&&(!a.catalog||u||a.issue)){let e=!!a.catalog;u=!1,g(e)}else if(l&&displayPending)refreshDisplay()"],
+      function p(t,displayOnly=false){if(!d()||!a||r)return;readingFresh=t;`],
+    ["e.read(t,i.signal).then(o,()=>o(K(`unavailable`)))", "e.read(t,i.signal).then(o,()=>o(K(`unavailable`))),t&&displayPending&&refreshDisplay()"],
+    ["!t&&e.refresh&&p(!0)", "!t&&!displayOnly&&e.refresh&&p(!0),displayPending&&refreshDisplay()"],
+    [":f({...n,pending:!1,issue:e.error})", `:displayPending?(displayPending=false,p(false,displayOnly)):f({...n,pending:!1,issue:e.error})`],
+    ["start(){o||(o=!0,p(!1))}", "start(){o||(o=!0,e.subscribeVisibility&&window.addEventListener('tiiny-linux:catalog-changed',refreshDisplay),p(!1))}"],
+    ["function u(e){if(i)return;i=!0;", "function u(issue){if(i)return;i=!0;if(o&&e.subscribeVisibility)window.removeEventListener('tiiny-linux:catalog-changed',refreshDisplay);"],
+    ["retired:!0,issue:e})", "retired:!0,issue})"],
+    ["else if(o&&(!n.catalog||s||n.issue)){let e=!!n.catalog;s=!1,p(e)}",
+     "else if(o&&(!n.catalog||s||n.issue)){let e=!!n.catalog;s=!1,p(e)}else if(o&&displayPending)refreshDisplay()"],
   ];
   for (const [before, after] of changes) {
     if (source.split(before).length !== 2) throw Error("Unrecognized TiinyOS catalog controller");
@@ -463,7 +453,7 @@ function adaptCatalogDisplay(source, catalogPath) {
     ["catalogCache = cached;", "catalogCache = {...cached, catalog}; if (!flight.linuxCatalogSource) lastLiveCatalog = result.value;"],
     ["function clearDisplay() {", "function clearDisplay() { lastLiveCatalog = displayFallback = undefined;"],
     ["captureNativePublication() {", "matchesLinuxHistory(matches) { return !lastLiveCatalog || matches(lastLiveCatalog); },\n\t\tcaptureNativePublication() {"],
-    ["if (!current(episode)) retire();\n\t\t\t\t\telse notifyMetadata();", `if (!current(episode)) retire();
+    ["if (!current(episode)) retire();\n\t\t\t\t\telse {\n\t\t\t\t\t\twarmCatalog(episode);\n\t\t\t\t\t\tnotifyMetadata();\n\t\t\t\t\t}", `if (!current(episode)) retire();
         else {
           const original = episode;
           if (original.displayScope) {
@@ -539,7 +529,7 @@ function prepareStorePreload(asar, main) {
   return main.replace(scope, () => scope.replace("preload: ", 'preload: role === "workspace" ? ' + JSON.stringify(dest) + ' : '));
 }
 function adaptStoreGateway(source) {
-  const limit = "webWorkspacePicker || webChatAttachment || webXValidate ? 12e4 : ";
+  const limit = "webWorkspacePicker || webChatAttachment || imageUpload || webXValidate || webMcpInspect ? 12e4 : ";
   if (source.split(limit).length !== 2) throw Error("Unrecognized TiinyOS gateway operation timeout");
   source = source.replace(limit, limit +
     `record.path === "/api/services/apps/metadata" && record.kind === "bytes" && record.method === "GET" ? ${catalogTimeout} : `);
@@ -572,8 +562,8 @@ function adaptStoreGateway(source) {
 function adaptWebDownloads(source) {
   const changes = [
     ['restoreWebAgentTransferCheckpoint(active, task, found);', 'if (found?.status === "updating") task.view.updating = true;\n\t\t\t\t\trestoreWebAgentTransferCheckpoint(active, task, found);'],
-    ['await active.installedRead?.settled;\n\t\t\tif (!current()) return desktopFailure("cancelled");\n\t\t\tif (openingDownload)',
-     'if (action !== "open" || openingDownload) await active.installedRead?.settled;\n\t\t\tif (!current()) return desktopFailure("cancelled");\n\t\t\tif (openingDownload)'],
+    ['await active.installedRead?.settled;\n\t\t\tif (!current()) return require_vault_legacy_stream_types.desktopFailure("cancelled");\n\t\t\tif (openingDownload)',
+     'if (action !== "open" || openingDownload) await active.installedRead?.settled;\n\t\t\tif (!current()) return require_vault_legacy_stream_types.desktopFailure("cancelled");\n\t\t\tif (openingDownload)'],
     ['for (const task of recovering) {\n\t\t\tif (!current()) return;\n\t\t\tif (task.pending || task.read || task.stream) continue;',
      `void recoverSavedTransfers();
       async function recoverSavedTransfers() {
@@ -622,16 +612,16 @@ function adaptWebDownloads(source) {
         if (previouslyListed) observePrevious();
         const catalog = await options.readCatalog(active.controller.signal, true, current);`],
     ['if (current() && !catalog.ok && agentCatalogAccessLost(catalog.error)) deny(active, catalog.error);\n\t\t\t\tconst app = catalog.ok &&',
-      `if (!current()) return desktopFailure("cancelled");
+      `if (!current()) return require_vault_legacy_stream_types.desktopFailure("cancelled");
         if (!catalog.ok) {
-          if (agentCatalogAccessLost(catalog.error)) { deny(active, catalog.error); return desktopFailure("not-allowed"); }
-          return desktopFailure(catalog.error === "cancelled" ? "cancelled" : "service-unavailable");
+          if (agentCatalogAccessLost(catalog.error)) { deny(active, catalog.error); return require_vault_legacy_stream_types.desktopFailure("not-allowed"); }
+          return require_vault_legacy_stream_types.desktopFailure(catalog.error === "cancelled" ? "cancelled" : "service-unavailable");
         }
         const app =`],
-    ['if (!app || !current()) return desktopFailure("not-allowed");\n\t\t\t\ttask = createWebAgentDownloadState',
-      'if (!app) return desktopFailure("not-found");\n\t\t\t\ttask = createWebAgentDownloadState'],
-    ['if (!services || !current()) return desktopFailure("unavailable");\n\t\t\t\tif (atWebAgentDownloadLimit(active))',
-     'if (!current()) return desktopFailure(active.inventoryDenied && observeSession() === active ? "not-allowed" : "cancelled");\n        if (!services) return desktopFailure("unavailable");\n        if (atWebAgentDownloadLimit(active))'],
+    ['if (!app || !current()) return require_vault_legacy_stream_types.desktopFailure("not-allowed");\n\t\t\t\ttask = createWebAgentDownloadState',
+      'if (!app) return require_vault_legacy_stream_types.desktopFailure("not-found");\n\t\t\t\ttask = createWebAgentDownloadState'],
+    ['if (!services || !current()) return require_vault_legacy_stream_types.desktopFailure("unavailable");\n\t\t\t\tif (atWebAgentDownloadLimit(active))',
+     'if (!current()) return require_vault_legacy_stream_types.desktopFailure(active.inventoryDenied && observeSession() === active ? "not-allowed" : "cancelled");\n        if (!services) return require_vault_legacy_stream_types.desktopFailure("unavailable");\n        if (atWebAgentDownloadLimit(active))'],
     ['task = createWebAgentDownloadState(app, appId, "latest");',
       'if (!previouslyListed) observePrevious();\n        task = createWebAgentDownloadState(app, appId, "latest");'],
     ['} else start(active, task, current);\n\t\t\t\treturn {', `} else {
@@ -645,12 +635,12 @@ function adaptWebDownloads(source) {
       'idleTimeoutMs: pcServiceOrigin && action === "get" && !updateId ? 45e3 : 3e4,\n\t\t\t\tmaxFrameUnits: 16384,'],
     ['serviceUrl("agent-services", path, "http", options.pcServiceOrigin) : url;',
       'guardedServiceUrl("agent-services", path, options.pcServiceOrigin) : url;'],
-    ['serviceUrl("agent-services", path, "http", options.pcServiceOrigin) : origin$2 + path;',
-      'guardedServiceUrl("agent-services", path, options.pcServiceOrigin) : origin$2 + path;'],
+    ['serviceUrl("agent-services", path, "http", options.pcServiceOrigin) : origin$1 + path;',
+      'guardedServiceUrl("agent-services", path, options.pcServiceOrigin) : origin$1 + path;'],
     ['headers.set("Authorization", "Bearer " + authority.key);\n\t\t\t\treturn (options.fetch ?? fetch)(endpoint,',
       'headers.set("Authorization", "Bearer " + authority.key);\n\t\t\t\tif (options.pcServiceOrigin) headers.set("X-Device-Id", authority.id);\n\t\t\t\treturn (options.fetch ?? fetch)(endpoint,'],
-    ['serviceUrl("agent-services", operation.path, "http", pcServiceOrigin) : url;',
-      'guardedServiceUrl("agent-services", operation.path, pcServiceOrigin) : url;'],
+    ['serviceUrl("agent-services", requestPath, "http", pcServiceOrigin) : url;',
+      'guardedServiceUrl("agent-services", requestPath, pcServiceOrigin) : url;'],
     ['headers.set("Authorization", "Bearer " + authority.key);\n\t\t\t\treturn requestImpl(endpoint,',
       'headers.set("Authorization", "Bearer " + authority.key);\n\t\t\t\tif (pcServiceOrigin) headers.set("X-Device-Id", authority.id);\n\t\t\t\treturn requestImpl(endpoint,'],
     ['const pauseWon = outcome === "resume-conflict" || outcome === "paused";',
@@ -711,16 +701,16 @@ function adaptWebDownloads(source) {
      'function matchesWebAgentUpdateInstance(checkpoint, instance, allowCompleted = false) {'],
     ['instance.cloudVersion === checkpoint.previousVersion && (checkpoint.installedAt',
      '(instance.cloudVersion === checkpoint.previousVersion || instance.cloudVersion === checkpoint.targetVersion && (["downloading","installing","paused","starting","updating"].includes(instance.status) || allowCompleted && isReadyWebAgentInstance(instance))) && (checkpoint.installedAt'],
-    ['const id = task.checkpoint?.serviceId, previous = task.previousView, version = task.view.version;',
-     'const checkpoint = task.checkpoint, id = checkpoint.serviceId, previous = task.previousView, version = task.view.version;'],
-    ['if (!completed && task.checkpoint && !matchesWebAgentUpdateInstance(task.checkpoint, instance))',
+    ['if (!completed && !matchesWebAgentUpdateInstance(checkpoint, instance))',
      'if (!matchesWebAgentUpdateInstance(checkpoint, instance, true))'],
     ['if (!current() || retained?.serviceId !== id) break;',
      'if (!current() || !matchesWebAgentUpdateInstance(checkpoint, retained, true)) break;'],
-    ['const createdAt = task.checkpoint?.targetVersion === instance.cloudVersion',
-     'const rolledBack = task.checkpoint && task.checkpoint.previousVersion === instance.cloudVersion && matchesWebAgentUpdateInstance(task.checkpoint, instance);\n\t\tconst previous = task.previousView;\n\t\tconst createdAt = task.checkpoint?.targetVersion === instance.cloudVersion'],
-    ['installedAt: instance.installedAt,\n\t\t\tcreatedAt,\n\t\t\tdownloadedBytes: totalBytes,\n\t\t\ttotalBytes,',
-     'installedAt: instance.installedAt,\n\t\t\tcreatedAt: rolledBack ? previous?.createdAt : createdAt,\n\t\t\tdownloadedBytes: rolledBack ? previous?.downloadedBytes : totalBytes,\n\t\t\ttotalBytes: rolledBack ? previous?.totalBytes : totalBytes,'],
+    ['const createdAt = cancelledUpdate ? cancelledUpdate.previous.createdAt : task.checkpoint?.targetVersion === instance.cloudVersion',
+     'const rolledBack = !cancelledUpdate && task.checkpoint && task.checkpoint.previousVersion === instance.cloudVersion && matchesWebAgentUpdateInstance(task.checkpoint, instance);\n\t\tconst previous = task.previousView;\n\t\tconst createdAt = cancelledUpdate ? cancelledUpdate.previous.createdAt : task.checkpoint?.targetVersion === instance.cloudVersion'],
+    ['installedAt: instance.installedAt,\n\t\t\tcreatedAt,',
+     'installedAt: instance.installedAt,\n\t\t\tcreatedAt: rolledBack ? previous?.createdAt : createdAt,'],
+    ['downloadedBytes: cancelledUpdate ? cancelledUpdate.previous.downloadedBytes : totalBytes,\n\t\t\ttotalBytes,',
+     'downloadedBytes: cancelledUpdate ? cancelledUpdate.previous.downloadedBytes : rolledBack ? previous?.downloadedBytes : totalBytes,\n\t\t\ttotalBytes: rolledBack ? previous?.totalBytes : totalBytes,'],
     ['const current = () => !read.signal.aborted && task.controlRevision === controlRevision;',
       'const current = () => !read.signal.aborted && task.controlRevision === controlRevision && active.tasks.get(task.view.catalogId) === task;'],
     ['const resumeStream = task.resumeStream;', 'const resumeStream = task.resumeStream;\n        let unconfirmedStatus;'],
@@ -786,7 +776,7 @@ function adaptWebDownloads(source) {
     ['receivedFrame = true;', ''],
     ['const transfer = progress(row, true);', `const transfer = progress(row, true);
             if (!transfer && frame.type === "progress") {
-              const rows = [row, record$9(row.data)].filter(Boolean);
+              const rows = [row, record$10(row.data)].filter(Boolean);
               if (rows.some(hasTransferPercent)) return;
               if (rows.some(item => typeof item.phase === "string" && item.phase.length > 0 ||
                   ["downloaded_bytes","total_bytes","pull_downloaded_bytes","pull_total_bytes"].some(key => count$1(item[key]) !== void 0)))
@@ -833,7 +823,7 @@ function adaptWebDownloads(source) {
         options.publish(snapshot(active));
         return false;
       case "failed":`],
-    ['version: row.requested_version ?? void 0,', 'version: row.requested_version ?? void 0, updatedAt: typeof row.updated_at === "string" ? row.updated_at : undefined,'],
+    ['version: version ?? void 0,\n\t\t\t\t\t\tphase: transfer.phase', 'version: version ?? void 0,\n\t\t\t\t\t\tphase: transfer.phase, updatedAt: typeof row.updated_at === "string" ? row.updated_at : undefined'],
     ['if (task.stream && !status.version) return true;',
       `if (linuxStalePull(task, status, rows, found)) {
             transfers.forget(active, task);
@@ -895,7 +885,7 @@ function getReleases(packagedApps = []) {
         "modelTypes", "modelTypesOmitted", "recommendedModels", "minimumVersions", "comingSoon",
       ].filter(field => published[field] !== undefined).map(field => [field, published[field]]))},
       modelTypes: current?.modelTypes ?? ["Text Generation"],
-      description: current?.description || description, screenshots:(current?.previews || []).map(file => "/assets/tiiny-linux-" + file + ".webp"), tags: current ? [current.type] : [],
+      description: current?.description || description, screenshots:(current?.previews || []).map(file => "/assets/tiiny-linux-" + file + ".webp"), categories: current ? [current.type] : [], tags: [],
       linuxIcon,
       platforms: [{name:"linux-x86-64", kind:isTerminalAgent(key) ? "cli" : "desktop", version, authors:[author], ...current?.platform}]};
   });
@@ -903,6 +893,13 @@ function getReleases(packagedApps = []) {
 
 function linuxInstalled(inventory, app) {
   return !!app.linuxAgent && inventory?.some(entry => (!entry.installing || entry.canUninstall) && !entry.incompleteRemoval && linuxAdapterId(entry.catalogId) === linuxAdapterId(app.id));
+}
+
+// Launcher releases match the card's version unless an update or rollback is pending.
+function linuxDetailVersion(app, platform, inventory) {
+  const row = inventory?.find(entry => linuxAdapterId(entry.catalogId) === linuxAdapterId(app.id));
+  if (app.nativeLinuxOffer || !platform?.version || !row?.canUninstall || row.updateAvailable || !linuxInstalled(inventory, app)) return;
+  return {installed:platform.version};
 }
 
 function nativeTransferActive(task) {
@@ -918,7 +915,7 @@ function linuxOwnsActions(app, inventory, native, state) {
   if (!native) return true;
   const local = inventory?.find(entry => linuxAdapterId(entry.catalogId) === linuxAdapterId(app.id));
   if (local?.installing || local?.removing || local?.opening) return true;
-  const task = me(state.snapshot.tasks, native.id);
+  const task = LinuxUI.nativeTask(state.snapshot.tasks, native.id);
   if (nativeActionBusy(native, state, task) || native.canOpen || native.installed.status === "present") return false;
   if (local) return !(app.nativeLinuxOffer && native.canGet);
   if (native.canGet) return false;
@@ -926,64 +923,64 @@ function linuxOwnsActions(app, inventory, native, state) {
 }
 
 function linuxNativeActions(app, inventory, native, state, actions) {
-  if (!linuxInstalled(inventory, app) || nativeActionBusy(native, state, me(state.snapshot.tasks, native.id))) return actions;
+  if (!linuxInstalled(inventory, app) || nativeActionBusy(native, state, LinuxUI.nativeTask(state.snapshot.tasks, native.id))) return actions;
   if (app.nativeLinuxOffer && native.canGet && !native.canOpen && native.installed.status !== "present")
-    return X.jsxs(X.Fragment, {children:[actions, linuxAction(app, inventory, undefined, true)]});
+    return LinuxUI.jsxs(LinuxUI.Fragment, {children:[actions, linuxAction(app, inventory, undefined, true)]});
   if (!inventory.some(row => row.canUninstall && linuxAdapterId(row.catalogId) === linuxAdapterId(app.id))) return actions;
-  return X.jsxs(X.Fragment, {children:[actions, X.jsx(s, {variant:"secondary", "data-action":"uninstall",
+  return LinuxUI.jsxs(LinuxUI.Fragment, {children:[actions, LinuxUI.jsx(LinuxUI.Button, {variant:"secondary", "data-action":"uninstall",
     "data-linux-agent":app.linuxAgent, children:"Uninstall launcher copy"})]});
 }
 
 // These components run inside the vendor renderer with its React and button imports.
 function linuxAction(app, inventory, task, launcherCopy = false) {
   if (inventory === null) {
-    return X.jsxs("div", {className:"web-agent-operation native-agent-operation", children:[
-      X.jsx(s, {variant:"secondary", className:"native-agent-get", onClick:() => window.dispatchEvent(new Event("tiiny-linux-inventory-changed")), children:"Retry"}),
-      X.jsx("p", {className:"native-agent-download-failure", role:"status", children:"Couldn’t check installation."}),
+    return LinuxUI.jsxs("div", {className:"web-agent-operation native-agent-operation", children:[
+      LinuxUI.jsx(LinuxUI.Button, {variant:"secondary", className:"native-agent-get", onClick:() => window.dispatchEvent(new Event("tiiny-linux-inventory-changed")), children:"Retry"}),
+      LinuxUI.jsx("p", {className:"native-agent-download-failure", role:"status", children:"Couldn’t check installation."}),
     ]});
   }
   const entry = inventory?.find(entry => linuxAdapterId(entry.catalogId) === linuxAdapterId(app.id));
   const installed = linuxInstalled(inventory, app);
   const busy = entry?.installing || entry?.removing || entry?.opening;
   if (task?.phase === "cancelling" && !busy)
-    return X.jsx(s, {variant:"secondary",disabled:true,"aria-busy":true,children:task.status});
+    return LinuxUI.jsx(LinuxUI.Button, {variant:"secondary",disabled:true,"aria-busy":true,children:task.status});
   if (entry?.incompleteRemoval) {
-    if (!entry.canUninstall) return X.jsx("p", {className:"native-agent-download-failure", role:"status",
+    if (!entry.canUninstall) return LinuxUI.jsx("p", {className:"native-agent-download-failure", role:"status",
       children:"Uninstall paused. The installation files or configured data paths have changed."});
-    return X.jsx(s, {variant:"secondary", disabled:busy, "data-linux-agent":app.linuxAgent,
+    return LinuxUI.jsx(LinuxUI.Button, {variant:"secondary", disabled:busy, "data-linux-agent":app.linuxAgent,
       "data-action":"uninstall", children:entry.removing ? "Uninstalling…" : "Finish uninstall"});
   }
   const failure = !busy && task?.phase === "failed" && (!installed || entry?.updateAvailable) && task.status;
-  const open = X.jsx(s, { variant: "secondary", className: "native-agent-get", disabled: !inventory || busy, "aria-busy": busy || undefined,
+  const open = LinuxUI.jsx(LinuxUI.Button, { variant: "secondary", className: "native-agent-get", disabled: !inventory || busy, "aria-busy": busy || undefined,
     style: entry?.installing || launcherCopy ? {width:"auto", minWidth:80} : undefined,
     "data-linux-agent": app.linuxAgent, "data-action": installed ? "run" : "install",
     children: entry?.opening ? "Opening…" : entry?.installing ? entry.progress || "Installing…" : installed ? (launcherCopy ? "Open launcher copy" : "Open") : failure ? "Retry" : "Get" });
-  const uninstall = installed && entry.canUninstall && X.jsx(s, {variant:"secondary", disabled:busy,
+  const uninstall = installed && entry.canUninstall && LinuxUI.jsx(LinuxUI.Button, {variant:"secondary", disabled:busy,
     "data-linux-agent":app.linuxAgent, "data-action":"uninstall", children:entry.removing ? "Uninstalling…" : launcherCopy ? "Uninstall launcher copy" : "Uninstall"});
   const transferId = task?.canResume ? task.id : entry?.downloadId;
   if (task?.id === transferId && transferId && (task.canPause || task.canResume)) {
     const binding = {"data-linux-agent":app.linuxAgent,"data-linux-download-id":transferId};
     const blocked = !!(task.canResume && (entry?.opening || entry?.removing));
-    return X.jsxs("div", {className:"web-agent-download",children:[
+    return LinuxUI.jsxs("div", {className:"web-agent-download",children:[
       task.canResume && installed && open,
-      X.jsx("span", {...binding,"data-linux-control":task.canResume ? "resume" : "pause",
-        children:X.jsx(j,{task,controller:{control(){}},size:32,pending:blocked})}),
-      (task.progress === undefined || task.canResume && task.status !== "Paused") && X.jsx("span",{role:"status",children:task.status}),
-      X.jsx("span", {...binding,"data-linux-control":"cancel",children:X.jsx(N,{kind:"stop",label:A.text("cancel"),disabled:blocked})}),
+      LinuxUI.jsx("span", {...binding,"data-linux-control":task.canResume ? "resume" : "pause",
+        children:LinuxUI.jsx(LinuxUI.TransferControl,{task,controller:{control(){}},size:32,pending:blocked})}),
+      (task.progress === undefined || task.canResume && task.status !== "Paused") && LinuxUI.jsx("span",{role:"status",children:task.status}),
+      LinuxUI.jsx("span", {...binding,"data-linux-control":"cancel",children:LinuxUI.jsx(LinuxUI.IconButton,{kind:"stop",label:LinuxUI.text.text("cancel"),disabled:blocked})}),
       task.canResume && uninstall,
     ]});
   }
-  if (transferId) return X.jsxs(X.Fragment, {children: [open, X.jsx(s, {
+  if (transferId) return LinuxUI.jsxs(LinuxUI.Fragment, {children: [open, LinuxUI.jsx(LinuxUI.Button, {
     variant:"secondary", "data-linux-agent":app.linuxAgent, "data-action":"cancel",
     "data-download-id":transferId, children:"Cancel",
   })]});
   if (installed && entry.canUninstall === false && !busy)
-    return X.jsxs(X.Fragment, {children:[open, X.jsx(_e, {})]});
-  const controls = !installed || !entry.canUninstall ? open : X.jsxs(X.Fragment, {children: [open, !launcherCopy && entry.updateAvailable && (app.catalogOnly || app.linuxAgent === "oh-my-pi") && X.jsx(s, {
+    return LinuxUI.jsxs(LinuxUI.Fragment, {children:[open, LinuxUI.jsx(LinuxUI.RemoveHelp, {})]});
+  const controls = !installed || !entry.canUninstall ? open : LinuxUI.jsxs(LinuxUI.Fragment, {children: [open, !launcherCopy && entry.updateAvailable && (app.catalogOnly || app.linuxAgent === "oh-my-pi") && LinuxUI.jsx(LinuxUI.Button, {
     variant:"secondary", disabled:busy, "data-linux-agent":app.linuxAgent, "data-action":"install", children:"Update",
   }), uninstall]});
-  return failure ? X.jsxs("div", {className:"web-agent-operation native-agent-operation", children:[controls,
-    X.jsx("p", {className:"native-agent-download-failure", role:"status", children:failure})]}) : controls;
+  return failure ? LinuxUI.jsxs("div", {className:"web-agent-operation native-agent-operation", children:[controls,
+    LinuxUI.jsx("p", {className:"native-agent-download-failure", role:"status", children:failure})]}) : controls;
 }
 
 function useLinuxDownloads(react) {
@@ -1064,9 +1061,9 @@ function adaptSidebarPreferences(source) {
     ["eligibility: (scope) => {", "eligibility: async (scope) => {\nconst local = await module.linuxInstalledIds();"],
     ["new Set([...web ?? [], ...native ?? []])", "new Set([...web ?? [], ...native ?? [], ...local ?? []])"],
     ["complete: (!agentDownloads", "complete: !!local && (!agentDownloads"],
-    ["const installed = eligibility();", 'const installed = await eligibility();\nif (!current()) return desktopFailure("not-allowed");'],
+    ["const installed = eligibility();", 'const installed = await eligibility();\nif (!current()) return require_vault_legacy_stream_types.desktopFailure("not-allowed");'],
     ["() => inventoryFailure(eligibility())", "async () => inventoryFailure(await eligibility())"],
-    ["const failure = inventoryFailure?.();", 'const failure = await inventoryFailure?.();\nif (!current()) return desktopFailure("not-allowed");'],
+    ["const failure = inventoryFailure?.();", 'const failure = await inventoryFailure?.();\nif (!current()) return require_vault_legacy_stream_types.desktopFailure("not-allowed");'],
   ];
   for (const [before, after] of changes) {
     if (source.split(before).length !== 2) throw Error("Unrecognized TiinyOS My Agents preferences");
@@ -1209,15 +1206,15 @@ function linuxRecentDownload({task, onView, inventory}) {
   const view = onView && (() => onView(task.agentId));
   const done = task.phase === "ready" || task.phase === "failed";
   const stop = task.canCancel || task.phase === "cancelling";
-  const leading = done ? Y.jsx(b, {completed:task.phase === "ready", fallback:task.label[0]}) :
+  const leading = done ? Y.jsx(We, {completed:task.phase === "ready", fallback:task.label[0]}) :
     Y.jsx("span", {"data-linux-download-id":task.id, "data-linux-agent":task.linuxAgent,
       "data-linux-control":task.canResume ? "resume" : "pause",
-      children:Y.jsx(ZC, {task, controller:{control(){}}, pending:blocked})});
+      children:Y.jsx(gE, {task, controller:{control(){}}, pending:blocked})});
   const action = stop ? Y.jsx("span", {"data-linux-agent":task.linuxAgent, "data-linux-download-id":task.id,
-    children:Y.jsx(WC, {kind:"stop", label:Yi.text("cancel"), disabled:blocked || !task.canCancel})}) :
-    Y.jsx(h, {type:"button", className:"recent-download-jump", "aria-label":Yi.text("view"), disabled:!view,
-      onClick:view, children:Y.jsx(f, {"aria-hidden":true})});
-  return Y.jsx(qC, {"data-native-agent-task":task.id, "data-phase":task.phase, highlighted:task.phase === "downloading",
+    children:Y.jsx(lE, {kind:"stop", label:bo.text("cancel"), disabled:blocked || !task.canCancel})}) :
+    Y.jsx(A, {type:"button", className:"recent-download-jump", "aria-label":bo.text("view"), disabled:!view,
+      onClick:view, children:Y.jsx(H, {"aria-hidden":true})});
+  return Y.jsx(fE, {"data-native-agent-task":task.id, "data-phase":task.phase, highlighted:task.phase === "downloading",
     title:task.label, subtitle:Y.jsx("span", {role:"status", children:task.status}),
     onView:view, viewInTitle:stop, leading, action});
 }
@@ -1248,21 +1245,21 @@ function linuxDownloadHistory(saved, inventory, live, seen, open, deviceId) {
 function adaptSidebar(source, catalog) {
   const icons = catalog.app.map(app => [app.app_id, catalogArtwork(app.small_icon) ?? catalogArtwork(app.icon)])
     .filter(([, icon]) => icon);
-  const marker = '{entries:[...c??Jw,...l??Jw],inventory:f?`loading`:d?`ready`:`unavailable`}';
-  const loading = "R=t===`loading`||t===`ready`&&!L&&!!i";
-  const selected = 'Ht&&Vt.entries.some(e=>e.catalogId===Ht)?Ht:void 0';
-  const artwork = "children:(0,Y.jsx)(tt,{reference:e.iconReference,alternate:e.alternateIconReference,port:F";
-  const progress = "function zC(e,t,n=!0){let r=";
-  const button = "function VC({task:e,pending:t,ready:n,size:r=32,showTooltip:i=!0,installingAsTransfer:a=!1,onCommand:o}){";
-  const cancel = "k&&(0,Y.jsx)(WC,{label:jC.text(`cancelDownload`)";
+  const marker = '{entries:[...c??fD,...d??fD],inventory:m?`loading`:p?`ready`:`unavailable`}';
+  const loading = "B=t===`loading`||t===`ready`&&!z&&!!i";
+  const selected = 'en&&$t.entries.some(e=>e.catalogId===en)?en:void 0';
+  const artwork = "children:(0,Y.jsx)(ot,{reference:e.iconReference,alternate:e.alternateIconReference,port:L";
+  const progress = "function aE(e,t,n=!0){let r=";
+  const button = "function oE({task:e,pending:t,ready:n,size:r=32,showTooltip:i=!0,installingAsTransfer:a=!1,onCommand:o}){";
+  const cancel = "F&&(0,Y.jsx)(lE,{label:ZT.text(`cancelDownload`)";
   if (source.split(marker).length !== 2 || source.split(loading).length !== 2 || source.split(selected).length !== 2 || source.split(artwork).length !== 3 ||
       source.split(progress).length !== 2 || source.split(cancel).length !== 2 || source.split(button).length !== 2)
     throw Error("Unrecognized TiinyOS My Agents component");
   const recent = [
-    ['function qw({entries:e,inventory:t=', 'function qw({entries:e,linuxInventoryFailed,inventory:t='],
-    ['onBrowse:d,rowFocus:f}){let[p,m]', 'onBrowse:d,rowFocus:f}){const sidebarIcon=e=>e.linuxIcon??(!n||!e.iconReference?linuxSidebarIcons.get(e.catalogId):undefined);let[p,m]'],
-    ['L&&t===`ready`&&!e.length&&d&&', 'L&&!R&&linuxInventoryFailed&&!e.length&&(0,Y.jsx)(`button`,{type:`button`,className:`workspace-nav-row my-agents-browse`,onClick:()=>window.dispatchEvent(new Event("tiiny-linux-inventory-changed")),children:Uw.text(`retry`)}),L&&t===`ready`&&!e.length&&d&&'],
-    ['Uw=y({sidebar:`Sidebar`','Uw=y({retry:`Retry`,sidebar:`Sidebar`'],
+    ['function dD({entries:e,inventory:t=', 'function dD({entries:e,linuxInventoryFailed,inventory:t='],
+    ['onBrowse:u,rowFocus:d}){let[m,h]', 'onBrowse:u,rowFocus:d}){const sidebarIcon=e=>e.linuxIcon??(!n||!e.iconReference?linuxSidebarIcons.get(e.catalogId):undefined);let[m,h]'],
+    ['z&&t===`ready`&&!e.length&&u&&', 'z&&!B&&linuxInventoryFailed&&!e.length&&(0,Y.jsx)(`button`,{type:`button`,className:`workspace-nav-row my-agents-browse`,onClick:()=>window.dispatchEvent(new Event("tiiny-linux-inventory-changed")),children:sD.text(`retry`)}),z&&t===`ready`&&!e.length&&u&&'],
+    ['sD=U({sidebar:`Sidebar`','sD=U({retry:`Retry`,sidebar:`Sidebar`'],
     // Inventory and Get replies can arrive in either order.
     ['function g(e){u=e;let t=e.snapshot;', `function g(e){
       const feedback=e.feedback, snapshot=e.snapshot;
@@ -1270,42 +1267,42 @@ function adaptSidebar(source, catalog) {
         const task=snapshot.tasks.find(task=>task.catalogId===feedback.catalogId);
         const getError=["download-failed","get-unconfirmed","catalog-unavailable","device-unavailable","offer-unavailable"].includes(feedback.kind);
         if(getError && task && !task.transferFailure &&
-            (xC(task.phase) || ["installing","pausing","paused","resuming"].includes(task.phase) ||
+            (pt(task.phase) || ["installing","pausing","paused","resuming"].includes(task.phase) ||
              (task.phase==="downloading" && (task.controllable || task.percent>0 || task.downloadedBytes>0))))
           e={...e,feedback:void 0};
       }
       u=e;let t=e.snapshot;`],
-    ['h()&&n===`get`?g({...u,feedback:{kind:`download-failed`}}):y()', 'h()&&n===`get`?g({...u,feedback:{kind:`get-unconfirmed`,catalogId:e}}):y()'],
-    ['feedback:{kind:t.transferFailure,label:at(t.catalogId,t.label)}', 'feedback:{kind:t.transferFailure,catalogId:t.catalogId,label:at(t.catalogId,t.label),detail:linuxDownloadFailure(t)}'],
-    ['r===`download-failed`&&t.label?h({message:zw.text(`downloadFailedForAgent`,{name:t.label})',
-      'r===`download-failed`&&(t.detail||t.label)?h({message:t.detail?(t.label?t.label+": ":"")+t.detail:zw.text(`downloadFailedForAgent`,{name:t.label})'],
+    ['h()&&n===`get`?g({...u,feedback:{kind:`download-failed`}}):h()&&n===`delete`', 'h()&&n===`get`?g({...u,feedback:{kind:`get-unconfirmed`,catalogId:e}}):h()&&n===`delete`'],
+    ['?{kind:t.transferFailure,label:Xt(t.catalogId,t.label)}', '?{kind:t.transferFailure,catalogId:t.catalogId,label:Xt(t.catalogId,t.label),detail:linuxDownloadFailure(t)}'],
+    ['r===`download-failed`&&t.label?h({message:rD.text(`downloadFailedForAgent`,{name:t.label})',
+      'r===`download-failed`&&(t.detail||t.label)?h({message:t.detail?(t.label?t.label+": ":"")+t.detail:rD.text(`downloadFailedForAgent`,{name:t.label})'],
     ['kind:u.snapshot?.inventoryStatus===`denied`?`access-denied`:`download-failed`',
       'catalogId:e,kind:u.snapshot?.inventoryStatus===`denied`?`access-denied`:a.error===`unavailable`?`device-unavailable`:a.error===`service-unavailable`?`catalog-unavailable`:a.error===`not-found`?`offer-unavailable`:a.error===`outcome-unknown`?`get-unconfirmed`:`download-failed`'],
     ['"download-failed":`Download failed. Please try again.`',
       '"catalog-unavailable":`Couldn’t check the agent catalog. Try Get again.`,"device-unavailable":`Couldn’t check which agents are installed. Check your Tiiny connection and try Get again.`,"offer-unavailable":`The current catalog no longer offers this download.`,"get-unconfirmed":`Tiiny hasn’t confirmed this request. Check Recent downloads before trying again.`,"download-failed":`Download failed. Please try again.`'],
-    ["native:Cw(i.native)", "native:Cw(i.native),linux:Cw(i.linux)"],
-    ["native:t.native.slice(0,mw)", "native:t.native.slice(0,mw),linux:t.linux?.slice(0,mw)"],
-    ["pe=[...le,...de]", 'linuxTransfers=useLinuxDownloads(J),linuxDownloads=J.useMemo(()=>linuxTransfers.filter(task=>!task.deviceId||task.deviceId===_?.deviceId),[linuxTransfers,_?.deviceId]),linuxInventory=useLinuxInventory(J),linuxSaved=_?.active?j.linux??[]:[],pe=[...le,...de,...linuxDownloads,...restoreLinuxDownloads(linuxSaved,linuxInventory,linuxDownloads)]'],
-    ["native:ue===_.scope?", "linux:linuxDownloadHistory(linuxSaved,linuxInventory,linuxDownloads,Ae,O,_.deviceId),native:ue===_.scope?"],
-    ['if(O&&se&&ce)for(let e of se.tasks)', 'if(O)for(const task of linuxDownloads)if(task.unread)window.tiinyLinuxDownloadRead(task.linuxAgent,task.id);if(O&&se&&ce)for(let e of se.tasks)'],
-    ['ce.markRead(e.id)},[O,se,ce]', 'ce.markRead(e.id)},[O,se,ce,linuxDownloads]'],
-    ["...pe.flatMap(e=>{let t=G.get(e.agentId)", "...pe.flatMap(e=>{if(e.linuxAgent)return [];let t=G.get(e.agentId)"],
-    ["!pe.some(t=>t.agentId===e.id)", "!pe.some(t=>!t.linuxAgent&&t.agentId===e.id)"],
-    ["if(r.kind===`native`)return", 'if(r.kind===`native`&&r.task.linuxAgent)return Y.jsx(linuxRecentDownload,{task:r.task,onView:l,inventory:linuxInventory},"linux:"+r.id);if(r.kind===`native`)return'],
+    ["native:UE(i.native)", "native:UE(i.native),linux:UE(i.linux)"],
+    ["native:t.native.slice(0,PE)", "native:t.native.slice(0,PE),linux:t.linux?.slice(0,PE)"],
+    ["fe=[...ce,...de]", 'linuxTransfers=useLinuxDownloads(J),linuxDownloads=J.useMemo(()=>linuxTransfers.filter(task=>!task.deviceId||task.deviceId===h?.deviceId),[linuxTransfers,h?.deviceId]),linuxInventory=useLinuxInventory(J),linuxSaved=h?.active?k.linux??[]:[],fe=[...ce,...de,...linuxDownloads,...restoreLinuxDownloads(linuxSaved,linuxInventory,linuxDownloads)]'],
+    ["native:le===h.scope?", "linux:linuxDownloadHistory(linuxSaved,linuxInventory,linuxDownloads,ke,D,h.deviceId),native:le===h.scope?"],
+    ['if(D&&oe&&se)for(let e of oe.tasks)', 'if(D)for(const task of linuxDownloads)if(task.unread)window.tiinyLinuxDownloadRead(task.linuxAgent,task.id);if(D&&oe&&se)for(let e of oe.tasks)'],
+    ['se.markRead(e.id)},[D,oe,se]', 'se.markRead(e.id)},[D,oe,se,linuxDownloads]'],
+    ["...fe.flatMap(e=>{let t=ue.get(e.agentId)", "...fe.flatMap(e=>{if(e.linuxAgent)return [];let t=ue.get(e.agentId)"],
+    ["!fe.some(t=>t.agentId===e.id)", "!fe.some(t=>!t.linuxAgent&&t.agentId===e.id)"],
+    ["if(n.kind===`native`)return", 'if(n.kind===`native`&&n.task.linuxAgent)return Y.jsx(linuxRecentDownload,{task:n.task,onView:s,inventory:linuxInventory},"linux:"+n.id);if(n.kind===`native`)return'],
   ];
   for (const [before, after] of recent) {
     if (source.split(before).length !== 2) throw Error("Unrecognized TiinyOS recent downloads panel");
     source = source.replace(before, after);
   }
-  return source.replace(marker, 'useLinuxSidebar([...c??Jw,...l??Jw],f?`loading`:d?`ready`:`unavailable`,e)')
-    .replace(progress, 'function zC(e,t,n=!0){const message=linuxDownloadFailure(e,t)??linuxDownloadStatus(e,t);if(message)return message;let r=')
+  return source.replace(marker, 'useLinuxSidebar([...c??fD,...d??fD],m?`loading`:p?`ready`:`unavailable`,e)')
+    .replace(progress, 'function aE(e,t,n=!0){const message=linuxDownloadFailure(e,t)??linuxDownloadStatus(e,t);if(message)return message;let r=')
     .replace(button, button + 'const message=linuxDownloadStatus(e,t);if(message)return (0,Y.jsx)("span",{className:"web-agent-download-button",role:"status","aria-label":message,children:(0,Y.jsx)(linuxRequestSpinner,{size:r*.55,thickness:1.5})});')
-    .replace(cancel, 'linuxDownloadStatus(k,o)&&(0,Y.jsx)("span",{"aria-hidden":true,children:linuxDownloadStatus(k,o)}),!o&&e?.phase==="failed"&&e.transferFailure==="download-failed"&&(0,Y.jsx)("span",{role:"status",children:linuxDownloadFailure(e,o)??zw.text("download-failed")}),'+ cancel)
-    .replace(selected, 'Ht?Vt.entries.find(e=>e.catalogId===Ht||e.linuxAgent&&linuxAdapterId(e.catalogId)===linuxAdapterId(Ht))?.catalogId:void 0')
-    .replace(loading, "R=t===`loading`&&(!e.length||!L)||t===`ready`&&!L&&!!i")
-    .replaceAll(artwork, "children:sidebarIcon(e)?(0,Y.jsx)('img',{src:sidebarIcon(e),width:24,height:24,alt:''}):(0,Y.jsx)(tt,{reference:e.iconReference,alternate:e.alternateIconReference,port:F") +
+    .replace(cancel, 'linuxDownloadStatus(F,i)&&(0,Y.jsx)("span",{"aria-hidden":true,children:linuxDownloadStatus(F,i)}),!i&&e?.phase==="failed"&&e.transferFailure==="download-failed"&&(0,Y.jsx)("span",{role:"status",children:linuxDownloadFailure(e,i)??rD.text("download-failed")}),'+ cancel)
+    .replace(selected, 'en?$t.entries.find(e=>e.catalogId===en||e.linuxAgent&&linuxAdapterId(e.catalogId)===linuxAdapterId(en))?.catalogId:void 0')
+    .replace(loading, "B=t===`loading`&&(!e.length||!z)||t===`ready`&&!z&&!!i")
+    .replaceAll(artwork, "children:sidebarIcon(e)?(0,Y.jsx)('img',{src:sidebarIcon(e),width:24,height:24,alt:''}):(0,Y.jsx)(ot,{reference:e.iconReference,alternate:e.alternateIconReference,port:L") +
     "\nconst linuxSidebarIcons=new Map(" + JSON.stringify(icons) + ");" +
-    "\nconst linuxRequestSpinner=a;\n" + linuxAdapterId.toString() + "\n" + useLinuxDownloads.toString() + "\n" + useLinuxInventory.toString() + "\n" + useLinuxSidebar.toString() + "\n" + linuxDownloadStatus.toString() + "\n" + linuxDownloadFailure.toString() + "\n" + linuxRecentDownload.toString() + "\n" + restoreLinuxDownloads.toString() + "\n" + linuxDownloadHistory.toString();
+    "\nconst linuxRequestSpinner=y;\n" + linuxAdapterId.toString() + "\n" + useLinuxDownloads.toString() + "\n" + useLinuxInventory.toString() + "\n" + useLinuxSidebar.toString() + "\n" + linuxDownloadStatus.toString() + "\n" + linuxDownloadFailure.toString() + "\n" + linuxRecentDownload.toString() + "\n" + restoreLinuxDownloads.toString() + "\n" + linuxDownloadHistory.toString();
 }
 
 module.exports = {adaptStoreArtwork, bundledDashboardIcon, bundledAssetPath, createLinuxDownloads, matchesLinuxOffer, readLinuxInventory, linuxCatalogId, linuxInstalled, findStoreCard, mergeLinuxAgents, agents, isTerminalAgent, adaptStore, adaptSidebar, adaptSidebarPreferences, adaptCliModel, adaptCatalogDisplay, adaptCatalogController, adaptWebDownloads, adaptStoreGateway, adaptStorePreload, prepareStorePreload, linuxStalePull, getReleases, trackLinuxDownload, superviseLinuxDownload};

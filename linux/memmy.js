@@ -1,4 +1,4 @@
-// Record the Linux 1.2.8 publisher installer's two user units and two launchers on fresh
+// Record the Linux publisher installer's two user units and two launchers on fresh
 // install so removal recognizes replacements.
 const fs = require("node:fs");
 const path = require("node:path");

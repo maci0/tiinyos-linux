@@ -62,15 +62,17 @@ applies to that launch. For your usual CLI configuration, run
 **Decepticon.** **Get** installs the checksum-verified Linux binary. **Open**
 writes `~/.decepticon/.env` with the connected Tiiny workspace as Decepticon's
 Custom OpenAI-compatible provider, then starts the terminal CLI. It needs Docker
-and Docker Compose on the host to bring up its local services; the LiteLLM
-container reaches the Tiiny endpoint over `host.docker.internal`. Each engagement
+and Docker Compose on the host to bring up its local services. The model
+connection is unverified and is expected to fail with Docker Engine: containers
+reach the host at Docker's bridge address, and the Tiiny model endpoint listens
+only on `127.0.0.1`. Each engagement
 starts from an operator-approved target and rules of engagement; use it only
 against systems you are authorized to test. The launcher owns only the `.env` it
 generates (marked with `.tiiny-managed`): if you run `decepticon onboard`
 yourself, that file is left untouched, and launching the CLI directly uses it.
 
-KiloCode works with VS Code, Cursor and VSCodium. OpenCode, Pi and OpenClaw
-open in your terminal or browser.
+OpenCode, Pi and OpenClaw open in your terminal or browser. TiinyOS 1.1.5 hides
+editor extensions such as KiloCode on Linux.
 
 **OpenCode, Pi and Oh My Pi.** **Get** installs the checksum-verified Linux
 release. **Open** starts the terminal agent with a model grant for the selected
@@ -93,7 +95,7 @@ settings the driver owns.
 ### Goose and Cline
 
 Cline requires WebKitGTK 4.1. Store uninstall is available for Linux packages
-installed through the 1.1.2 launcher.
+installed through the launcher.
 
 - **Install and open.** **Get** installs the publisher’s Linux desktop package.
   **Open** connects it to the selected Tiiny. Cline selects the TiinyOS provider,
@@ -116,11 +118,12 @@ installed through the 1.1.2 launcher.
 ### Tiiny Studio
 
 The Store installs the community media studio from its Linux AppImage. On first
-launch, enter the Tiiny address and API key. [Publisher release](https://github.com/thezolon/tiiny-studio/releases/tag/v0.7.3)
+launch, enter the Tiiny address and API key. [Publisher release](https://github.com/thezolon/tiiny-studio/releases/tag/v0.7.4)
 
 ### TiinyMeeting (partial support)
 
-TiinyMeeting downloads about 258 MB including its runtime. Opening it
+TiinyMeeting downloads about 286 MB including its runtime. Importing audio and
+video needs FFmpeg from your distribution. Opening it
 from the Store supplies the connected workspace's companion handoff. Its SQLite
 meeting library stays in the user's profile after uninstall.
 
@@ -132,6 +135,8 @@ microphone and system playback capture also passed on KDE Wayland.
 ### Hermes Agent (partial support)
 
 Hermes 0.23.6 completed a chat on a physical Tiiny using the TiinyOS provider.
+Hermes 1.0.8 installed, chatted with a simulated endpoint and uninstalled in a
+sandbox.
 **Open** selects the connected Tiiny as its model provider. For launcher installs,
 **Uninstall** restores prior provider settings and runs the publisher’s
 data-preserving removal command. Use `hermes uninstall` for earlier or separate installs.
@@ -141,7 +146,7 @@ data-preserving removal command. Use `hermes uninstall` for earlier or separate 
 For fresh Store installs of Memmy, **Uninstall** stops both user services and
 removes the release and launchers. It preserves the memory database, configuration
 and workspaces. Earlier or separately installed copies require manual removal.
-Memmy's 1.2.8 installer requires Node.js and npm. After install, TiinyOS can check
+Memmy's installer requires Node.js and npm. After install, TiinyOS can check
 Memmy and run **Uninstall** with bundled Electron, even if Node.js has since been
 removed.
 

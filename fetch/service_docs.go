@@ -17,12 +17,25 @@ const nestedService = "resources/pcsvr/windows/TiinyPCService_Installer.exe"
 
 var contractStart = regexp.MustCompile(`\{\s*"(openapi|swagger)"\s*:`)
 
+// The 1.1.5 installer unpacks its service as candidate.exe before activating it.
+var serviceNames = []string{"$PLUGINSDIR/candidate.exe", "pcsvr.exe"}
+
+func readNestedService(installer, work string) ([]byte, error) {
+	if err := run7z(append([]string{"x", "-y", "-o" + work, installer}, serviceNames...)...); err != nil {
+		return nil, err
+	}
+	for _, name := range serviceNames {
+		binary, err := os.ReadFile(filepath.Join(work, name))
+		if !errors.Is(err, fs.ErrNotExist) {
+			return binary, err
+		}
+	}
+	return nil, errors.New("installer has no PC service program")
+}
+
 // The Go service embeds three JSON files next to unrelated binary data.
 func unpackServiceDocs(installer, work, dest string) error {
-	if err := run7z("x", "-y", "-o"+work, installer, "pcsvr.exe"); err != nil {
-		return err
-	}
-	binary, err := os.ReadFile(filepath.Join(work, "pcsvr.exe"))
+	binary, err := readNestedService(installer, work)
 	if err != nil {
 		return err
 	}

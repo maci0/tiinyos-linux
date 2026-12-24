@@ -53,7 +53,7 @@ APPIMAGE_DRIVER_HASH=5817c3d23e4d8fcbf3f68ec9bd6f278812a4d1ee989387164f631a87715
 cache_provider_bundle "$APPIMAGE_DRIVER_HASH" learnharness-darwin-arm64-integration-v0.5.0.zip
 cp "$CACHE/$APPIMAGE_DRIVER_HASH.zip" "$STAGE/linux/integrations/appimage/provider.zip"
 # Hermes Desktop uses the publisher's YAML ownership and rollback code on Linux too.
-HERMES_DRIVER_HASH=8223243128427849e19c5a35cc873dd95cfab593b620904b0bd55aafd5bd5e5b
+HERMES_DRIVER_HASH=4c6c575d0847e84723e9036fd826cfa56b4da7160955db9ffe139b765562aec7
 cache_provider_bundle "$HERMES_DRIVER_HASH" hermesagent-darwin-arm64-integration-v0.22.0.zip
 "$STAGE/linux/7zz" x -y "-o$STAGE/linux/integrations/hermes" "$CACHE/$HERMES_DRIVER_HASH.zip" hermes-config.cjs vendor/js-yaml.cjs vendor/js-yaml-LICENSE >/dev/null
 # The official service docs use Swagger UI 5.10.5. Serve its assets offline.

@@ -31,10 +31,10 @@ start it downloads TiinyOS from Tiiny (140 MB) and Electron (110 MB) to
 
 | Component | Verified configuration | Coverage |
 | --- | --- | --- |
-| TiinyOS desktop | 1.1.2, Windows x64 bundle on Linux | Store, model requirements, offline artwork and sidebar recovery |
+| TiinyOS desktop | 1.1.5, Windows x64 bundle on Linux | Store, model requirements, offline artwork and sidebar recovery |
 | Electron | 45.2.2, Linux x86-64 | Runtime checks and bundle loading |
-| Tiiny Pocket | USB or Wi-Fi | Discovery and route failover. SSH requires service 0.1.62 or later |
-| Gauntlet and Microagent | 1.66.0 and 0.53.0 | Local install, update, rollback and removal. Device installs use separate ARM64 packages |
+| Tiiny Pocket | USB or Wi-Fi | Discovery and route failover. SSH requires service 0.1.62 or later. Tailscale is tested with a simulated Tiiny only |
+| Gauntlet and Microagent | 1.67.0 and 0.70.0 | Local install, update, rollback and removal. Device installs use separate ARM64 packages |
 
 ## Command line
 
@@ -87,7 +87,7 @@ again once connected. No pending command runs automatically.
 - Run `tiinyos support > report.json` to share version and readiness fields.
   It excludes logs, paths, addresses, account records and device identifiers.
 - Close the desktop before selecting a version. `tiinyos rollback` selects
-  the nearest older installed desktop. `tiinyos pin 1.1.2` selects that
+  the nearest older installed desktop. `tiinyos pin 1.1.5` selects that
   installed version. Both suspend desktop updates until `tiinyos unpin`.
   They leave the launcher, Electron and user data unchanged.
 - `tiinyos agents update microagent` installs the bundled pin. Use
@@ -115,6 +115,7 @@ Load completions in the current shell after adding `tiinyos` to your PATH.
 - Switch between **USB and Wi-Fi** while running. USB setup without
   NetworkManager prompts once for a password. TiinyOS detects active NetworkManager
   VPNs, active WireGuard interfaces and KDE Plasma or GNOME manual proxy settings.
+- Reach your Tiiny **away from home** through Tailscale. [Remote access](docs/how-it-works.md#remote-access-with-tailscale)
 - For **API access from other programs**, one password prompt sets up names such as `openai.api.tiiny` in
   `/etc/hosts`. [Connection and setup guide](docs/how-it-works.md#reaching-the-box)
 - Use the **Agent Store** for desktop, terminal and box apps. Box apps, Hermes

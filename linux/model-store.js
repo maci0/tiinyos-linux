@@ -132,8 +132,8 @@ function linuxModelBadge(row) {
 
 function adaptBadges(source) {
   for (const [marker, row] of [
-    ["{className:`model-store-row-name`,children:c})", "p"],
-    ["{id:j,children:Nv(t)})", "t.kind===`discover`?t.row:n"],
+    ["{className:`model-store-row-name`,children:o})", "f"],
+    ["{id:j,children:dx(t)})", "t.kind===`discover`?t.row:n"],
   ]) {
     if (source.split(marker).length !== 2) throw Error("Unrecognized TiinyOS Model Store heading");
     source = source.replace(marker, marker + ",linuxModelBadge((" + row + ")?.data)");

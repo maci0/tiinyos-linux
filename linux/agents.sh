@@ -3,24 +3,24 @@
 set -eu
 umask 077
 
-catalog='tiiny-meeting|1.1.2|meeting|https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292/TiinyMeeting-1.1.2-mac-arm64.zip|68230f399a8e90da2234ba266bd9b342efdf155b9b77ecbaeab565b5c56d4292
-tiiny-studio|0.7.3|appimage|https://github.com/thezolon/tiiny-studio/releases/download/v0.7.3/Tiiny-Studio_0.7.3_amd64.AppImage|423cede485f2d64e894d9643d18bb48c51c56774d0707eb9f4ca19b52384a50a
+catalog='tiiny-meeting|1.1.4|meeting|https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879/TiinyMeeting-1.1.4-mac-arm64.zip|0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879
+tiiny-studio|0.7.4|appimage|https://github.com/thezolon/tiiny-studio/releases/download/v0.7.4/Tiiny-Studio_0.7.4_amd64.AppImage|cd70d68d5928dae199b219d1ff7cde2949bbbed3e1ad4de4aeb139de5344b426
 opencode|v1.18.35|tar|https://github.com/anomalyco/opencode/releases/download/v1.18.35/opencode-linux-x64.tar.gz|c8f888b451f5494a18f858fffb0e0b68f4e4baa9c241761c5f206884f0fa640d
 pi|v1.1.0|tar|https://github.com/earendil-works/pi/releases/download/v1.1.0/pi-linux-x64.tar.gz|3faa94666cd3849d37af320ff749407d0271b07a9b94f420c87e30866e10e289
 goose|v1.54.0|deb|https://github.com/aaif-goose/goose/releases/download/v1.54.0/goose_1.54.0_amd64.deb|3ae99baeb83b5544571e4a443952a81a11b27de97964ad5c4dce10334cf83f0a
 cline|v0.0.48|deb|https://github.com/cline/cline/releases/download/desktop-v0.0.48/Cline_0.0.48_amd64.deb|72cb599004b4cbba2643b0a0344ddde3fe8d8569b1f59de6f3d559561b42a520
-oh-my-pi|19.4.5|binary|https://github.com/can1357/oh-my-pi/releases/download/v19.4.5/omp-linux-x64|2c43c6c31b363462bd03127f29a9ae6a855d9ebb678680f076b34dfd253bb7f0
-gauntlet|1.66.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.66.0/gauntlet_1.66.0_linux_amd64|1f46541530e7aa42843feb2200f32e542f0aa7791055e5eb8dde9a9c0142f677
-microagent|0.53.0|binary|https://github.com/maci0/microagent/releases/download/v0.53.0/microagent-v0.53.0-x86_64-linux-musl|e025d717abc8fdee49b2c542069efdcc18c00a7470c45b89740aeff546590b0c
-tradingagents|1.0.2|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.2/tradingagents-linux-x64|24e589a01d049377fa03a49e20850a9eaf576606e488d942b71949797c321f9f
+oh-my-pi|19.8.10|binary|https://github.com/can1357/oh-my-pi/releases/download/v19.8.10/omp-linux-x64|844408ef5a4cc0c269b20430fd7531d855abd38bc530f31181895330233fbdec
+gauntlet|1.67.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.67.0/gauntlet_1.67.0_linux_amd64|c2494251bf8dec2c9b26027c0a9a5cff341e05661fec85a5699f2fa16300839a
+microagent|0.70.0|binary|https://github.com/maci0/microagent/releases/download/v0.70.0/microagent-v0.70.0-x86_64-linux-musl|147cbe7af09745109331f05ffd8bde36782ffe1a73fa33fb01def19d33126e55
+tradingagents|1.0.3|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.3/tradingagents-linux-x64|51f4dce0aeebd43141ee471a74e9c09455935de0243920fdf068583076937ae5
 decepticon|2.2.2|binary|https://github.com/BitterSecurity/Decepticon/releases/download/v2.2.2/decepticon-linux-amd64|0916498688d10eafd751d1a11a4c153fe01c056c3945d607c06c8e6c6dfd7f93
-zcode|4.1.2|appimage|https://cdn-zcode.z.ai/zcode/electron/releases/4.1.2/linux-x64/ZCode-4.1.2-linux-x64.AppImage|50b4ef19ddc6dde1936a27be52810441b07c225ef3bd3c05e790ca399a5d7568
-craft-anything|0.6.1|appimage|https://github.com/storytold/craft-anything/releases/download/v0.6.1/craft-anything-0.6.1-linux-x86_64.AppImage|7eadde1d74ab42cc838862fe3f831e3cf3c9fa6ba5e2bf04e2824bbc47146134
-learnharness|0.8.0|appimage|https://github.com/amosblomqvist/learnharness/releases/download/v0.8.0/LearnHarness-0.8.0-x86_64.AppImage|af789b9101975777d729aa04d76d26b06b8db14f3abcd8aea158557c614fa0ba
-genoffice|0.14.96|appimage|https://github.com/genspark-ai/genoffice/releases/download/v0.14.96/GenOffice-0.14.96.AppImage|3806b88475ff8c1a622cdca1a07e3de404744488f41907a66d306a34046be42c
-coopanion|0.2.28|appimage|https://github.com/Pal-AI-Lab/Coopanion/releases/download/v0.2.28/Coopanion-0.2.28-linux-x64.AppImage|ad44c60f25bb70c25b183c81986defd5039796e3f484e71f677f3b484de1f953
-hermes|0.23.6|source|https://raw.githubusercontent.com/NousResearch/hermes-agent/a6d60eda2aa6d0bf59189a79647ca8e35600a141/scripts/install.sh|8d965a522cc93defb2690c3928591fb0a2a8b85e8ed727efe385cf868a89068a
-memmy|1.2.8|source|https://github.com/MemTensor/memmy-agent/releases/download/v1.2.8/install.sh|2ae91d18ca8ab89695ec0fc903339161ea3e1953b70ad0a4951868ea10098c9d'
+zcode|4.2.1|appimage|https://cdn-zcode.z.ai/zcode/electron/releases/4.2.1/linux-x64/ZCode-4.2.1-linux-x64.AppImage|31ae2fe659bd2db4f37b675465b3593f854077613284d9f022c098c146d692cd
+craft-anything|0.7.0|appimage|https://github.com/storytold/craft-anything/releases/download/v0.7.0/craft-anything-0.7.0-linux-x86_64.AppImage|6271cb5260f93c0d1c8e8a78bbf6252347cf73f59e22734c8e1905e482655864
+learnharness|0.9.3|appimage|https://github.com/amosblomqvist/learnharness/releases/download/v0.9.3/LearnHarness-0.9.3-x86_64.AppImage|889c1101ac7a768b6f7902134e6571f448c82038266fb847fea971b6615f27a2
+genoffice|0.15.259|appimage|https://github.com/genspark-ai/genoffice/releases/download/v0.15.259/GenOffice-0.15.259.AppImage|3d73c4b778f25c7542128538195ceea93ad8dd95233abaa464f747e32a3214be
+coopanion|0.2.30|appimage|https://github.com/Pal-AI-Lab/Coopanion/releases/download/v0.2.30/Coopanion-0.2.30-linux-x64.AppImage|cc86aaa0d1afbf00d2ca543a11adc8d0720b8c2437cc7c21e254d8f19bea2f19
+hermes|1.0.8|source|https://raw.githubusercontent.com/NousResearch/hermes-agent/a6a705983d77be85fa50121eb5f7768f4f6c321d/scripts/install.sh|4ce214a9ab9b862c1c950f2fa7fc5cb7d8da4e62fae82e3f775e82ce8ed0265c
+memmy|1.3.0|source|https://github.com/MemTensor/memmy-agent/releases/download/v1.3.0/install.sh|2ae91d18ca8ab89695ec0fc903339161ea3e1953b70ad0a4951868ea10098c9d'
 
 usage() {
     printf '%s\n' 'Usage: tiinyos agents list' '       tiinyos agents device install|uninstall microagent|gauntlet' '       tiinyos agents install|update NAME' '       tiinyos agents rollback microagent|gauntlet' '       tiinyos agents run NAME [ARGS...]' '       tiinyos agents uninstall NAME'
@@ -68,12 +68,17 @@ record_binary() {
 }
 previous_release_installed() {
     case "$name" in
-        gauntlet|microagent)
+        gauntlet|microagent|oh-my-pi)
             [ ! -L "$root/$name" ] || return 1
             for prior in $(printf '%s\n' "$root/$name"/[0-9]* | sed 's|.*/||' | grep -E '^[0-9]+[.][0-9]+[.][0-9]+$' | sort -Vr); do
                 case "$prior" in *[!0-9.]*|"$version") continue ;; esac
                 printf '%s\n' "$prior" "$version" | sort -Vc 2>/dev/null || continue
-                saved_binary "$root/$name/$prior" || continue
+                if [ "$name" = oh-my-pi ]; then
+                    [ ! -L "$root/$name/$prior" ] && [ ! -L "$root/$name/$prior/$name" ] &&
+                        [ -f "$root/$name/$prior/$name" ] && [ -x "$root/$name/$prior/$name" ] || continue
+                else
+                    saved_binary "$root/$name/$prior" || continue
+                fi
                 previous_dir="$root/$name/$prior"
                 previous_entry="$previous_dir/$name"
                 previous_payload=$previous_entry
@@ -84,10 +89,6 @@ previous_release_installed() {
             previous_dir="$root/pi/v0.84.4"
             previous_payload="$previous_dir/package"
             previous_entry="$previous_payload/pi" ;;
-        oh-my-pi)
-            previous_dir="$root/oh-my-pi/19.4.4"
-            previous_payload="$previous_dir/oh-my-pi"
-            previous_entry="$previous_payload" ;;
         *) return 1 ;;
     esac
     [ ! -L "$root/$name" ] && [ ! -L "$previous_dir" ] && [ ! -L "$previous_payload" ] &&
@@ -144,7 +145,7 @@ can_uninstall() {
     [ "$name" = hermes ] && [ -f "$release_dir/launcher.receipt" ] &&
         hermes_launcher_identity | cmp -s - "$release_dir/launcher.receipt"
 }
-meeting_app_bytes=132001050
+meeting_app_bytes=159869168
 meeting_electron_bytes=124861804
 meeting_sqlite_bytes=1147018
 meeting_total_bytes=$((meeting_app_bytes + meeting_electron_bytes + meeting_sqlite_bytes))
@@ -157,8 +158,8 @@ fi
 arch=$(uname -m)
 case "$arch" in
     aarch64)
-        catalog='microagent|0.53.0|binary|https://github.com/maci0/microagent/releases/download/v0.53.0/microagent-v0.53.0-aarch64-linux-musl|44cf3fce5b2595811cfeb411369567890f97583b7e97d917a29c3c15b12579fc
-gauntlet|1.66.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.66.0/gauntlet_1.66.0_linux_arm64|0f078048baf9b21abf71b92fdac3170c17d9ce38dd60336ba020d40b67621949' ;;
+        catalog='microagent|0.70.0|binary|https://github.com/maci0/microagent/releases/download/v0.70.0/microagent-v0.70.0-aarch64-linux-musl|7d050121d640a738b72b7e5c63765a2f185948c9f6adee7c1e8fc36d8d835344
+gauntlet|1.67.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.67.0/gauntlet_1.67.0_linux_arm64|7a8b36acf9531e801c8309914551e8f0732ec509a35013e415c3ccddd9b2e805' ;;
     x86_64) ;;
     *) fail "Unsupported architecture: $arch" ;;
 esac
@@ -583,13 +584,13 @@ if [ "$action" = uninstall ]; then
             done
             rm -f -- "$release_dir/.rollback" "$release_dir/.verified" ;;
     esac
-    if [ "$name" != gauntlet ] && [ "$name" != microagent ] && previous_release_installed; then
+    while [ "$name" != gauntlet ] && [ "$name" != microagent ] && previous_release_installed; do
         [ ! -L "$previous_dir/.install.lock" ] || fail 'Unexpected link in the previous installation'
         (
             flock -x 8
             if previous_release_installed; then rm -rf --one-file-system -- "$previous_payload"; fi
         ) 8>>"$previous_dir/.install.lock"
-    fi
+    done
     if [ "$kind" = appimage ] && [ -d "$release_dir/provider-linux" ]; then
         profile_driver uninstall
     fi
@@ -734,7 +735,7 @@ case "$name" in
         TIINY_APP_ARCHIVE="$temp" TIINY_7ZZ="${TIINY_7ZZ:-$(dirname -- "$0")/7zz}" desktop_package install ;;
     hermes)
         HERMES_REPO_URL=https://github.com/NousResearch/hermes-agent.git \
-            bash "$temp" --commit a6d60eda2aa6d0bf59189a79647ca8e35600a141 --non-interactive --include-desktop ;;
+            bash "$temp" --commit a6a705983d77be85fa50121eb5f7768f4f6c321d --non-interactive --include-desktop ;;
     memmy)
         agent_node "$(dirname -- "$0")/memmy.js" install "$release_dir" "$version" "$temp" ;;
     *)

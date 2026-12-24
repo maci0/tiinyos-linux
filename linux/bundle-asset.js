@@ -13,10 +13,9 @@ module.exports.rendererAdapters = function rendererAdapters(releases) {
   const store = require("./agent-store");
   const catalog = () => require("./store-catalog.json");
   return {
-    "agent-artwork-source": source => store.adaptStoreArtwork(source, catalog()),
+    "agent-artwork-source": source => store.adaptCatalogController(store.adaptStoreArtwork(source, catalog())),
     "agent-store-entry": source => store.adaptStore(source, releases(), catalog().carousel),
     index: source => require("./model-store.js").adaptBadges(store.adaptSidebar(source, catalog())),
     "workspace-dashboard-view": require("./workspace-reads").adaptDashboardNavigation,
-    "settings-row-arrow": store.adaptCatalogController,
   };
 };

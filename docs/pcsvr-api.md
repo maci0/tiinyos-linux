@@ -1,5 +1,48 @@
 # pcsvr API notes
 
+## TiinyOS 1.1.5
+
+The Windows 1.1.5 package contains PC service 0.1.64. Its OpenAPI document keeps
+version `2026.10.29`, the same 375 paths and the same 18 device services as 1.1.2.
+The box contract is byte-for-byte equal as JSON. Its 123 registered routes and
+320 response fields match the 1.1.2 service. The installer stores the program as
+`$PLUGINSDIR/candidate.exe` instead of `pcsvr.exe`. The Linux fetcher accepts both.
+
+The 1.1.5 desktop adds 12 device routes for Tailscale, recovery keys, storage
+cleanup and download cancellation. The device proxy forwards them unchanged.
+
+### Outbound file bridge
+
+A device whose bridge status reports `transport.mode: "pc_outbound"` waits for the
+PC to open the data connection. The connect request then carries
+`"transport":"pc_outbound"`, names port 60023 and opens no PC listener. The reply
+must hold `transport` with the mode and a port. The PC connects to that port from
+the address used for management, retries a refused connection every 100 ms for up to
+five seconds, and serves SSH on that single connection. Its loss ends the attempt
+with 56003. Workspace status reports `listen_address: null`. Older firmware keeps
+the inbound listener. A simulated device exercised this path; no device with this
+firmware was available.
+
+### Tailscale discovery
+
+The service has contained this logic since 1.1.2; the 1.1.5 desktop adds the
+settings for it. The Linux rules follow the Windows binary except where noted.
+
+| Step | Rule |
+| --- | --- |
+| Status | `tailscale status --json`, 1.5 s limit, 2 MiB limit, every 2 s |
+| Peers | Same `UserID` as this computer. No tags, sharing or expired key. An address claimed by two nodes is dropped |
+| Probe | `GET http://<100.64.0.0/10 address>:39218/device.json`, 3 s limit, four at a time, bound to the local Tailscale address, no redirects |
+| Offline peers | Probed only when a USB or LAN record advertises the address or the peer answered before |
+| Identity | The device ID must match the USB or LAN record for that address and must not change for a node. Two peers with one ID are both ignored |
+| Loss | Two failed probes remove the route. A stopped tunnel removes it at once |
+| Order | Direct routes first, Tailscale last. The fallback checks `device.json` again |
+
+Linux accepts `tailscale` from `/usr/bin`, `/usr/sbin`, `/usr/local/bin`, NixOS's
+system profile and Snap, when root owns the file and no one else can write to it.
+Probe retry delays and the 5 s cap for known devices are Linux choices. The file
+bridge rejects Tailscale addresses.
+
 ## TiinyOS 1.1.2
 
 The Windows x64 and macOS arm64 services embed the same PC-Svr OpenAPI document,
@@ -536,7 +579,8 @@ Linux reports the list on HTTP and WebSocket discovery. An address or reachabili
 change emits `device_updated` for the affected views. The service checks LAN IPv4
 against active local interface subnets, as the macOS `HostIPv4OnLink` function
 does at `0x1007371a0`. A matching subnet alone does not establish a TCP
-connection. Linux leaves advertised VPN addresses unverified and excludes
+connection. An advertised VPN address becomes reachable only after
+[Tailscale discovery](#tailscale-discovery) verifies it. The list excludes
 link-local addresses from this list. Linux ignores the older object-shaped
 `preferred_endpoints` field and uses the rest of the discovery record. On firmware
 0.1.61 the shipped desktop chose the USB IPv4 address for a physical USB
@@ -646,8 +690,8 @@ Linux release. An offline catalog cannot restore an offer withdrawn by the
 last live catalog in the same workspace session. Installed copies retain
 their Open and Uninstall actions when the publisher withdraws the listing.
 
-The Linux Store packages the December 6 catalog's 62 screenshots, 67 distinct
-icon and avatar references, and three public banner images. Each
+The Linux Store packages the current catalog's screenshots, icons, avatars and
+public banner images. Each
 `agent-previews/catalog-*.webp` is named for the SHA-256 of its public URL.
 The desktop loads these files on demand while waiting for the original
 artwork. A new or withdrawn image URL cannot pick up a previous image by
@@ -671,19 +715,21 @@ for an existing v1.1.0 installation. In an isolated Linux profile, Pi’s
 `update --self` upgraded v1.1.0 to v1.8.0 and the next launch reported
 v1.8.0.
 
-Oh My Pi 19.4.5 also uses the current workspace's model grant. Its CLI
+Oh My Pi also uses the current workspace's model grant. Its CLI
 expects a bare environment variable name for the key and selects the
 extension's model as `hardware-box/default`. The Store supplies these
 settings for that launch and skips the provider sign-in wizard. The Linux
-binary returned a test reply from Qwen3.8-27B on the physical Tiiny.
+binary of 19.4.5 returned a test reply from Qwen3.8-27B on the physical Tiiny.
+Version 19.8.10 replied through a simulated endpoint.
 
-TradingAgents 1.0.2 receives the workspace model grant through
+TradingAgents receives the workspace model grant through
 `TRADINGAGENTS_MODEL_API_KEY`. Its OpenAI-compatible client queries
 `/v1/models` for the context window of the model named `default`.
 For this grant, Linux exposes the device's unique default alias as a
 model entry with `max_model_len`. An explicit `default` entry takes
 precedence. Qwen3.8-27B reported 262,144 tokens on the test device,
-and the released TradingAgents terminal returned a reply through that grant.
+and the TradingAgents 1.0.2 terminal returned a reply through that grant. Version
+1.0.3 replied through a simulated endpoint.
 
 Clicking Get in the focused Store window starts the install even if the
 user switches windows during the catalog check. Closing the requesting
