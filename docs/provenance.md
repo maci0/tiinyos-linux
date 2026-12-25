@@ -43,6 +43,44 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-25 (new design, website, terminal output)
+
+- **Owner and reason.** The repository owner asked for a redesign of the branding,
+  website, app and every other visible surface, and for a GitHub Pages site.
+- **Brand.** New icon, wordmark, colors and rules in [brand.md](brand.md): two i's for
+  the computer and the box, joined by one bar of light while connected. The mark is
+  original. [SUSE and SUSE Mono](https://github.com/SUSE/suse-font) 2.001 (OFL 1.1,
+  no reserved font name) are subset by `site/fonts/build.py`, which also redraws
+  SUSE Mono's 1.
+- **Website.** `site/` is a static page with a three.js 0.188.0 scene. Versions,
+  agents and compatibility come from this repository at build time. Its terminal
+  answers were recorded from the launcher; the connected ones used a simulated Tiiny.
+- **Desktop.** Redrawn USB and API setup windows, a Plugin Store window with its own
+  sidebar row, and model badges beside the name. TiinyOS 1.0.x, which ships no
+  Control Center, gets a new status page. Setup says whether the password prompt was
+  closed (`pkexec` 126) or setup could not run as administrator (127).
+- **Command line.** `status`, `doctor`, `update`, `agents list` and help have a
+  terminal layout. Downloads show one progress line, and a start without a terminal
+  sends desktop notifications. Piped output is unchanged, except that
+  `agents install` writes plain download lines to stderr instead of curl's meter.
+- **Pictures.** Agent Store pictures come from `pack/screenshots.js`, which draws the
+  1.1.5 renderer in its own theme; the earlier ones fell back to a serif font. The
+  Gauntlet 1.67.0 and Microagent 0.70.0 previews are new terminal captures. The
+  README banner, link preview and tour are rendered from the hero scene; the tour's
+  music is synthesized by `site/film/score.py`.
+- **Verification.** Two builds in different timezones were byte-identical. Go tests and
+  `go vet` passed in all three modules, as did 115 Node tests with the 1.1.5 bundle, 11
+  Python tests, and the Debian, Arch and AppImage build with a start of each. The setup
+  and Plugin Store windows ran in the 1.1.5 desktop against a simulated Tiiny, with
+  stand-ins for `pkexec`, `ssh` and the terminal. 147 piped commands matched 0.11.0.
+  In headless Chromium the site passed scripted checks for keyboard use, copy buttons,
+  reduced motion, no JavaScript and sideways scrolling from 320 to 1920 pixels. Header
+  text kept a contrast of at least 9.1:1 in the six window and light states measured.
+- **Open.** `tests/release_checks.py` passed except idle file reads with discovery on:
+  31 per second against a limit of 20 on this host. The committed service read as often.
+- **Not verified.** A physical Tiiny, a real password prompt, a delivered desktop
+  notification, Wayland, Safari, Firefox, phones and screen readers.
+
 ## 2026-12-24 (Decepticon model connection)
 
 - **Owner and reason.** The repository owner asked to fix the connection recorded
