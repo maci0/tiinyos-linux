@@ -45,7 +45,7 @@ interface CatalogApp {
 }
 
 /** Megabytes no file here records; set by hand at release. The published tiinyos asset, and Electron's linux-x64 zip. */
-const sizes = { "launcher-mb": "36", "electron-mb": "124" };
+const sizes = { "launcher-mb": "39", "electron-mb": "124" };
 
 /** Agents the Store lists itself: its text describes the macOS and Windows builds, so Linux wording lives here. */
 const storeText: Record<string, string> = {
