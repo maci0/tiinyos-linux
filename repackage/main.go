@@ -91,7 +91,9 @@ func main() {
 				usageError("agents list takes no arguments")
 			}
 			items := agentList()
-			if structured {
+			if p := openPage(); p != nil {
+				p.showAgents(items, installedAgents())
+			} else if structured {
 				emit(object{"items": items})
 			} else {
 				for _, row := range items {
@@ -121,7 +123,9 @@ func main() {
 		if action != "run" {
 			result = object{"name": name, "action": action, "target": target, "dry_run": dryRun}
 			if dryRun {
-				if structured {
+				if p := openPage(); p != nil {
+					p.sayPreview(action, name, target)
+				} else if structured {
 					emit(result)
 				} else {
 					fmt.Printf("Would %s %s (target %s)\n", action, name, target)
@@ -152,7 +156,13 @@ func main() {
 		if err != nil {
 			fatal(err)
 		}
-		if structured {
+		if p := openPage(); p != nil {
+			if osCommand == "unpin" {
+				p.say("Automatic updates are on. The next start of `tiinyos` installs the newest version.")
+			} else {
+				p.say("TiinyOS " + selected + " opens at the next start. Updates are off until `tiinyos unpin`.")
+			}
+		} else if structured {
 			emit(object{"desktop": selected})
 		} else {
 			fmt.Println(selected)
@@ -164,7 +174,7 @@ func main() {
 				fatal(err)
 			}
 		}
-		os.Exit(diagnostics(root, "http://127.0.0.1:60000", osCommand))
+		os.Exit(diagnostics(root, osCommand, len(args) == 2))
 	case "update":
 		os.Exit(checkUpdates(filepath.Join(root, "app")))
 	}

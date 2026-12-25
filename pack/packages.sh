@@ -23,6 +23,9 @@ cat > "$desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=TiinyOS
+GenericName=AI Chat and Model Manager
+Comment=Chat, models and agents on your Tiiny box, over USB or Wi-Fi
+Keywords=Tiiny Pocket;LLM;local AI;assistant;agents;models;NPU;
 Exec=tiinyos %u
 Icon=tiinyos
 Categories=Utility;
@@ -51,7 +54,17 @@ Version: $version
 Architecture: amd64
 Maintainer: TiinyOS Linux <maci0@users.noreply.github.com>
 Depends: ca-certificates, coreutils, curl, util-linux
-Description: Linux launcher for TiinyOS
+Section: utils
+Priority: optional
+Homepage: https://github.com/maci0/tiinyos-linux
+Description: unofficial launcher for the TiinyOS desktop app
+ Runs Tiiny's official desktop app on x86-64 Linux and connects it to a Tiiny
+ box over USB or Wi-Fi. The app covers chat, models and agents.
+ .
+ The first start downloads TiinyOS from Tiiny and Electron from GitHub into
+ ~/.local/share/tiinyos. This package contains neither.
+ .
+ Not affiliated with or endorsed by Tiiny AI.
 CONTROL
 printf '2.0\n' > "$work/debian-binary"
 archive -C "$work" -czf "$work/control.tar.gz" ./control
@@ -62,7 +75,8 @@ cat > "$work/.PKGINFO" <<PKG
 pkgname = tiinyos
 pkgbase = tiinyos
 pkgver = $version-1
-pkgdesc = Linux launcher for TiinyOS
+pkgdesc = Unofficial launcher for TiinyOS, the desktop app for a Tiiny box over USB or Wi-Fi
+url = https://github.com/maci0/tiinyos-linux
 arch = x86_64
 license = MIT
 builddate = $epoch

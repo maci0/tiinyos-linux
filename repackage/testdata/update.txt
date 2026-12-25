@@ -1,0 +1,4 @@
+launcher  installed {launcher}  latest v0.12.0  update available true
+desktop  installed 1.1.2  latest 1.1.5  update available true
+desktop  installed 1.1.5  latest 1.1.5  update available false
+desktop  installed unavailable  latest 1.1.5  update available true

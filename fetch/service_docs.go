@@ -151,9 +151,12 @@ func restoreServiceDocs(versionDir string) error {
 	}
 	defer os.RemoveAll(work)
 	pkg := filepath.Join(work, "desktop.exe")
-	if err := download(record.URL, pkg, record.Size); err != nil {
+	m := watch("Service docs")
+	defer m.stop()
+	if err := download(m, record.URL, pkg, record.Size); err != nil {
 		return err
 	}
+	m.work("unpacking")
 	sum, _, err := sha256File(pkg)
 	if err != nil {
 		return err
@@ -171,5 +174,11 @@ func restoreServiceDocs(versionDir string) error {
 	if _, err := os.Stat(filepath.Join(work, nestedService)); errors.Is(err, fs.ErrNotExist) {
 		return errors.New("installer has no bundled PC service")
 	}
-	return unpackServiceDocs(filepath.Join(work, nestedService), work, dest)
+	if err := unpackServiceDocs(filepath.Join(work, nestedService), work, dest); err != nil {
+		return err
+	}
+	if m.screen != nil {
+		m.done("ready")
+	}
+	return nil
 }

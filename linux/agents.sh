@@ -29,6 +29,10 @@ fail() {
     printf 'tiinyos agents: %s\n' "$*" >&2
     exit 1
 }
+# Tell a person at a terminal what happened. Scripts keep the output they know.
+say() {
+    if [ -t 1 ]; then printf '%s\n' "$*"; fi
+}
 resolve_entry() {
     root="${XDG_DATA_HOME:-$HOME/.local/share}/tiinyos/linux-agents"
     release_dir="$root/$name/$version"
@@ -153,7 +157,14 @@ if [ "${1:-}" = device ]; then
     [ "$#" = 3 ] || { usage >&2; exit 2; }
     case "$2" in install|uninstall) ;; *) usage >&2; exit 2 ;; esac
     case "$3" in microagent|gauntlet) ;; *) usage >&2; exit 2 ;; esac
-    exec ssh -p 60022 tiiny@127.0.0.1 'test "$(uname -m)" = aarch64 && sh -s --' "$2" "$3" < "$0"
+    # shellcheck disable=SC2016 # The box expands this.
+    remote='test "$(uname -m)" = aarch64 && sh -s --'
+    if [ "$2" = uninstall ] && [ -t 1 ]; then
+        ssh -p 60022 tiiny@127.0.0.1 "$remote" "$2" "$3" < "$0"
+        say "Removed $3 from the box. To bring it back, run: tiinyos agents device install $3"
+        exit 0
+    fi
+    exec ssh -p 60022 tiiny@127.0.0.1 "$remote" "$2" "$3" < "$0"
 fi
 arch=$(uname -m)
 case "$arch" in
@@ -240,6 +251,7 @@ $record
 EOF_RECORD
 
 resolve_entry
+requested=$action
 if [ "$action" = update ]; then action=install; fi
 case "$action:$name" in
     run:gauntlet|run:microagent)
@@ -377,7 +389,7 @@ if [ "$action" = uninstall ]; then
     if [ "$kind" = source ] && entry_installed && [ ! -d "$release_dir" ]; then
         fail "$name is managed by its publisher's installer"
     fi
-    [ -d "$release_dir" ] || previous_release_installed || exit 0
+    [ -d "$release_dir" ] || previous_release_installed || { say "$name is not installed."; exit 0; }
 fi
 if [ "$action" = discard-paused ] || [ -n "${TIINY_RESUME_ID:-}" ]; then
     [ -d "$release_dir" ] || fail 'This paused download has changed'
@@ -529,6 +541,7 @@ if [ "$action" = rollback ]; then
     printf '%s\n' "$prior" > "$receipt"
     mv -fT "$receipt" "$release_dir/.rollback"
     touch "$root/.inventory-changed"
+    say "$name $prior is selected. To return to $version, run: tiinyos agents update $name"
     exit 0
 fi
 check_part() {
@@ -577,6 +590,10 @@ done
 [ "$action" != discard-paused ] || exit 0
 if [ "$action" = uninstall ]; then
     status=0
+    report="$name is not installed."
+    if entry_installed || previous_release_installed; then
+        report="Removed $name. To bring it back, run: tiinyos agents install $name"
+    fi
     case "$name" in
         gauntlet|microagent)
             for prior in "$root/$name"/[0-9]*; do
@@ -612,6 +629,7 @@ if [ "$action" = uninstall ]; then
         rm -f -- "$entry"
     fi
     touch "$root/.inventory-changed"
+    [ "$status" != 0 ] || say "$report"
     exit "$status"
 fi
 check_removal
@@ -632,6 +650,7 @@ finish_transfer() {
 }
 if [ "$kind" = deb ]; then desktop_package repair-menu; fi
 if { [ "$kind" = deb ] || [ "$kind" = tar ] || [ "$kind" = meeting ]; } && entry_installed; then
+    say "$name $version is already installed. Run: tiinyos agents run $name"
     exit 0
 fi
 if [ "$kind" != source ] && [ "$kind" != deb ] && [ -x "$entry" ] && matches_checksum "$entry"; then
@@ -642,7 +661,9 @@ if [ "$kind" != source ] && [ "$kind" != deb ] && [ -x "$entry" ] && matches_che
         profile_driver prepare "$entry"
     fi
     if [ "$arch" = aarch64 ]; then printf 'Run on Tiiny: %s\n' "$entry"; fi
-    printf '%s %s is already installed.\n' "$name" "$version"
+    printf '%s %s is already installed.' "$name" "$version"
+    if [ -t 1 ]; then printf ' Run: tiinyos agents run %s' "$name"; fi
+    printf '\n'
     exit 0
 fi
 
@@ -655,14 +676,23 @@ if [ "$progress" = 1 ]; then
     printf 'tiiny-download-start\n' >&2
     set -- --progress-bar
 fi
+# The Store reads curl's bar. Anyone else gets the launcher's progress line, or one plain
+# line per transfer away from a terminal.
 fetch_part() {
     set -- "$@" --fail --location --connect-timeout 20 --speed-time 90 --speed-limit 1 \
         --proto '=https' --proto-redir '=https' --write-out '%{response_code}' --output "$part" "$source_url"
     if [ "$controlled" = 1 ]; then
         curl "$@" > "$temp" &
         wait_worker "$!"
-    else
+    elif [ "$progress" = 1 ]; then
         curl "$@" > "$temp"
+    elif [ -t 2 ] && [ "${TERM:-dumb}" != dumb ] && [ -x "$(dirname -- "$0")/fetch" ]; then
+        "$(dirname -- "$0")/fetch" curl "$label" "$part" "$@" > "$temp"
+    else
+        verb=Downloading
+        if [ -s "$part" ]; then verb=Resuming; fi
+        printf '%s %s from %s\n' "$verb" "$label" "$source_url" >&2
+        curl --silent --show-error "$@" > "$temp"
     fi
 }
 download() {
@@ -697,16 +727,22 @@ transfer_error() {
             if [ -s "$archive_part" ]; then retain_download=1; fi ;;
     esac
 }
+transfer_range() {
+    if [ "$progress" = 1 ]; then printf 'tiiny-download-range %s %s %s\n' "$1" "$2" "$meeting_total_bytes" >&2; fi
+}
 if [ "$kind" = meeting ]; then
     stage=$(mktemp -d "$release_dir/.unpack.XXXXXXXX")
     # Total transfer includes the Electron runtime and its Linux SQLite binding.
-    printf 'tiiny-download-range 0 %s %s\n' "$meeting_app_bytes" "$meeting_total_bytes" >&2
+    transfer_range 0 "$meeting_app_bytes"
 fi
+label="$name $version"
 download "$archive_part" "$url" "$@"
 if [ "$kind" = meeting ]; then
-    printf 'tiiny-download-range %s %s %s\n' "$meeting_app_bytes" "$meeting_electron_bytes" "$meeting_total_bytes" >&2
+    transfer_range "$meeting_app_bytes" "$meeting_electron_bytes"
+    label='Electron 43.1.1'
     download "$electron_part" 'https://github.com/electron/electron/releases/download/v43.1.1/electron-v43.1.1-linux-x64.zip' "$@"
-    printf 'tiiny-download-range %s %s %s\n' "$((meeting_app_bytes + meeting_electron_bytes))" "$meeting_sqlite_bytes" "$meeting_total_bytes" >&2
+    transfer_range "$((meeting_app_bytes + meeting_electron_bytes))" "$meeting_sqlite_bytes"
+    label='SQLite 12.12.0'
     download "$sqlite_part" 'https://github.com/WiseLibs/better-sqlite3/releases/download/v12.12.0/better-sqlite3-v12.12.0-electron-v148-linux-x64.tar.gz' "$@"
 fi
 finish_transfer
@@ -755,4 +791,6 @@ if [ "$arch" = aarch64 ]; then
     printf 'Installed %s %s. Run on Tiiny: %s\n' "$name" "$version" "$entry"
     exit 0
 fi
-printf 'Installed %s %s. Run: tiinyos agents run %s\n' "$name" "$version" "$name"
+outcome=Installed
+if [ "$requested" = update ] && [ -t 1 ]; then outcome=Updated; fi
+printf '%s %s %s. Run: tiinyos agents run %s\n' "$outcome" "$name" "$version" "$name"

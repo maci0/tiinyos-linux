@@ -28,7 +28,11 @@ for tool in fetch 7zz pcsvr; do
 done
 PCSVR=$ROOT/pcsvr
 
-ELECTRON=${TIINY_ELECTRON:-$("$ROOT/fetch" electron "$TIINY_APP_DIR")}
+# Without a terminal, fetch announces a long download on the desktop. This file links its
+# two runs.
+NOTICE=${XDG_RUNTIME_DIR:-$TIINY_DATA_DIR}/tiinyos-notice.$$
+if [ "${1:-}" = stores ]; then NOTICE=; fi
+ELECTRON=${TIINY_ELECTRON:-$(TIINY_NOTICE="$NOTICE" "$ROOT/fetch" electron "$TIINY_APP_DIR")}
 if [ ! -x "$ELECTRON" ]; then
   echo "tiinyos: electron not found at $ELECTRON" >&2
   exit 1
@@ -37,7 +41,7 @@ export TIINY_ELECTRON="$ELECTRON"
 if [ "${1:-}" = stores ] && [ "${2:-}" = refresh ]; then
   exec env ELECTRON_RUN_AS_NODE=1 "$ELECTRON" "$ROOT/store-refresh.js"
 fi
-APP=$("$ROOT/fetch" app "$TIINY_APP_DIR")
+APP=$(TIINY_NOTICE="$NOTICE" "$ROOT/fetch" app "$TIINY_APP_DIR")
 
 # Before switching to private XDG directories, register the app menu, icon, Wayland ID
 # (CHROME_DESKTOP) and tiinyai:// links (web model providers and tray panel) in the real
@@ -58,7 +62,9 @@ case "$LAUNCH$TIINY_APP_DIR" in
     ENTRY="[Desktop Entry]
 Type=Application
 Name=TiinyOS
-Comment=Tiiny AI desktop app
+GenericName=AI Chat and Model Manager
+Comment=Chat, models and agents on your Tiiny box, over USB or Wi-Fi
+Keywords=Tiiny Pocket;LLM;local AI;assistant;agents;models;NPU;
 Exec=\"$LAUNCH\" %u
 Icon=$TIINY_APP_DIR/current/icon.png
 Terminal=false

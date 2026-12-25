@@ -31,6 +31,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fetch/runtimecheck"
+	"fetch/terminal"
 	"fmt"
 	"io"
 	"io/fs"
@@ -87,10 +88,6 @@ var metadataTimeout = 10 * time.Second
 var transferIdleTimeout = 90 * time.Second
 
 var electronZip = "electron-v" + electronVersion + "-linux-x64.zip"
-
-func logf(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "fetch: "+format+"\n", args...)
-}
 
 // versionKey parses 1.0.3, ignoring a leading v and any -/+ suffix.
 func versionKey(version string) ([]int, error) {
@@ -200,6 +197,7 @@ func latest(installed string) (*release, error) {
 // Large downloads have no total deadline. Bound the wait for headers and each body read.
 type artifactBody struct {
 	io.ReadCloser
+	size   int64 // Negative when the server does not say.
 	timer  *time.Timer
 	cancel context.CancelCauseFunc
 }
@@ -225,12 +223,14 @@ func getArtifact(url string) (*artifactBody, error) {
 		cancel(nil)
 		return nil, err
 	}
-	return &artifactBody{ReadCloser: resp.Body, timer: timer, cancel: cancel}, nil
+	return &artifactBody{ReadCloser: resp.Body, size: resp.ContentLength, timer: timer, cancel: cancel}, nil
 }
 
 // download writes url to dest via dest.part; size < 0 skips the check.
-func download(url, dest string, size int64) error {
-	logf("downloading %s", url)
+func download(m *meter, url, dest string, size int64) error {
+	if m.screen == nil {
+		logf("downloading %s", url)
+	}
 	body, err := getArtifact(url)
 	if err != nil {
 		return err
@@ -241,7 +241,12 @@ func download(url, dest string, size int64) error {
 	if err != nil {
 		return err
 	}
-	got, copyErr := io.Copy(out, body)
+	total := size
+	if total < 0 {
+		total = body.size
+	}
+	m.begin(url, total)
+	got, copyErr := io.Copy(io.MultiWriter(out, m), body)
 	if err := errors.Join(copyErr, out.Close()); err != nil {
 		os.Remove(part)
 		return err
@@ -524,6 +529,9 @@ func unpackApp(pkg, stage string, rel *release) (map[string]any, error) {
 }
 
 func install(root string, rel *release) error {
+	m := watch("TiinyOS " + rel.version)
+	defer m.stop()
+	m.started = func(total int64) { announceDownload(root, "TiinyOS "+rel.version, total) }
 	downloads := filepath.Join(root, "download")
 	if err := os.MkdirAll(downloads, 0o755); err != nil {
 		return err
@@ -544,10 +552,11 @@ func install(root string, rel *release) error {
 			return err
 		}
 		if !cached {
-			if err := download(rel.url, pkg, rel.size); err != nil {
+			if err := download(m, rel.url, pkg, rel.size); err != nil {
 				return err
 			}
 		}
+		m.work("unpacking")
 		manifest, err = unpackApp(pkg, stage, rel)
 		if err == nil {
 			break
@@ -563,6 +572,7 @@ func install(root string, rel *release) error {
 	}
 	// Only probe unpinned updates. Keep the installer for a later launcher retry.
 	if electron != "" && rel.sha256 == "" {
+		m.work("checking")
 		self, err := os.Executable()
 		if err != nil {
 			return err
@@ -606,7 +616,7 @@ func install(root string, rel *release) error {
 	if err := os.Rename(link, filepath.Join(root, "current")); err != nil {
 		return err
 	}
-	logf("installed TiinyOS %s", rel.version)
+	m.done("installed")
 	if err := os.Remove(pkg); err != nil {
 		logf("could not remove installed package: %v", err)
 	}
@@ -649,6 +659,9 @@ func lockInstallRoot(root string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	if terminal.On(os.Stderr) != nil && syscall.Flock(int(dir.Fd()), syscall.LOCK_EX|syscall.LOCK_NB) == syscall.EWOULDBLOCK {
+		logf("waiting for another TiinyOS start to finish its download")
+	}
 	if err := syscall.Flock(int(dir.Fd()), syscall.LOCK_EX); err != nil {
 		dir.Close()
 		return nil, err
@@ -679,6 +692,9 @@ func app(root string) (string, error) {
 				return err
 			}
 			if err := install(root, rel); err != nil {
+				if have != "" && announced() {
+					settleNotice("TiinyOS was not updated", "Version "+have+" opens instead.")
+				}
 				if have != "" || publishedRelease.sha256 == "" || !newer(rel.version, publishedRelease.version) {
 					return err
 				}
@@ -722,8 +738,10 @@ func electron(root string) (string, error) {
 	// Rename a runtime to ready only after verification and extraction. An interrupted
 	// replacement can finish offline on the next start.
 	ready := filepath.Join(root, ".electron-"+electronVersion+".ready")
+	m := watch("Electron " + electronVersion)
+	defer m.stop()
 	if runtimecheck.Check(ready) != nil {
-		if err := prepareElectron(root, ready); err != nil {
+		if err := prepareElectron(m, root, ready); err != nil {
 			return "", err
 		}
 	}
@@ -733,15 +751,17 @@ func electron(root string) (string, error) {
 	if err := os.Rename(ready, target); err != nil {
 		return "", err
 	}
-	logf("installed Electron %s", electronVersion)
+	m.done("installed")
 	return binary, nil
 }
 
-func prepareElectron(root, ready string) error {
+func prepareElectron(m *meter, root, ready string) error {
 	archive := filepath.Join(root, electronZip)
-	if err := download(electronBase+"/"+electronZip, archive, -1); err != nil {
+	m.started = func(total int64) { announceDownload(root, "Electron "+electronVersion, total) }
+	if err := download(m, electronBase+"/"+electronZip, archive, -1); err != nil {
 		return err
 	}
+	m.work("unpacking")
 	defer os.Remove(archive)
 	ctx, cancel := context.WithTimeout(context.Background(), metadataTimeout)
 	defer cancel()
@@ -977,8 +997,11 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 4 && os.Args[1] == "curl" {
+		os.Exit(followCurl(os.Args[2], os.Args[3], os.Args[4:]))
+	}
 	if len(os.Args) != 3 {
-		fmt.Fprintln(os.Stderr, "usage: fetch app|electron|docs|candidate|pinned DIR or fetch check DIR VERSION")
+		fmt.Fprintln(os.Stderr, "usage: fetch app|electron|docs|candidate|pinned DIR or fetch check DIR VERSION or fetch curl NAME FILE ARGS...")
 		os.Exit(2)
 	}
 	root, err := filepath.Abs(os.Args[2])
@@ -1000,9 +1023,13 @@ func main() {
 			os.Exit(2)
 		}
 		if err == nil {
+			if os.Args[1] == "app" && announced() {
+				settleNotice("TiinyOS is ready", "The window opens now.")
+			}
 			fmt.Println(out)
 			return
 		}
+		settleNotice("TiinyOS could not be installed", "Check the network and free disk space, then start it again. Run tiinyos in a terminal to see the reason.")
 	}
 	logf("%v", err)
 	os.Exit(1)

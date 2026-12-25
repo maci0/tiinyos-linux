@@ -107,12 +107,12 @@ func TestServiceDiagnostics(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	svc, running, connected := localStatus(srv.URL)
-	if !running || !connected || !svc.SSH.Running || svc.Version.Version != "test" {
+	svc, running, route := localStatus(srv.URL)
+	if !running || route == "" || !svc.SSH.Running || svc.Version.Version != "test" {
 		t.Fatal(svc)
 	}
-	_, running, connected = localStatus(srv.URL + "/missing")
-	if running || connected {
+	_, running, route = localStatus(srv.URL + "/missing")
+	if running || route != "" {
 		t.Fatal("unavailable service reported as running")
 	}
 }

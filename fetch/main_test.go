@@ -391,7 +391,7 @@ func TestStalledInstallerReleasesInstalledApp(t *testing.T) {
 	if files, err := os.ReadDir(filepath.Join(root, "download")); err != nil || len(files) != 0 {
 		t.Fatalf("partial installer left behind: %v, %v", files, err)
 	}
-	if err := download(server.URL+"/progress", filepath.Join(root, "slow"), 10); err != nil {
+	if err := download(watch("progress"), server.URL+"/progress", filepath.Join(root, "slow"), 10); err != nil {
 		t.Fatalf("interrupted a progressing download: %v", err)
 	}
 }

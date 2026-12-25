@@ -1,0 +1,34 @@
+Launch TiinyOS on Linux or manage local agents.
+
+Usage: tiinyos [OPTIONS] [COMMAND]
+
+  agents list                                 List available agent names and pinned versions.
+  agents install NAME [--dry-run]             Install the pinned agent release.
+  agents update NAME [--dry-run]              Update to the bundled release.
+  agents rollback NAME [--dry-run]            Select a previously verified Gauntlet or Microagent binary.
+  agents uninstall NAME [--dry-run]           Remove the local installation without confirmation.
+  agents device install NAME [--dry-run]      Install microagent or gauntlet on the connected Tiiny.
+  agents device uninstall NAME [--dry-run]    Remove microagent or gauntlet from the Tiiny without confirmation.
+  agents run NAME [ARGS...]                   Start an installed agent. Retrying repeats its work.
+
+Options:
+  -h, --help              Show help for a command
+  -V, --version           Print the launcher version
+  -o, --output text|json  Default: text, including pipes
+      --json              Same as --output json
+
+Examples:
+  tiinyos                       Open the desktop
+  tiinyos status --json         Check the running desktop
+  tiinyos update --check        Compare both release channels
+  tiinyos agents list --json    List releases for a script
+  tiinyos agents install gauntlet --dry-run
+  tiinyos agents install gauntlet
+  tiinyos agents run gauntlet --help
+  tiinyos schema agents list
+
+Place launcher options before the agent name for run. Desktop and run
+forward child output unchanged. Use -- before desktop arguments.
+Exit codes: 0 success, 1 failure, 2 usage, 3 doctor findings,
+4 incomplete update check. Text launches pass through child status.
+Docs: https://github.com/maci0/tiinyos-linux

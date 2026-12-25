@@ -1,0 +1,8 @@
+Launcher {launcher}
+Desktop 1.1.5
+Electron {electron} (ready true)
+PC service 0.1.62 (running true)
+Device connected true
+USB not detected
+DNS running true
+SSH proxy running true

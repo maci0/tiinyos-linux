@@ -1,0 +1,6 @@
+check  Desktop                  Launch tiinyos to install the desktop.
+check  Electron {electron}          Start tiinyos to repair the runtime.
+ok     Data permissions         
+check  PC service               Start the desktop and check data/pcsvr.log.
+check  USB (not detected)       Connect via USB or Wi-Fi. Use the desktop USB setup if prompted.
+check  Device discovery         Power on the box and check USB or the local network.

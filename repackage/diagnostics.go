@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fetch/runtimecheck"
+	"fetch/terminal"
 	"fmt"
 	"io"
 	"net"
@@ -43,6 +44,12 @@ func readLocal(base, path string, target any) bool {
 	return resp.StatusCode == 200 && json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(target) == nil
 }
 
+// Tests replace these.
+var (
+	serviceURL = "http://127.0.0.1:60000"
+	usbState   = usbLink
+)
+
 func usbLink() string {
 	state := "not detected"
 	links, _ := net.Interfaces()
@@ -66,27 +73,58 @@ func usbLink() string {
 	return state
 }
 
-func localStatus(base string) (serviceStatus, bool, bool) {
-	var svc serviceStatus
+// localStatus returns an empty route while no box is connected.
+func localStatus(base string) (svc serviceStatus, running bool, route string) {
 	var devices struct {
-		Effective *struct {
-			IP string `json:"device_ip"`
-		} `json:"effective_device"`
+		Effective *effectiveDevice `json:"effective_device"`
 	}
-	running := readLocal(base, "/status", &svc) && svc.Service == "running"
-	connected := running && readLocal(base, "/devices_list", &devices) && devices.Effective != nil && devices.Effective.IP != ""
-	return svc, running, connected
+	running = readLocal(base, "/status", &svc) && svc.Service == "running"
+	if !running || !readLocal(base, "/devices_list", &devices) || devices.Effective == nil || devices.Effective.IP == "" {
+		return svc, running, ""
+	}
+	return svc, running, devices.Effective.route()
 }
 
-func diagnostics(root, base string, command string) int {
-	svc, running, connected := localStatus(base)
+type effectiveDevice struct {
+	IP        string `json:"device_ip"`
+	Local     bool   `json:"local"`
+	USB       bool   `json:"usb"`
+	Endpoints []struct {
+		Kind    string `json:"kind"`
+		Address string `json:"address"`
+	} `json:"endpoints"`
+}
+
+// route names how the box is reached. Only this word leaves the record.
+func (d effectiveDevice) route() string {
+	if d.Local || d.USB {
+		return "USB"
+	}
+	for _, endpoint := range d.Endpoints {
+		if endpoint.Address == d.IP {
+			switch endpoint.Kind {
+			case "wifi":
+				return "Wi-Fi"
+			case "usb":
+				return "USB"
+			case "vpn":
+				return "a VPN"
+			}
+		}
+	}
+	return "the local network"
+}
+
+func diagnostics(root, command string, repaired bool) int {
+	svc, running, route := localStatus(serviceURL)
+	connected := route != ""
 	app := filepath.Join(root, "app")
 	desktop, _ := os.Readlink(filepath.Join(app, "current"))
 	if _, err := os.Stat(filepath.Join(app, "current", "app.asar")); err != nil {
 		desktop = ""
 	}
 	runtimeOK := runtimecheck.Check(filepath.Join(app, "electron-"+runtimecheck.Version)) == nil
-	usb := usbLink()
+	usb := usbState()
 	if command != "doctor" {
 		if command == "support" {
 			structured = true
@@ -98,13 +136,16 @@ func diagnostics(root, base string, command string) int {
 			}
 		}
 		report := object{"launcher": version, "desktop": desktop, "service": svc.Version.Version, "running": running, "connected": connected, "dns": running && svc.DNS.Running, "ssh_proxy": running && svc.SSH.Running, "usb": usb, "electron": runtimecheck.Version, "runtime_ready": runtimeOK}
-		if structured {
+		if p := openPage(); p != nil {
+			p.showStatus(svc, desktop, usb, route, running, runtimeOK)
+		} else if structured {
 			emit(report)
 		} else {
 			fmt.Printf("Launcher %s\nDesktop %s\nElectron %s (ready %t)\nPC service %s (running %t)\nDevice connected %t\nUSB %s\nDNS running %t\nSSH proxy running %t\n", version, displayVersion(desktop), runtimecheck.Version, runtimeOK, displayVersion(svc.Version.Version), running, connected, usb, running && svc.DNS.Running, running && svc.SSH.Running)
 		}
 		return 0
 	}
+	p := openPage()
 	checks := []object{}
 	code := 0
 	check := func(name string, ok bool, hint string) {
@@ -114,7 +155,7 @@ func diagnostics(root, base string, command string) int {
 			code = 3
 		}
 		checks = append(checks, object{"name": name, "ok": ok, "hint": hint})
-		if !structured {
+		if !structured && p == nil {
 			label := "ok"
 			if !ok {
 				label = "check"
@@ -135,7 +176,9 @@ func diagnostics(root, base string, command string) int {
 	check("PC service", running, "Start the desktop and check data/pcsvr.log.")
 	check("USB ("+usb+")", usb == "configured" || connected, "Connect via USB or Wi-Fi. Use the desktop USB setup if prompted.")
 	check("Device discovery", connected, "Power on the box and check USB or the local network.")
-	if structured {
+	if p != nil {
+		p.showDoctor(checks, usb, route, repaired)
+	} else if structured {
 		emit(object{"items": checks})
 	}
 	return code
@@ -145,6 +188,11 @@ func displayVersion(v string) string {
 		return "unavailable"
 	}
 	return v
+}
+
+type updateRow struct {
+	Component, Installed, Latest, Error string
+	Available                           bool
 }
 
 func checkUpdates(app string) int {
@@ -164,26 +212,33 @@ func checkUpdates(app string) int {
 	if err != nil {
 		fatal(err)
 	}
-	var rows []struct {
-		Component, Installed, Latest, Error string
-		Available                           bool
-	}
-	if err = json.Unmarshal(data, &rows); err != nil {
+	return reportUpdates(app, data)
+}
+
+func reportUpdates(app string, data []byte) int {
+	var rows []updateRow
+	if err := json.Unmarshal(data, &rows); err != nil {
 		fatal(err)
 	}
 	code := 0
+	p := openPage()
 	for _, r := range rows {
 		if r.Error != "" {
 			code = 4
 		}
-		if !structured {
+		if structured {
+			continue
+		}
+		if p == nil {
 			fmt.Printf("%s  installed %s  latest %s  update available %t\n", r.Component, displayVersion(r.Installed), displayVersion(r.Latest), r.Available)
-			if r.Error != "" {
-				fmt.Fprintln(os.Stderr, r.Error)
-			}
+		}
+		if r.Error != "" && (p == nil || terminal.On(os.Stderr) == nil) {
+			fmt.Fprintln(os.Stderr, r.Error)
 		}
 	}
-	if structured {
+	if p != nil {
+		p.showUpdates(app, rows)
+	} else if structured {
 		emit(object{"items": json.RawMessage(data)})
 	}
 	return code

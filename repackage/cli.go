@@ -122,6 +122,10 @@ func describe(target string, schema bool) {
 				{"kind": "failed", "exit_code": 1, "retryable": false, "description": "Launcher or child process failed."}}})
 		return
 	}
+	if p := openPage(); p != nil {
+		p.showHelp(target, selected)
+		return
+	}
 	help.WriteString(`
 Options:
   -h, --help              Show help for a command
@@ -226,9 +230,25 @@ func bundledFile(name string) []byte {
 	return data
 }
 
-func agentList() []object {
-	cmd := exec.Command("/bin/sh", "-s", "--", "list")
+// The script arrives on stdin, so it runs without unpacking the launcher.
+func agentScript(action string) *exec.Cmd {
+	cmd := exec.Command("/bin/sh", "-s", "--", action)
 	cmd.Stdin = bytes.NewReader(bundledFile("agents.sh"))
+	return cmd
+}
+
+func installedAgents() map[string]bool {
+	installed := map[string]bool{}
+	// Only decorates the list, so a failure leaves it out.
+	out, _ := agentScript("inventory").Output()
+	for name := range strings.FieldsSeq(string(out)) {
+		installed[name] = true
+	}
+	return installed
+}
+
+func agentList() []object {
+	cmd := agentScript("list")
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {

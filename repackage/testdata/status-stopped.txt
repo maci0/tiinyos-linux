@@ -1,0 +1,8 @@
+Launcher {launcher}
+Desktop unavailable
+Electron {electron} (ready false)
+PC service unavailable (running false)
+Device connected false
+USB not detected
+DNS running false
+SSH proxy running false

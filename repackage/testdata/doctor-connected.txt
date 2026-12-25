@@ -1,0 +1,6 @@
+ok     Desktop                  
+ok     Electron {electron}          
+ok     Data permissions         
+ok     PC service               
+ok     USB (not detected)       
+ok     Device discovery         
