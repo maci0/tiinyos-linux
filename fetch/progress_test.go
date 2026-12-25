@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"crypto/tls"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -199,9 +200,8 @@ func TestLogLinesStayAboveTheMeter(t *testing.T) {
 	m.done("installed")
 	os.Stderr = saved
 	screen.Close()
-	data := make([]byte, 4096)
-	n, _ := control.Read(data)
-	lines, _ := screenText(t, strings.ReplaceAll(string(data[:n]), "\r\n", "\n"), 80)
+	data, _ := io.ReadAll(control)
+	lines, _ := screenText(t, strings.ReplaceAll(string(data), "\r\n", "\n"), 80)
 	if len(lines) != 3 || lines[0] != "fetch: cached installer rejected" || !strings.HasPrefix(lines[1], "  TiinyOS 1.1.6     installed 0 kB from example.com in 20 s") {
 		t.Fatalf("screen %q", lines)
 	}

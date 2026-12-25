@@ -24,8 +24,9 @@ func followCurl(name, part string, args []string) int {
 		return 1
 	}
 	defer headers.Close()
+	stderr := &notes{}
 	cmd := exec.Command("curl", append([]string{"--silent", "--show-error", "--dump-header", "/dev/fd/3"}, args...)...)
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, notes{}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, stderr
 	cmd.ExtraFiles = []*os.File{sink}
 	var total atomic.Int64
 	total.Store(-1)
@@ -46,6 +47,7 @@ func followCurl(name, part string, args []string) int {
 	go readTotal(headers, &total)
 	m.begin(args[len(args)-1], -1)
 	err = cmd.Wait()
+	stderr.flush()
 	if err == nil {
 		m.done("downloaded")
 		return 0
@@ -60,12 +62,28 @@ func followCurl(name, part string, args []string) int {
 	return 1
 }
 
-// notes keeps curl's messages above the meter.
-type notes struct{}
+// notes buffers partial writes from curl and prints complete lines above the meter.
+type notes struct {
+	buf strings.Builder
+}
 
-func (notes) Write(p []byte) (int, error) {
-	above(terminalText(string(p)))
+func (n *notes) Write(p []byte) (int, error) {
+	n.buf.Write(p)
+	s := n.buf.String()
+	if i := strings.LastIndexByte(s, '\n'); i >= 0 {
+		above(terminalText(s[:i+1]))
+		n.buf.Reset()
+		n.buf.WriteString(s[i+1:])
+	}
 	return len(p), nil
+}
+
+func (n *notes) flush() {
+	if n.buf.Len() == 0 {
+		return
+	}
+	above(terminalText(n.buf.String()) + "\n")
+	n.buf.Reset()
 }
 
 // terminalText drops control characters except line breaks: servers choose parts of
