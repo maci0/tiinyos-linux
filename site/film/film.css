@@ -1,0 +1,54 @@
+@import "../src/tokens.css";
+
+/* Drawn at 1920x1080. film.ts sets opacity and transform for each frame. */
+* { margin: 0; box-sizing: border-box; }
+body { width: 100vw; height: 100vh; overflow: hidden; background: var(--deep); color: var(--snow); font-family: var(--sans); }
+#scene, #dusk { position: absolute; inset: 0; width: 100%; height: 100%; }
+#dusk { background: var(--deep); }
+h1, h2 { font-weight: 600; letter-spacing: -0.03em; word-spacing: 0.06em; line-height: 1.02; }
+
+#logo { position: absolute; left: 96px; top: 72px; height: 56px; }
+#title { position: absolute; left: 92px; top: 192px; font-size: 156px; }
+#title span { display: block; overflow: hidden; padding: 0 0.1em 0.2em 0; margin-bottom: -0.2em; }
+#title b { display: block; font-weight: inherit; }
+#unofficial { position: absolute; left: 96px; top: 560px; font-size: 26px; }
+
+section { position: absolute; inset: 0; }
+h2 { font-size: 84px; text-wrap: balance; }
+
+#store h2 { position: absolute; left: 96px; top: 150px; width: 560px; }
+#store img { position: absolute; left: 740px; top: 110px; width: 1420px; border-radius: 16px; box-shadow: 0 60px 120px rgb(6 26 36 / 0.6); }
+
+#status h2 { position: absolute; left: 96px; top: 110px; width: 1000px; }
+.terminal {
+  position: absolute; left: 96px; right: 96px; top: 390px; bottom: -40px; padding: 64px 72px;
+  border-radius: 16px; background: var(--deep); box-shadow: 0 60px 120px rgb(6 26 36 / 0.6);
+  font: 400 44px/1.5 var(--mono); font-variant-ligatures: none;
+}
+.faint, dt { color: var(--haze); }
+#answer { display: grid; grid-template-columns: 330px 1fr; align-items: start; margin-top: 44px; }
+#answer svg { width: 130px; fill: var(--snow); }
+#answer .lit { fill: var(--light); }
+#answer strong { font-size: 60px; line-height: 1.1; }
+dl { grid-column: 1 / -1; display: grid; grid-template-columns: 330px 1fr; margin-top: 36px; }
+dd { margin: 0; }
+
+#api h2 { position: absolute; left: 96px; top: 110px; }
+#api p { position: absolute; left: 92px; top: 330px; font: 200 114px/1 var(--mono); font-variant-ligatures: none; letter-spacing: -0.04em; white-space: nowrap; }
+#api p + p { top: 540px; }
+#api p + p + p { top: 750px; }
+#api b { font-weight: 700; }
+
+#end { display: grid; align-content: end; justify-items: center; padding-bottom: 84px; }
+/* Without the tile: the mark already fills the sky. */
+#end img { height: 120px; object-view-box: inset(0 0 0 23.5%); }
+#end p { margin-top: 34px; font: 400 46px/1.3 var(--mono); }
+#end small { margin-top: 26px; font-size: 26px; }
+
+/* 1200x630 link preview and the wide README banner. */
+.preview #title { left: 60px; top: 142px; font-size: 100px; }
+.preview #logo { left: 62px; top: 56px; height: 42px; }
+.preview #unofficial { left: 62px; top: 586px; font-size: 21px; color: var(--ink); }
+.banner #title { left: 72px; top: 144px; font-size: 104px; }
+.banner #logo { left: 74px; top: 66px; height: 48px; }
+.banner #unofficial { left: 74px; top: 514px; font-size: 22px; color: var(--ink); }

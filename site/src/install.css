@@ -1,0 +1,97 @@
+.page > .install {
+  padding-bottom: var(--air);
+}
+
+.way > * + * {
+  margin-top: 0.4rem;
+}
+
+/* The main way in, at the size of a statement. */
+.single {
+  margin-top: clamp(2.5rem, 5vw, 5rem);
+}
+
+.single .cmd {
+  margin-top: 1.5rem;
+  padding: clamp(1rem, 2vw, 2.25rem) 0 clamp(1rem, 2vw, 2.25rem) clamp(1rem, 2vw, 2.25rem);
+  border-radius: var(--radius);
+  background: var(--ice);
+}
+
+.single .cmd pre {
+  padding-block: 0.4rem;
+  font-size: clamp(0.9375rem, 1.55vw, 2.375rem);
+  letter-spacing: -0.02em;
+}
+
+.single .copy {
+  margin: 0 1rem 0 auto;
+  color: var(--ink);
+}
+
+.single .copy:hover {
+  background: var(--snow);
+}
+
+.packages {
+  display: grid;
+  grid-template-columns: 4fr 5fr 4fr;
+  gap: 1.5rem var(--gap);
+  margin-top: clamp(3rem, 5vw, 5.5rem);
+}
+
+.packages > * {
+  min-width: 0;
+}
+
+.packages > p {
+  grid-column: 1 / -1;
+}
+
+.packages .cmd pre {
+  font-size: clamp(0.8125rem, 0.97vw, 1.1875rem);
+}
+
+.after {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3rem var(--gap);
+  margin-top: clamp(4rem, 7vw, 8rem);
+  padding-top: clamp(2rem, 3vw, 3.5rem);
+  border-top: 1.5px solid var(--ink);
+}
+
+.after h3 {
+  font-size: clamp(1.5rem, 2.6vw, 3.25rem);
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.after .way > p {
+  margin-top: 1rem;
+}
+
+.after ul {
+  display: grid;
+  gap: 0.6rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 40rem) {
+  .single .cmd {
+    padding-right: 0.75rem;
+  }
+
+  .single .copy {
+    top: 0.25rem;
+    margin: 0;
+  }
+}
+
+@media (max-width: 62rem) {
+  .packages,
+  .after {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

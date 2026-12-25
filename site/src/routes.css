@@ -1,0 +1,318 @@
+/* The section is the mark at full size: two i's, and one bar of light while any link is up. */
+.page > .routes {
+  --i: clamp(1.75rem, 5.6vw, 9rem);
+  --bar: calc(var(--i) * 0.77);
+  --rise: calc(var(--bar) + var(--i) * 0.5);
+  --inset: clamp(0.9rem, 3vw, 4rem);
+  position: relative;
+  margin-top: var(--air);
+  padding-top: var(--rise);
+}
+
+.pillar {
+  position: absolute;
+  top: var(--rise);
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: var(--i);
+  border-radius: calc(var(--i) * 0.12);
+  background: var(--ink);
+  color: var(--snow);
+}
+
+.pillar span {
+  font-size: clamp(0.875rem, 2.1vw, 3.25rem);
+  font-weight: 560;
+  letter-spacing: -0.01em;
+  writing-mode: sideways-lr;
+}
+
+.box span {
+  writing-mode: vertical-rl;
+}
+
+.pillar::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--rise));
+  left: 0;
+  width: 100%;
+  height: var(--bar);
+  border-radius: var(--bar);
+  background: var(--ink);
+  transition:
+    width 0.9s var(--ease),
+    background-color 0.35s;
+}
+
+/* The pale core of the light, as in the mark. */
+.pillar::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: calc(-1 * var(--rise) + var(--bar) * 0.26);
+  left: calc(var(--bar) * 0.26);
+  width: calc(50vw - var(--gutter));
+  height: calc(var(--bar) * 0.48);
+  border-radius: var(--bar);
+  background: var(--light-core);
+  scale: 0 1;
+  transform-origin: 0 50%;
+  transition: scale 0.9s var(--ease);
+}
+
+.pc {
+  left: var(--gutter);
+}
+
+.box {
+  right: var(--gutter);
+}
+
+.box::before {
+  right: 0;
+  left: auto;
+}
+
+.box::after {
+  right: calc(var(--bar) * 0.26);
+  left: auto;
+  transform-origin: 100% 50%;
+}
+
+.routes:has(input:checked) .pillar::after {
+  scale: 1 1;
+}
+
+.routes:has(input:checked) .pillar::before {
+  width: calc(50vw - var(--gutter) + var(--bar) / 2);
+  background: var(--light);
+}
+
+.between {
+  padding: clamp(0.25rem, 1vw, 1.5rem) calc(var(--i) + var(--inset)) 0;
+}
+
+.between > p {
+  margin-top: 1.25rem;
+}
+
+.routes fieldset {
+  margin-top: clamp(2.5rem, 5vw, 5rem);
+}
+
+.link {
+  --state: var(--slate);
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  height: clamp(5.5rem, 8vw, 9rem);
+  margin-inline: calc(-1 * var(--inset));
+  padding: 0 var(--inset) 0.55rem;
+  cursor: pointer;
+}
+
+.link-name {
+  font-size: clamp(1.5rem, 2.6vw, 3.25rem);
+  font-weight: 560;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.link-note {
+  color: var(--slate);
+}
+
+.link input {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: -0.95rem;
+  width: 5.5rem;
+  height: 1.9rem;
+  margin: 0;
+  translate: -50% 0;
+  border: 1.5px solid var(--ink);
+  border-radius: 1rem;
+  background: var(--snow);
+  cursor: pointer;
+  appearance: none;
+}
+
+.link input:hover {
+  background: var(--ink);
+}
+
+/* The word on the switch; the input under it is what takes the click. */
+.cutter {
+  position: absolute;
+  z-index: 2;
+  left: 50%;
+  bottom: -0.95rem;
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 1.9rem;
+  translate: -50% 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.link input:hover ~ .cutter {
+  color: var(--snow);
+}
+
+.link:has(:checked) .cutter span + span,
+.link:has(input:not(:checked)) .cutter span:first-child {
+  display: none;
+}
+
+/* Each link is two halves held by the two i's; cut, they let go in the middle and sag. */
+.wire {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  container-type: inline-size;
+}
+
+.wire i {
+  position: absolute;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background: var(--state);
+  transform-origin: 0 50%;
+  transition:
+    width 0.5s var(--ease),
+    rotate 0.6s var(--ease);
+}
+
+.wire i + i {
+  right: 0;
+  left: auto;
+  transform-origin: 100% 50%;
+}
+
+.link:has(input:not(:checked)) .wire i {
+  width: 34%;
+  background: var(--haze);
+  rotate: 1.6deg;
+}
+
+.link:has(input:not(:checked)) .wire i + i {
+  rotate: -1.6deg;
+}
+
+.link:has(input:not(:checked)) .link-name {
+  color: var(--slate);
+}
+
+/* All four answers share one cell, so the tallest sets the height and a cut never moves the page. */
+.readout {
+  display: grid;
+  margin-top: clamp(2rem, 4vw, 4rem);
+  padding-bottom: clamp(1.5rem, 3vw, 3.5rem);
+}
+
+.readout > div {
+  display: grid;
+  grid-area: 1 / 1;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem var(--gap);
+  align-content: start;
+  visibility: hidden;
+}
+
+.readout h3 {
+  font-size: clamp(1.75rem, 3.4vw, 4.25rem);
+  font-weight: 560;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+.routes:has([name="usb"]:checked) [data-route="usb"],
+.routes:has([name="usb"]:not(:checked)):has([name="wifi"]:checked) [data-route="wifi"],
+.routes:has([name="usb"]:not(:checked)):has([name="wifi"]:not(:checked)):has([name="tailscale"]:checked) [data-route="tailscale"],
+.routes:not(:has(input:checked)) [data-route="none"] {
+  visibility: visible;
+}
+
+/* The link in use: the first intact one in order of preference. */
+.usb:has(:checked) i,
+.routes:has([name="usb"]:not(:checked)) .wifi:has(:checked) i,
+.routes:has([name="usb"]:not(:checked)):has([name="wifi"]:not(:checked)) .tailscale:has(:checked) i {
+  height: 9px;
+  margin-top: -3px;
+
+  &::before {
+    content: "";
+  }
+}
+
+.wire i {
+  overflow: hidden;
+}
+
+.wire i::before {
+  position: absolute;
+  inset: 0 0 0 -88px;
+  background: repeating-linear-gradient(90deg, var(--light) 0 64px, var(--light-core) 64px 88px);
+}
+
+/* Starts mid-dash, so the traffic runs on across the join. */
+.wire i + i::before {
+  left: calc(-88px - mod(50cqi, 88px));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .moving .wire i::before {
+    animation: traffic 0.7s linear infinite;
+  }
+
+  .still .wire i::before {
+    animation-play-state: paused;
+  }
+}
+
+@keyframes traffic {
+  to {
+    transform: translateX(88px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wire i,
+  .pillar::before,
+  .pillar::after {
+    transition: none;
+  }
+}
+
+@media (max-width: 52rem) {
+  .link {
+    grid-template-columns: 1fr;
+    align-content: end;
+    height: 7rem;
+    padding-bottom: 1.25rem;
+  }
+
+  .link-note {
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .link input,
+  .cutter {
+    left: auto;
+    right: 1rem;
+    translate: 0 0;
+  }
+
+  .readout > div {
+    grid-template-columns: 1fr;
+  }
+}

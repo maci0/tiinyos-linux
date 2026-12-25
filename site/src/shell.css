@@ -1,0 +1,208 @@
+.page > .shell {
+  --focus: var(--snow);
+  display: grid;
+  grid-template-columns: minmax(11rem, 3fr) minmax(0, 9fr);
+  gap: clamp(2.5rem, 5vw, 5.5rem) var(--gap);
+  margin-top: var(--air);
+  padding-block: clamp(6rem, 9vw, 11rem) clamp(4rem, 6vw, 8rem);
+  background: var(--deep);
+  color: var(--snow);
+  caret-color: var(--light);
+}
+
+/* A link here lands on the dark ground, not below the edge of it. */
+#command-line {
+  scroll-margin-top: calc(-0.5rem - var(--top));
+}
+
+.shell-intro {
+  grid-column: 2;
+}
+
+.shell h2 + p {
+  max-width: 36em;
+  margin-top: 1.75rem;
+  color: var(--ice);
+}
+
+.picks,
+.console {
+  font-family: var(--mono);
+}
+
+.picks {
+  color: var(--haze);
+  font-size: 1rem;
+}
+
+.picks button {
+  position: relative;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.picks button:hover {
+  color: var(--snow);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.picks [aria-current] {
+  color: var(--light);
+}
+
+.picks li {
+  min-height: 2.75rem;
+}
+
+/* Room for the length of doctor, so the short answers swap without moving the page. Longer ones scroll. */
+.console {
+  --type: clamp(0.8125rem, 0.98vw, 1.1875rem);
+  --lines: 15;
+  --most: 20;
+  min-width: 0;
+  min-height: calc(5rem + clamp(1.25rem, 2.9vw, 4rem) * 1.5 + var(--lines) * 1.65 * var(--type));
+}
+
+.prompt {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  padding-bottom: 0.35em;
+  border-bottom: 1.5px solid color-mix(in oklab, var(--haze) 45%, var(--deep));
+  font-size: clamp(1.25rem, 2.9vw, 4rem);
+  letter-spacing: -0.04em;
+}
+
+.prompt:focus-within {
+  border-color: var(--snow);
+}
+
+.prompt label {
+  color: var(--haze);
+}
+
+.prompt input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  letter-spacing: inherit;
+}
+
+.prompt button {
+  align-self: center;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border: 1.5px solid currentColor;
+  border-radius: var(--radius);
+  background: none;
+  font: 600 1.0625rem / 1 var(--sans);
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.prompt button:hover {
+  background: var(--snow);
+  color: var(--ink);
+}
+
+.answer {
+  display: block;
+  max-height: calc(var(--most) * 1.65 * var(--type));
+  margin-top: 1.5rem;
+  overflow-y: auto;
+  scrollbar-color: var(--slate) transparent;
+  color: var(--ice);
+  font-size: var(--type);
+  line-height: 1.65;
+}
+
+/* More to scroll to. */
+.answer.more {
+  mask: linear-gradient(#000 calc(100% - 3.5rem), transparent);
+}
+
+.answer code {
+  font-size: 1em;
+}
+
+.answer code > span {
+  display: block;
+  white-space: pre-wrap;
+}
+
+/* The program's own colors, on the page's night. */
+.answer .bold {
+  color: var(--snow);
+  font-weight: 650;
+}
+
+.answer .quiet {
+  color: var(--haze);
+}
+
+.answer .fault {
+  color: #ff9285;
+  font-weight: 650;
+}
+
+.answer .light {
+  color: var(--light);
+}
+
+/* Block characters fill their cell, as in a terminal; the extra pixel closes the seam to the next line. */
+.answer i {
+  display: inline-block;
+  width: calc(var(--n) * 1ch);
+  height: calc(1.65em + 1px);
+  margin-bottom: -1px;
+  background: currentColor;
+  vertical-align: top;
+}
+
+.answer .half {
+  height: 0.82em;
+}
+
+/* The page speaking, not the program. */
+.reply code {
+  color: var(--snow);
+  font-family: var(--sans);
+  font-size: 1.1em;
+}
+
+.exit {
+  margin-top: 1rem;
+  color: var(--haze);
+  font-size: 0.9375rem;
+}
+
+@media (max-width: 62rem) {
+  .page > .shell {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2rem;
+  }
+
+  .shell-intro {
+    grid-column: 1;
+  }
+
+  .console {
+    --lines: 11;
+    --most: 26;
+  }
+
+  ul.picks {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 1.5rem;
+  }
+}

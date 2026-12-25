@@ -1,0 +1,11 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "root": true,
+  "files": { "includes": ["**", "!dist", "!node_modules"] },
+  "formatter": { "lineWidth": 120, "indentStyle": "space" },
+  "linter": {
+    "rules": {
+      "style": { "noDescendingSpecificity": "off" }
+    }
+  }
+}

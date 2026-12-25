@@ -1,0 +1,755 @@
+.world {
+  position: fixed;
+  z-index: 0;
+  inset: 0 0 auto;
+  height: 100lvh;
+  background: linear-gradient(#143344, #3f7085 56%, var(--haze) 57%, var(--ice));
+}
+
+.poster,
+.poster img,
+#scene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.poster img {
+  object-fit: cover;
+}
+
+/* Not fetched until it is needed; it then covers the unlit one, which stays until it has loaded. */
+.poster-on {
+  display: none;
+}
+
+.linked:not(.live) .poster-on {
+  display: block;
+}
+
+#scene {
+  opacity: 0;
+  touch-action: pan-y;
+}
+
+.live #scene {
+  opacity: 1;
+  transition: opacity 0.9s;
+}
+
+/* Keeps passing snowflakes from washing out the header's text over the blue-hour sky. */
+.world::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--top) * 1.25);
+  background: linear-gradient(color-mix(in srgb, var(--deep) 62%, transparent) 45%, color-mix(in srgb, var(--deep) 22%, transparent) 75%, transparent);
+  pointer-events: none;
+}
+
+.top[data-ground="night"] ~ .world::after {
+  opacity: 0;
+}
+
+main,
+.night {
+  position: relative;
+  z-index: 1;
+}
+
+/* The pointer passes through the hero to the plug in the scene. */
+main {
+  pointer-events: none;
+}
+
+.page {
+  pointer-events: auto;
+}
+
+/* Header: transparent over the scene, solid once the page's snow is under it. */
+.top {
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  height: var(--top);
+  padding-inline: var(--gutter);
+  color: var(--snow);
+  font-size: 1rem;
+  /* The text switches halfway through the change of ground, where both colors still read. */
+  transition:
+    background-color 0.24s linear,
+    color 0s 0.12s;
+}
+
+@media (scripting: enabled) {
+  .top {
+    position: fixed;
+  }
+}
+
+.top:is([data-ground="fog"], [data-ground="snow"]) {
+  background: var(--snow);
+  color: var(--ink);
+}
+
+.top[data-ground="shell"] {
+  background: var(--deep);
+}
+
+/* The hero's fog has reached the header but not yet the sky below it: the header's edge is soft. */
+main::before {
+  content: "";
+  position: fixed;
+  top: var(--top);
+  right: 0;
+  left: 0;
+  height: 34svh;
+  background: linear-gradient(var(--snow), color-mix(in srgb, var(--snow) 72%, transparent) 40%, transparent);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+
+.top[data-ground="fog"] ~ main::before {
+  opacity: 1;
+}
+
+.top:is([data-ground="field"], [data-ground="shell"], [data-ground="night"]) {
+  --focus: var(--snow);
+}
+
+.mark {
+  display: block;
+  padding-block: 0.75rem;
+}
+
+.mark svg {
+  display: block;
+  width: auto;
+  height: 1.625rem;
+  fill: currentColor;
+}
+
+/* Two dots of the two i's; connected, the first one reaches across and they are one light. */
+.dot {
+  width: 140px;
+  transition:
+    width 0.7s var(--ease),
+    fill 0.4s;
+}
+
+.linked .dot {
+  fill: var(--light);
+}
+
+.linked .dot:first-of-type {
+  width: 433px;
+}
+
+/* The light-ground wordmark's amber, from docs/logo-light.svg. */
+.linked :is([data-ground="fog"], [data-ground="snow"]) .dot {
+  fill: #f59300;
+}
+
+.top nav {
+  display: flex;
+  gap: clamp(1rem, 2.2vw, 2.5rem);
+}
+
+.top nav a {
+  padding-block: 0.75rem;
+  font-weight: 500;
+  text-decoration-color: transparent;
+}
+
+.top nav a:hover {
+  text-decoration-color: currentColor;
+}
+
+/* Hero: the scene keeps the pointer except over the copy. It stands in front of the page's fog. */
+.hero {
+  position: relative;
+  z-index: 1;
+  height: 100svh;
+  padding: 0 var(--gutter);
+  pointer-events: none;
+}
+
+.hero-copy,
+.hero button {
+  pointer-events: auto;
+}
+
+/* Copy stands in the sky, above the horizon at 56%. */
+.hero-copy {
+  --focus: var(--snow);
+  width: calc(52vw - var(--gutter));
+  padding-top: max(5rem, 11.4svh);
+  color: var(--snow);
+  /* Scrolling, the copy dissolves before it reaches the header. */
+  mask: linear-gradient(transparent calc(var(--scrolled, 0px) + var(--top) - 0.9rem), #000 calc(var(--scrolled, 0px) + var(--top) + min(var(--scrolled, 0px), 2.5rem)));
+}
+
+h1 {
+  font-size: clamp(2.75rem, min(6.5vw, 10.4svh), 10rem);
+  font-weight: 620;
+  letter-spacing: -0.035em;
+  word-spacing: 0.08em;
+  line-height: 0.94;
+}
+
+.lede {
+  max-width: 33em;
+  margin-top: 1.1em;
+  font-size: clamp(1.0625rem, min(1.4vw, 2.4svh), 1.625rem);
+  line-height: 1.42;
+}
+
+.get {
+  display: flex;
+  align-items: flex-start;
+  gap: clamp(1rem, 1.6vw, 2rem);
+  margin-top: clamp(1.1rem, 2.6svh, 2.25rem);
+}
+
+.get .button {
+  flex: none;
+  background: var(--snow);
+  color: var(--ink);
+}
+
+.get .button > span {
+  color: var(--slate);
+}
+
+.get .button:hover {
+  background: var(--light-core);
+}
+
+.get .copy {
+  color: var(--ice);
+}
+
+.get .copy:hover {
+  background: color-mix(in oklab, var(--snow) 16%, transparent);
+  color: var(--snow);
+}
+
+.get .copy span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.get .cmd pre {
+  /* The first line ends at "tiinyos-linux/". */
+  max-width: 58ch;
+  padding-block: 0.1rem 0;
+  font-size: clamp(0.78rem, 0.9vw, 1.125rem);
+}
+
+.unofficial {
+  text-wrap: balance;
+  margin-top: clamp(0.75rem, 2svh, 1.75rem);
+  font-size: clamp(0.9375rem, 1.05vw, 1.1875rem);
+}
+
+/* The button above the plug and the hint below it; the scene keeps the plug near 46% across, 86% down. */
+.plug {
+  position: absolute;
+  top: 74.5%;
+  bottom: 2.5%;
+  left: 45vw;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  translate: -100% 0;
+  pointer-events: none;
+}
+
+.plug-hint {
+  color: var(--deep);
+  font-size: 1.0625rem;
+  font-weight: 550;
+  white-space: nowrap;
+}
+
+/* Two dots, as over two i's; connected, one bar of light. */
+.plug-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 9.4rem;
+  min-height: 3rem;
+  padding: 0.5rem 1.25rem 0.5rem 1rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--snow);
+  font-weight: 650;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.plug-button::before,
+.plug-button::after {
+  content: "";
+  order: -1;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 1rem;
+  background: currentColor;
+  transition:
+    width 0.45s var(--ease),
+    background-color 0.3s;
+}
+
+.plug-button::after {
+  margin-left: -0.3rem;
+}
+
+.linked .plug-button::before,
+.linked .plug-button::after {
+  width: 1.2rem;
+  background: var(--light);
+}
+
+.linked .plug-button::after {
+  margin-left: -1.3rem;
+}
+
+.plug-button:hover {
+  background: color-mix(in oklab, var(--ink) 80%, var(--slate));
+}
+
+/* Quiet: it stops the snow and the traffic for whoever minds them. */
+.motion {
+  position: absolute;
+  right: calc(var(--gutter) - 0.75rem);
+  bottom: 1.25svh;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--deep);
+  font-size: 1rem;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.motion:hover {
+  background: color-mix(in srgb, var(--snow) 45%, transparent);
+}
+
+.motion::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.8rem;
+  border: solid currentColor;
+  border-width: 0 0.22rem;
+}
+
+.still .motion::before {
+  border: 0;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion {
+    display: none;
+  }
+}
+
+/* There is a plug to drag only in the live scene. */
+:root:not(.live) .plug-hint,
+.linked .plug-hint {
+  visibility: hidden;
+}
+
+.page {
+  position: relative;
+  background: var(--snow);
+}
+
+/* Fog that rises with the page over the hero's snow, and one that hangs from it into the night.
+   It is always solid where it meets the page; only its height changes. */
+.fog {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 45svh;
+  --fog: var(--snow), color-mix(in srgb, var(--snow) 94%, transparent) 14%, color-mix(in srgb, var(--snow) 78%, transparent) 30%,
+    color-mix(in srgb, var(--snow) 56%, transparent) 45%, color-mix(in srgb, var(--snow) 33%, transparent) 60%,
+    color-mix(in srgb, var(--snow) 14%, transparent) 75%, color-mix(in srgb, var(--snow) 3%, transparent) 90%, transparent;
+  pointer-events: none;
+}
+
+.page > .fog {
+  bottom: calc(100% - 1px);
+  background: linear-gradient(to top, var(--fog));
+  scale: 1 var(--leave, 0.3);
+  transform-origin: 50% 100%;
+}
+
+.night > .fog {
+  top: -1px;
+  background: linear-gradient(var(--fog));
+  scale: 1 var(--arrive, 0.3);
+  transform-origin: 50% 0;
+}
+
+.night {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 100svh;
+  padding: 0 var(--gutter) clamp(1.5rem, 4svh, 3rem);
+  background: linear-gradient(var(--deep) 40%, #0e3040 58%, #123c4e);
+  /* Covers the last fraction of a pixel, where the poster would show. */
+  box-shadow: 0 2px #123c4e;
+  color: var(--snow);
+  pointer-events: none;
+}
+
+.live .night {
+  background: none;
+  box-shadow: none;
+}
+
+/* Without the scene, the mark stands in the night by itself. */
+.night-mark {
+  --i: clamp(3.5rem, 11vmin, 11rem);
+  position: absolute;
+  bottom: 48%;
+  left: 50%;
+  width: calc(var(--i) * 3.05);
+  height: 34svh;
+  translate: -50% 0;
+}
+
+.live .night-mark {
+  display: none;
+}
+
+.night-mark i {
+  position: absolute;
+  top: calc(var(--i) * 1.2);
+  bottom: 0;
+  left: 0;
+  width: var(--i);
+  border-radius: calc(var(--i) * 0.12) calc(var(--i) * 0.12) 0 0;
+  background: linear-gradient(color-mix(in oklab, var(--slate) 45%, var(--deep)), transparent);
+  transition: background-color 0.5s;
+}
+
+.night-mark i::before {
+  content: "";
+  position: absolute;
+  top: calc(var(--i) * -1.2);
+  left: 0;
+  width: 100%;
+  height: calc(var(--i) * 0.77);
+  border-radius: var(--i);
+  background: color-mix(in oklab, var(--slate) 45%, var(--deep));
+  transition:
+    width 0.7s var(--ease),
+    background-color 0.3s;
+}
+
+.night-mark i + i,
+.night-mark i + i::before {
+  right: 0;
+  left: auto;
+}
+
+.linked .night-mark i {
+  background: linear-gradient(var(--light-core), transparent);
+}
+
+.linked .night-mark i::before {
+  width: 200%;
+  background: var(--light);
+}
+
+.night-copy {
+  --focus: var(--snow);
+  display: grid;
+  gap: clamp(1.25rem, 3svh, 2.5rem);
+}
+
+.night-copy > * {
+  pointer-events: auto;
+}
+
+.night nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(max(8.5rem, 21%), 1fr));
+  gap: 0.3em var(--gap);
+  font-size: clamp(1.25rem, 2vw, 2.25rem);
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.night nav a {
+  text-decoration-color: transparent;
+}
+
+.night nav a:hover {
+  text-decoration-color: currentColor;
+}
+
+.legal {
+  max-width: 62ch;
+  font-size: 1rem;
+}
+
+.night-line {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.night .plug-button {
+  background: var(--snow);
+  color: var(--ink);
+}
+
+.night .plug-button:hover {
+  background: var(--light-core);
+}
+
+.linked .night .plug-button :is(::before, ::after) {
+  background: #f59300;
+}
+
+@media (max-aspect-ratio: 21/20) {
+  .hero-copy {
+    width: auto;
+    padding-top: max(4.75rem, 9svh);
+  }
+
+  .controls {
+    position: absolute;
+    right: var(--gutter);
+    bottom: max(0.75rem, env(safe-area-inset-bottom));
+    left: var(--gutter);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .plug {
+    position: static;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.9rem;
+    translate: none;
+  }
+
+  /* Room for the icon only; the label stays for screen readers. */
+  .motion {
+    position: static;
+    justify-content: center;
+  }
+
+  .motion span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* The copy reaches up into the lit snow here. */
+  .live .night {
+    background: linear-gradient(transparent 45%, color-mix(in oklab, var(--deep) 58%, transparent) 60%);
+  }
+
+  .plug-hint {
+    max-width: 9em;
+    line-height: 1.25;
+    white-space: normal;
+  }
+
+  h1 {
+    font-size: clamp(2.5rem, min(12.6vw, 7.4svh), 7rem);
+  }
+
+  .lede {
+    margin-top: 0.8em;
+    font-size: clamp(1.0625rem, 2.4vw, 1.5rem);
+    line-height: 1.36;
+  }
+
+  .unofficial {
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 40rem) {
+  .get .cmd pre {
+    display: none;
+  }
+
+  .get {
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .get .copy {
+    position: static;
+    display: inline-flex;
+    gap: 0.5rem;
+    width: auto;
+    height: auto;
+    min-height: 3.5rem;
+    padding-inline: 0.75rem;
+    border: 1.5px solid currentColor;
+    font-weight: 600;
+    line-height: 1.2;
+    text-align: left;
+  }
+
+  .get .copy span {
+    position: static;
+    width: 7.5em;
+    height: auto;
+    clip-path: none;
+  }
+
+  .get .button {
+    padding-inline: 1.1rem;
+  }
+
+  .top nav a:nth-child(-n + 3) {
+    display: none;
+  }
+}
+
+/* A short or zoomed window: the copy has a sky of its own, and the scene gets a whole screen after it. */
+@media (max-height: 37.5rem), (min-aspect-ratio: 21/20) and (max-width: 56rem), (max-aspect-ratio: 21/20) and (max-height: 44rem) {
+  .hero {
+    --melt: 20svh;
+    display: grid;
+    grid-template: auto 100svh / minmax(0, 1fr);
+    height: auto;
+  }
+
+  .hero::before {
+    content: "";
+    grid-area: 1 / 1;
+    margin: 0 calc(-1 * var(--gutter)) calc(-1 * var(--melt));
+    background: linear-gradient(#143342, #1d4657 calc(100% - var(--melt)), transparent);
+  }
+
+  /* Copy and button pass under the header here, before the fog does. */
+  .top[data-ground="field"] {
+    background: linear-gradient(#16374a 82%, transparent);
+  }
+
+  .hero-copy {
+    position: relative;
+    grid-area: 1 / 1;
+    width: auto;
+    padding-block: calc(var(--top) + 0.4rem) 1rem;
+  }
+
+  h1 {
+    font-size: clamp(2rem, min(11.5vw, 15svh), 4rem);
+  }
+
+  .lede {
+    margin-top: 0.7em;
+    font-size: 1.0625rem;
+  }
+
+  .get {
+    margin-top: 1rem;
+  }
+
+  .unofficial {
+    margin-top: 0.75rem;
+    font-size: 0.9375rem;
+  }
+
+  .controls {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    display: block;
+    grid-area: 2 / 1;
+  }
+
+  /* In the scene's empty sky, left of the stems. */
+  .plug {
+    position: absolute;
+    top: 28svh;
+    bottom: auto;
+    left: 0;
+    translate: none;
+  }
+
+  .plug-hint {
+    display: none;
+  }
+
+  .motion {
+    position: absolute;
+    right: -0.75rem;
+    bottom: 1.25svh;
+  }
+}
+
+/* Upright, the plug lies at the lower left: the button keeps to the right of it, on screen from the start. */
+@media (max-aspect-ratio: 21/20) and (max-height: 44rem) {
+  .controls {
+    position: sticky;
+    bottom: 0.75rem;
+    display: flex;
+    align-self: end;
+    justify-content: flex-end;
+    gap: 0.25rem;
+  }
+
+  .plug,
+  .motion {
+    position: static;
+  }
+
+  .motion {
+    order: -1;
+  }
+}
+
+/* The smallest phones, and 400% zoom. */
+@media (max-width: 22.5rem) {
+  .top {
+    gap: 0.75rem;
+  }
+
+  .top nav {
+    gap: 0.9rem;
+  }
+
+  .mark svg {
+    height: 1.4rem;
+  }
+}

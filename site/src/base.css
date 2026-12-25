@@ -1,0 +1,316 @@
+/* Arial metrics stretched to SUSE, so text keeps its line breaks if the font is late. */
+@font-face {
+  font-family: "SUSE Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  size-adjust: 98.9%;
+  ascent-override: 99.1%;
+  descent-override: 28.3%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "SUSE Fallback";
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arimo Bold");
+  font-weight: 600 800;
+  size-adjust: 93.1%;
+  ascent-override: 105.3%;
+  descent-override: 30.1%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --sans: "SUSE", "SUSE Fallback", system-ui, sans-serif;
+  --gutter: clamp(1.25rem, 4.45vw, 7rem);
+  --gap: clamp(1.5rem, 3vw, 4rem);
+  --air: clamp(6rem, 13vw, 15rem);
+  --h2: clamp(2.25rem, 1.2rem + 3.9vw, 6rem);
+  --hair: color-mix(in oklab, var(--haze) 55%, var(--snow));
+  --radius: 10px;
+  --top: 4.5rem;
+  /* Past 1760 px everything grows a little with the window. */
+  font-size: max(100%, 65.6% + 0.3125vw);
+  color-scheme: light;
+  accent-color: var(--ink);
+  scroll-padding-top: calc(var(--top) + 0.5rem);
+  -webkit-text-size-adjust: 100%;
+}
+
+@media (max-aspect-ratio: 21/20) {
+  :root {
+    --top: 4rem;
+  }
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+::selection {
+  background: var(--ink);
+  color: var(--light-core);
+}
+
+html {
+  background: var(--snow);
+  scrollbar-color: var(--haze) var(--snow);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  font: 400 clamp(1.0625rem, 0.98rem + 0.3vw, 1.375rem) / 1.5 var(--sans);
+  font-kerning: normal;
+  text-wrap: pretty;
+  overflow-wrap: break-word;
+  caret-color: var(--ember);
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+ol,
+dl,
+dd,
+pre,
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+h2 {
+  font-size: var(--h2);
+  font-weight: 560;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+h3 {
+  font-size: 1.1875em;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+a {
+  color: inherit;
+  text-decoration-color: color-mix(in oklab, currentColor 45%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 0.2s;
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus, var(--ink));
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.9em;
+  font-variant-ligatures: none;
+}
+
+p code,
+li code {
+  overflow-wrap: anywhere;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  touch-action: manipulation;
+}
+
+.nb {
+  white-space: nowrap;
+}
+
+.sprite {
+  position: absolute;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip {
+  position: fixed;
+  z-index: 5;
+  top: 0.75rem;
+  left: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--snow);
+  translate: 0 -200%;
+}
+
+.skip:focus {
+  translate: 0 0;
+}
+
+/* Solid ink action. */
+.button {
+  display: inline-flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 3.5rem;
+  padding: 0.6rem 1.35rem 0.65rem;
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--snow);
+  font-weight: 650;
+  line-height: 1.25;
+  text-decoration: none;
+  transition: background-color 0.2s;
+}
+
+.button > span {
+  color: var(--ice);
+  font-size: 0.8em;
+  font-weight: 450;
+}
+
+.button:hover {
+  background: color-mix(in oklab, var(--ink) 82%, var(--slate));
+}
+
+.button:active {
+  background: var(--deep);
+}
+
+/* A command and the button that copies it. */
+.cmd {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.cmd pre {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-block: 0.65rem;
+  font-size: clamp(0.875rem, 0.8rem + 0.16vw, 1.0625rem);
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.cmd code {
+  font-size: 1em;
+}
+
+/* One command per block. What wraps is indented, so it never reads as a command of its own. */
+.line {
+  display: block;
+  padding-left: 4ch;
+  text-indent: -4ch;
+}
+
+/* Too narrow for a button beside the text: it takes the corner and the first line flows around it. */
+@media (max-width: 40rem) {
+  .cmd {
+    position: relative;
+  }
+
+  .cmd pre {
+    flex: 1;
+    font-size: 0.8125rem;
+  }
+
+  .cmd pre::before {
+    content: "";
+    float: right;
+    width: 3rem;
+    height: 1.5em;
+  }
+
+  .cmd .copy {
+    position: absolute;
+    top: -0.25rem;
+    right: 0;
+  }
+}
+
+.copy {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--slate);
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.copy svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.copy:hover {
+  background: color-mix(in oklab, var(--ice) 70%, transparent);
+  color: var(--ink);
+}
+
+@media (scripting: none) {
+  body :is(.copy, .controls, form, ul.picks, .night-line, .scripted) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0.01s;
+  }
+}
+
+.page > section {
+  padding-inline: var(--gutter);
+  padding-top: var(--air);
+}

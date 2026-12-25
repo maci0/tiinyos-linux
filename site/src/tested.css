@@ -1,0 +1,86 @@
+.tested table {
+  width: 100%;
+  margin-top: clamp(2.5rem, 5vw, 5rem);
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.tested :is(th, td) {
+  padding: 1.1rem var(--gap) 1.2rem 0;
+  border-top: 1px solid var(--hair);
+  vertical-align: top;
+}
+
+.tested thead th {
+  border: 0;
+  padding-block: 0 0.6rem;
+  color: var(--slate);
+  font-weight: 500;
+}
+
+.tested tbody th {
+  width: 26%;
+  font-weight: 650;
+}
+
+.tested td:nth-child(2) {
+  width: 27%;
+}
+
+.gaps {
+  display: grid;
+  grid-template-columns: 26% minmax(0, 1fr);
+  padding-top: 1.1rem;
+  border-top: 1.5px solid var(--ink);
+}
+
+.gaps ul {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 46em;
+}
+
+.gaps b {
+  font-weight: 650;
+}
+
+.gaps > p {
+  grid-column: 2;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 52rem) {
+  .tested thead {
+    display: none;
+  }
+
+  .tested :is(table, tbody, tr, tbody th, td, td:nth-child(2)) {
+    display: block;
+    width: auto;
+  }
+
+  .tested tr {
+    padding-block: 1.1rem;
+    border-top: 1px solid var(--hair);
+  }
+
+  .tested :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+
+  .tested td:last-child {
+    margin-top: 0.3rem;
+    color: var(--slate);
+  }
+
+  .gaps {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+
+  .gaps > p {
+    grid-column: 1;
+    margin-top: 0.5rem;
+  }
+}

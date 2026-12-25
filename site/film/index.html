@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Film</title>
+<link rel="stylesheet" href="./film.css">
+<body>
+<canvas id="scene"></canvas>
+<div id="dusk"></div>
+<img id="logo" src="../../docs/logo-dark.svg" alt="TiinyOS Linux">
+<h1 id="title"><span><b>Plug your Tiiny</b></span><span><b>into Linux.</b></span></h1>
+<p id="unofficial">Unofficial port. Not affiliated with or endorsed by Tiiny AI.</p>
+
+<section id="store">
+  <h2>Tiiny’s own desktop app, with 18 agents checked for Linux</h2>
+  <img src="../../docs/img/agent-store-dark.png" alt="">
+</section>
+
+<section id="status">
+  <h2>Check the link from a terminal</h2>
+  <div class="terminal">
+    <p><span class="faint">$</span> <span id="typed"></span></p>
+    <div id="answer">
+      <svg viewBox="0 0 50 60" aria-hidden="true"><path class="lit" d="M0 0h50v10H0z"/><path d="M0 20h20v40H0zM30 20h20v40H30z"/></svg>
+      <strong>Connected over USB</strong>
+      <dl>
+        <dt>Desktop</dt><dd>1.1.5</dd>
+        <dt>Launcher</dt><dd>0.11.0</dd>
+        <dt>Electron</dt><dd>45.2.2</dd>
+        <dt>PC service</dt><dd>0.1.62, running</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section id="api">
+  <h2>Point other programs at the box</h2>
+  <p>http://<b>openai</b>.api.tiiny/v1</p>
+  <p>http://<b>anthropic</b>.api.tiiny</p>
+  <p>http://<b>ollama</b>.api.tiiny</p>
+</section>
+
+<section id="end">
+  <img src="../../docs/logo-dark.svg" alt="TiinyOS Linux">
+  <p>github.com/maci0/tiinyos-linux</p>
+  <small>Unofficial port. Not affiliated with or endorsed by Tiiny AI.</small>
+</section>
+<script type="module" src="./film.ts"></script>
+</body>
+</html>

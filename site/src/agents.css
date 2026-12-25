@@ -1,0 +1,206 @@
+.agents h2 {
+  max-width: 21em;
+}
+
+/* An index set as running text. Each name's article sits right after it in the markup and is
+   placed beside the index, so reading and tab order match the eye. */
+.index {
+  position: relative;
+  min-height: 46rem;
+  margin-top: clamp(2.5rem, 5vw, 5rem);
+}
+
+.index h3 {
+  width: 56%;
+  color: var(--slate);
+  font-weight: 500;
+}
+
+.index h3 ~ h3 {
+  margin-top: 1.75em;
+}
+
+.index ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 clamp(1rem, 2vw, 2.75rem);
+  width: 56%;
+  margin-top: 0.9rem;
+}
+
+.index li {
+  display: contents;
+}
+
+.index label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  padding-block: 0.24em 0.2em;
+  color: var(--ink);
+  font-size: clamp(1.75rem, 3vw, 4rem);
+  font-weight: 460;
+  letter-spacing: -0.03em;
+  line-height: 1.12;
+  cursor: pointer;
+}
+
+.index label img {
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 0.2em;
+}
+
+.index input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.partial {
+  align-self: flex-start;
+  color: var(--slate);
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Selected: the bar of light over the name, as over the i's. */
+.index label::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 0.16em;
+  border-radius: 1em;
+  background: var(--light);
+  scale: 0 1;
+  transform-origin: 0 50%;
+  transition: scale 0.45s var(--ease);
+}
+
+.index label:has(:checked)::before {
+  scale: 1 1;
+}
+
+.index label:hover:not(:has(:checked)) .name {
+  text-decoration: underline;
+  text-decoration-thickness: 0.04em;
+  text-underline-offset: 0.14em;
+}
+
+.index label:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.index article {
+  position: absolute;
+  top: 0;
+  right: 0;
+  /* Into the gap after the section, so the details can stay beside the last names too. */
+  bottom: calc(-0.6 * var(--air));
+  display: none;
+  width: 39%;
+}
+
+.index article > div {
+  position: sticky;
+  top: calc(var(--top) + 1rem);
+}
+
+.index li:has(:checked) article {
+  display: block;
+}
+
+.shot {
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 44svh;
+  border-radius: var(--radius);
+  background: var(--ice);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 0 0;
+}
+
+.shot[data-agent="hermes"] {
+  background: #1c1c1c;
+}
+
+.shot[data-agent="hermes"] img {
+  object-fit: contain;
+  object-position: center;
+}
+
+.index article p {
+  margin-top: 1rem;
+}
+
+.index article .needs {
+  margin-top: 0.6rem;
+  color: var(--slate);
+}
+
+.index dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, auto));
+  justify-content: start;
+  gap: 0.6rem 2rem;
+  margin-block: 1.1rem 0.5rem;
+  font-size: 0.9em;
+  line-height: 1.35;
+}
+
+.index dt {
+  color: var(--slate);
+}
+
+.index dd {
+  font-weight: 550;
+}
+
+.also {
+  width: 56%;
+  max-width: 40em;
+  margin-top: 3rem;
+}
+
+@media (max-width: 62rem) {
+  .index {
+    min-height: 0;
+  }
+
+  .index h3,
+  .index ul,
+  .also,
+  .index article {
+    width: 100%;
+  }
+
+  .index article {
+    position: static;
+    margin-block: 0.75rem 1.5rem;
+  }
+
+  .index article > div {
+    position: static;
+  }
+
+  .shot {
+    max-height: none;
+  }
+}

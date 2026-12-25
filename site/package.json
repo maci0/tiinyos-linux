@@ -1,0 +1,19 @@
+{
+  "name": "tiinyos-linux-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun ./index.html",
+    "check": "tsc --noEmit && tsc --noEmit -p film && biome lint --error-on-warnings .",
+    "build": "bun src/page/sync.ts && rm -rf dist && bun build ./index.html --outdir=dist --minify --splitting && cp -r public/. dist/"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/bun": "1.5.0",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2"
+  }
+}

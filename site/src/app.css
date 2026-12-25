@@ -1,0 +1,44 @@
+/* The app stands in the page like the stems in the scene: sharp at the top, gone in the snow at its foot. */
+.window {
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 2560 / 1500;
+  border-radius: calc(var(--radius) * 1.6) calc(var(--radius) * 1.6) 0 0;
+  box-shadow: 0 0 0 1px var(--hair);
+  mask: linear-gradient(#000 52%, transparent 91%);
+}
+
+.window img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 29% 0;
+}
+
+.app-copy {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27em);
+  gap: 1.75rem var(--gap);
+  margin-top: clamp(-5rem, -4vw, -1rem);
+}
+
+.caption {
+  margin-top: 0.8em;
+  color: var(--slate);
+  font-size: 0.9em;
+}
+
+@media (max-width: 70rem) {
+  .app-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A phone gets a window it can read: the middle of the page, near its real size. */
+@media (max-width: 40rem) {
+  .window {
+    aspect-ratio: 4 / 5;
+  }
+}

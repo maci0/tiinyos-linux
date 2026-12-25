@@ -1,0 +1,63 @@
+.api-intro {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 1.75rem var(--gap);
+  align-items: end;
+}
+
+.hosts {
+  margin-top: 1.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--ice);
+  font-size: clamp(0.8125rem, 0.98vw, 1.0625rem);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.endpoints {
+  margin-top: clamp(3rem, 6vw, 6rem);
+}
+
+.endpoints > div {
+  padding-block: clamp(1.25rem, 2.2vw, 2.75rem) clamp(1.75rem, 3vw, 3.5rem);
+  border-top: 1px solid var(--hair);
+}
+
+/* 26 characters at 0.6 em fill the line. */
+.endpoints dt {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-size: clamp(0.95rem, 5.1vw, 9rem);
+  line-height: 1.15;
+  letter-spacing: -0.045em;
+  white-space: nowrap;
+}
+
+.endpoints dt code {
+  font-size: 1em;
+  font-weight: 650;
+}
+
+.endpoints dt code span {
+  font-weight: 250;
+}
+
+.endpoints dd {
+  display: grid;
+  grid-template-columns: minmax(12rem, 22em) minmax(0, 1fr);
+  gap: 0.5rem var(--gap);
+  margin-top: 0.75rem;
+}
+
+.endpoints dd p {
+  padding-top: 0.5rem;
+}
+
+@media (max-width: 62rem) {
+  .api-intro,
+  .endpoints dd {
+    grid-template-columns: 1fr;
+  }
+}
