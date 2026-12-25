@@ -1,11 +1,10 @@
 package main
 
-// A Tiiny USB network gadget (manufacturer "Tiiny") serves DHCP. New links need a client
-// to acquire an address. Every few seconds usbLinkWatch.watch checks for links without
-// IPv4 and requests a NetworkManager DHCP profile if NetworkManager runs (no password).
-// Otherwise GET /pcsvr/usb-link reports needs_admin. After explaining and obtaining
-// consent, linux/main.js calls POST /pcsvr/usb-link/setup. pkexec runs this binary as
-// root with -usb-dhcp to bring up the link, acquire and assign the lease, then exit.
+// Every few seconds watch checks Tiiny USB gadget links (manufacturer "Tiiny")
+// without IPv4 and tries a passwordless NetworkManager DHCP profile; otherwise
+// GET /pcsvr/usb-link reports needs_admin. After consent, main.js calls
+// POST /pcsvr/usb-link/setup to run pkexec with -usb-dhcp (bring up link, DHCP
+// lease, assign, exit).
 
 import (
 	"context"
@@ -38,9 +37,8 @@ const (
 	ethPIP            = 0x0800
 )
 
-// usbLinkStatus is one Tiiny USB link as GET /pcsvr/usb-link reports it.
-// State is configured, needs_admin (the UI should offer setup),
-// configuring, or failed (Error says why; a declined prompt is failed).
+// usbLinkStatus describes one Tiiny USB link for GET /pcsvr/usb-link.
+// State: configured, needs_admin, configuring, or failed (Error gives reason; declined = failed).
 type usbLinkStatus struct {
 	Name    string `json:"name"`
 	Index   int    `json:"index"`
@@ -64,9 +62,8 @@ func (u *usbLinkWatch) list() []usbLinkStatus {
 	return out
 }
 
-// watch tracks Tiiny USB links without IPv4. Try the NetworkManager profile once when
-// NetworkManager runs. If absent or unsuccessful, report needs_admin so the UI can offer
-// setupWithAdmin.
+// watch tracks Tiiny USB links without IPv4; tries NetworkManager once if
+// present, else reports needs_admin for setupWithAdmin.
 func (u *usbLinkWatch) watch(ctx context.Context) {
 	tick := time.NewTicker(usbLinkPoll)
 	defer tick.Stop()
@@ -265,9 +262,8 @@ func hasIPv4(iface net.Interface) bool {
 	return false
 }
 
-// networkManagerProfile uses nmcli (no Go NetworkManager client) to create or update and
-// activate a user-owned DHCP profile bound to the link MAC. Exclude the box's route and
-// DNS.
+// networkManagerProfile creates/updates and activates a user-owned DHCP
+// profile bound to the link MAC via nmcli (no box route/DNS).
 func networkManagerProfile(name string) error {
 	if _, err := exec.LookPath("nmcli"); err != nil {
 		return errors.New("NetworkManager is not installed")

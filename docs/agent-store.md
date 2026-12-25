@@ -1,14 +1,13 @@
 # Agent Store on Linux
 
-The Store refreshes its offline copy from the public catalog (23 publisher
-listings on December 6). Cards and detail pages show published likes. Packages
-are pinned and verified before installation. Where supported, you can also choose
-a Tiiny model provider in the agent's own settings.
+Refreshes its offline copy from the public catalog (23 publisher listings on
+Dec 6). Cards and detail pages show published likes. Packages are pinned and
+verified before install; supported agents also offer a Tiiny model provider in
+their own settings.
 
 ## Install from the terminal
 
-Use the launcher for publisher builds that need a separate installer from the
-built-in Store.
+For publisher builds needing a separate installer from the built-in Store:
 
 ```sh
 ./tiinyos agents list
@@ -36,63 +35,53 @@ installation. To remove a device binary, replace `install` with `uninstall`.
 
 | Action | Behavior |
 |---|---|
-| Pause or resume | Use the progress ring on the detail page or in **Recent downloads**. After a quit, crash, or network interruption, reopen **Recent downloads** and select **Resume** to continue from saved bytes. |
-| Retry | A failed download with no saved bytes offers **Retry**. If the publisher cannot serve the remaining range, the launcher downloads the entire file and verifies its SHA-256 before installation. |
-| Cancel | Available during the catalog check, while waiting for another install of the same release, and during download. Cancelling discards partial files. Once verification starts, installation continues until completion or error. |
-| Review completed installs | Unread installs reappear for the same device while the executable matches. Opening **Recent downloads** marks them read. |
+| Pause / resume | Use the progress ring (detail page or **Recent downloads**). After quit, crash, or network drop, choose **Resume** in **Recent downloads** to continue from saved bytes. |
+| Retry | Failed download with no saved bytes offers **Retry**. If the server cannot serve the remaining range, redownloads full file and verifies SHA-256 before install. |
+| Cancel | Available during catalog check, wait for same-release install, and download; discards partial files. Once verification starts, install runs to completion or error. |
+| Completed installs | Unread installs reappear for the same device while executable matches. Opening **Recent downloads** marks them read. |
 
-After a forced interruption installing OpenCode, Pi or TiinyMeeting, the next
-install or uninstall of that release removes its partial extraction. For
-launcher-managed binaries and AppImages, **Uninstall** on the detail page
-removes the executable and keeps local agent data.
+After a forced interruption installing OpenCode, Pi, or TiinyMeeting, the next
+install/uninstall of that release clears partial extraction. **Uninstall** on
+the detail page removes launcher-managed binaries/AppImages and keeps user data.
 
 ## Terminal, editor and browser agents
 
 **Microagent.** **Open** starts a terminal session with the connected Tiiny's
-default model. Its search, syntax-tree and Git tools use `rg`, `ast-grep`
-and `git` from your system. Run `tiinyos agents run microagent` with
-Microagent's own arguments to use your usual CLI provider settings.
+default model (tools use system `rg`, `ast-grep`, `git`). Run
+`tiinyos agents run microagent` with Microagent args for your usual CLI
+provider settings.
 
-**Gauntlet.** Install Gauntlet and OpenCode from the Store. Select **Open**
-on Gauntlet, enter a Git repository path, then select only OpenCode to run
-reviews with the connected Tiiny's default model. The Store connection
-applies to that launch. For your usual CLI configuration, run
-`tiinyos agents run gauntlet` with Gauntlet's own arguments.
+**Gauntlet.** Install Gauntlet and OpenCode. Click **Open** on Gauntlet, enter
+a Git repo path, and select only OpenCode to review with the connected Tiiny's
+default model (Store connection applies to that launch). Use
+`tiinyos agents run gauntlet` for your usual CLI config.
 
 **Decepticon.** **Get** installs the checksum-verified Linux binary. **Open**
-writes `~/.decepticon/.env` with the connected Tiiny workspace as Decepticon's
-Custom OpenAI-compatible provider, then starts the terminal CLI. It needs Docker
-and Docker Compose on the host to bring up its local services. While Decepticon
-is connected, containers can reach the Tiiny model endpoint on Docker's default
-bridge address, port 60000. This needs Docker Engine with its `docker0` bridge.
-Docker Desktop and rootless Docker are untested. A host firewall must allow
-containers to reach that port. Open Decepticon again after 24 hours to renew its
-model access. Each engagement
-starts from an operator-approved target and rules of engagement; use it only
-against systems you are authorized to test. The launcher owns only the `.env` it
-generates (marked with `.tiiny-managed`): if you run `decepticon onboard`
-yourself, that file is left untouched, and launching the CLI directly uses it.
+writes `~/.decepticon/.env` (Custom OpenAI-compatible provider for the
+connected workspace) and starts the CLI. Requires Docker + Docker Compose
+(`docker0` bridge; Docker Desktop/rootless untested). While connected,
+containers reach the Tiiny model endpoint on `docker0:60000` (allow in host
+firewall). Reopen after 24 h to renew access. Use only against authorized
+targets. Only launcher-generated `.env` files (marked `.tiiny-managed`) are
+owned; `decepticon onboard` files are untouched and used by direct CLI runs.
 
-OpenCode, Pi and OpenClaw open in your terminal or browser. TiinyOS 1.1.5 hides
-editor extensions such as KiloCode on Linux.
+OpenCode, Pi, and OpenClaw open in terminal/browser. TiinyOS 1.1.5 hides editor
+extensions (e.g. KiloCode) on Linux.
 
-**OpenCode, Pi and Oh My Pi.** **Get** installs the checksum-verified Linux
-release. **Open** starts the terminal agent with a model grant for the selected
-Tiiny workspace. Launching the CLI directly uses its normal settings.
-The Store offers **Update** for launcher installations of Pi v0.84.4 and
-Oh My Pi 19.4.4. **Open** still launches the installed version while you
-defer the update. From catalog Pi v1.1.0, run
-`tiinyos agents run pi update --self` to install an upstream Pi release. This
-uses Node.js and npm. Subsequent launches open the version Pi selected.
+**OpenCode, Pi, Oh My Pi.** **Get** installs the checksum-verified Linux
+release. **Open** launches the terminal agent with a workspace model grant;
+direct CLI runs use normal settings. Store offers **Update** for Pi v0.84.4 and
+Oh My Pi 19.4.4 while allowing **Open** on the installed version. From catalog
+Pi v1.1.0, `tiinyos agents run pi update --self` (Node.js/npm) installs an
+upstream Pi release; later launches open it.
 
 ## Desktop agents
 
-### LearnHarness, Craft Anything and GenOffice
+### LearnHarness, Craft Anything, and GenOffice
 
-**Open** configures the selected
-Tiiny model through the publisher's provider driver. The launcher bundles the
-driver for offline repair of existing installations. **Uninstall** restores
-settings the driver owns.
+**Open** configures the selected Tiiny model via the publisher's driver
+(bundled for offline repair of existing installs). **Uninstall** restores
+driver-owned settings.
 
 ### Goose and Cline
 
@@ -124,33 +113,28 @@ launch, enter the Tiiny address and API key. [Publisher release](https://github.
 
 ### TiinyMeeting (partial support)
 
-TiinyMeeting downloads about 286 MB including its runtime. Importing audio and
-video needs FFmpeg from your distribution. Opening it
-from the Store supplies the connected workspace's companion handoff. Its SQLite
-meeting library stays in the user's profile after uninstall.
+~286 MB download including runtime. Audio/video import needs system FFmpeg.
+Store launch passes the connected workspace's companion handoff. SQLite library
+persists after uninstall.
 
-On a physical Tiiny, app 1.1.2 transcribed a synthetic microphone recording with
-Whisper-large-v3-turbo. Qwen3.8-27B generated minutes from a saved transcript.
-Both the timestamped transcript and minutes survived a restart. Synthetic
-microphone and system playback capture also passed on KDE Wayland.
+On physical Tiiny (app 1.1.2): Whisper-large-v3-turbo transcribed synthetic mic
+audio; Qwen3.8-27B generated minutes from a saved transcript; both survived
+restart. Synthetic mic and system playback capture passed on KDE Wayland.
 
 ### Hermes Agent (partial support)
 
-Hermes 0.23.6 completed a chat on a physical Tiiny using the TiinyOS provider.
-Hermes 1.0.8 installed, chatted with a simulated endpoint and uninstalled in a
-sandbox.
-**Open** selects the connected Tiiny as its model provider. For launcher installs,
-**Uninstall** restores prior provider settings and runs the publisher’s
-data-preserving removal command. Use `hermes uninstall` for earlier or separate installs.
+0.23.6 completed chat on physical Tiiny via TiinyOS provider; 1.0.8 installed,
+chatted with a simulated endpoint, and uninstalled in a sandbox. **Open**
+selects the connected Tiiny as provider. For launcher installs, **Uninstall**
+restores prior provider settings and runs the publisher's data-preserving
+removal; use `hermes uninstall` for earlier/separate installs.
 
 ### Memmy
 
-For fresh Store installs of Memmy, **Uninstall** stops both user services and
-removes the release and launchers. It preserves the memory database, configuration
-and workspaces. Earlier or separately installed copies require manual removal.
-Memmy's installer requires Node.js and npm. After install, TiinyOS can check
-Memmy and run **Uninstall** with bundled Electron, even if Node.js has since been
-removed.
+Fresh Store installs: **Uninstall** stops both user services and removes the
+release and launchers, keeping memory DB, config, and workspaces.
+Earlier/separate copies need manual removal. Install needs Node.js/npm; later
+checks and **Uninstall** run with bundled Electron even if Node.js is removed.
 
 ## Box apps (partial support)
 

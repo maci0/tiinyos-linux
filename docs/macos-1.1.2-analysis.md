@@ -1,12 +1,16 @@
 # TiinyOS 1.1.2 for macOS arm64
 
-The Electron renderer draws Store cards, details, model warnings and controls. Electron main selects packages, tracks installations and issues device requests. The PC Service discovers the selected Tiiny and forwards requests to its services. Catalog reads and agent downloads exercise different operations. [Official installer examined](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
+The Electron renderer draws Store cards, details, model warnings, and controls.
+Electron main selects packages, tracks installs, and issues device requests.
+PC Service discovers the selected Tiiny and forwards requests; catalog reads
+and agent downloads use separate operations.
+[Official installer examined](https://files.tiinycdn.com/update/blobs/tiinyos-1.1.2-macos-arm64.pkg)
 
-The comparisons predate the December 6 fixes. Linux now
-retains per-address dial failures, accepts phase-only download progress, checks
-Store version requirements, configures the three AppImage model providers, and
-installs TiinyMeeting with its matching Linux runtime. The shipped Store renderer
-passed 92 model-state checks on each of the three platform projections.
+Comparisons below predate the Dec 6 fixes. Linux now retains per-address dial
+failures, accepts phase-only download progress, checks Store version
+requirements, configures the three AppImage model providers, and installs
+TiinyMeeting with its matching Linux runtime. The shipped Store renderer passed
+92 model-state checks on each of the three platform projections.
 
 ## Artifacts and method
 
@@ -37,9 +41,16 @@ Separate upstreams let pages fail independently on one device connection.
 
 “Service” has two meanings here. The connection screen checks the **PC Service on the computer**. A native catalog entry can require a minimum **service version on the selected Tiiny device**.
 
-The macOS selection method at main bundle line 26506 concurrently reads `GET /version` and `GET /status` on the PC Service. Each response must parse as a JSON object within 65,536 bytes. The method then tests the top-level `status.api_capabilities` array for both `device-proxy-v1` and `service-paths-v1`. Missing either flag produces the renderer notice **Update Tiiny PC Service to connect to your device**. The method does not compare the host's version number. After a successful selection reply it reads `GET /devices_list` and checks the effective device ID, the USB/LAN selection flag and `reachable === true`.
+The macOS selection method (main bundle line 26506) concurrently reads
+`GET /version` and `GET /status` (each a JSON object ≤65,536 bytes), then
+requires both `device-proxy-v1` and `service-paths-v1` in top-level
+`status.api_capabilities`. Missing either shows **Update Tiiny PC Service to
+connect to your device**; host version is not compared. After selection
+succeeds, it reads `GET /devices_list` to verify effective device ID, USB/LAN
+selection flag, and `reachable === true`.
 
-A transport fixture ran the shipped method using the running Linux host’s version and status for the first case. All selection calls were simulated, preserving the selected device.
+Fixture runs exercised the shipped method (using the Linux host's version and
+status for case 1; all selection calls simulated):
 
 | Input to the macOS selection method | Result |
 |---|---|
@@ -54,10 +65,10 @@ For native Agent Store version checks, `createNativeAgentMainOptions` at line 17
 
 ## Catalog, details and warnings
 
-* **Catalog.** Main requests `GET /services/agent-services/api/services/apps/metadata` through the loopback PC Service. Metadata reads allow 30 seconds per request and 1 MiB per response. The catalog parser consumes the `app` array and optional `carousel`. Downloads have separate timers.
-* **Details.** The parser reads screenshots from `header_pictures`, artwork from `icon` and `small_icon`, and likes from `total_likes`. Platform rows carry `app_type`, `app_size`, `app_version`, `license`, `update_time` in seconds, and `update_description`. The shipped author and avatar keys are spelled `auther` and `auther_avator`. On desktop, the renderer can reuse release notes from another platform row with the same version. Cards request the main icon first and can fall back to the small icon.
-* **Model warnings.** The renderer reads `model_type` and falls back to types from `model_list` when the declared list is empty. It compares them with the connected device's model inventory. Missing models lead to a download prompt. If all types are present, an unloaded required type triggers **Load required models to start** and **Manage**. The renderer also tracks whether the catalog omitted `model_type` when choosing recommended downloads.
-* **Linux selection.** The renderer recognizes both `linux-x64` and `linux-arm64`. The bundled artifact selector in main maps only Darwin and Windows targets to package formats. A visible Linux card alone cannot establish installer or detector support.
+* **Catalog.** Main requests `GET /services/agent-services/api/services/apps/metadata` via loopback PC Service (30 s timeout, 1 MiB limit). Parser reads `app` array and optional `carousel`. Downloads use separate timers.
+* **Details.** Screenshots: `header_pictures`; artwork: `icon`/`small_icon`; likes: `total_likes`. Platform rows: `app_type`, `app_size`, `app_version`, `license`, `update_time` (seconds), `update_description`. Author/avatar keys are spelled `auther`/`auther_avator`. Desktop renderer may reuse release notes from another platform row with the same version. Cards try `icon` first, falling back to `small_icon`.
+* **Model warnings.** Renderer checks `model_type` (fallback: types in `model_list`) against connected device inventory. Missing models prompt download; all present but unloaded triggers **Load required models to start** and **Manage**. Tracks omitted `model_type` when picking recommended downloads.
+* **Linux selection.** Renderer recognizes `linux-x64` and `linux-arm64`; bundled artifact selector in main maps only Darwin and Windows targets. A visible Linux card alone does not prove installer or detector support.
 
 Main bundle anchors are `agentCatalogLimits` at line 5359, `parseAgentCatalog` at 5574, `selectBundledAgentArtifact` at 14353, and `createAgentMetadataReadOwner` at 64332. Locate the renderer’s model comparison by the literal `Load required models to start`.
 
@@ -80,16 +91,22 @@ Seven shared cards had different versions on macOS and the port: Hermes Agent, P
 
 ### Current Linux catalog
 
-Linux keeps the publisher's grid order when a local launcher supplies a
-card. The Chromium comparison checks the order and descriptions of the
-23 shared entries on all three platforms. Four Linux additions follow them.
-Publisher icon changes use the desktop artwork cache. Bundled artwork
-provides a fallback, including a square replacement for the published
-Craft Anything wordmark.
+Linux preserves publisher grid order when a local launcher supplies a card;
+Chromium checks order and descriptions of all 23 shared entries across all
+three platforms, followed by four Linux additions. Publisher icon changes use
+the desktop artwork cache, with bundled artwork fallback (including a square
+replacement for Craft Anything's wordmark).
 
-The Linux build now renders 27 cards. All 23 publisher listings show identical like counts on cards and detail pages across Linux, macOS and Windows renderer configurations. Tiiny's statistics service returned no entry for Tiiny Studio, ZCode, Coopanion or Memmy CLI under those names. Both Linux views show a dash with an accessible explanation for those four. A reported zero displays as zero.
+Linux renders 27 cards. All 23 publisher listings show identical like counts
+on cards and detail pages across Linux, macOS, and Windows configs. Tiiny's
+stats service omits Tiiny Studio, ZCode, Coopanion, and Memmy CLI; both Linux
+views show a dash with an accessible explanation (a reported `0` displays as
+`0`).
 
-TiinyMeeting 1.1.2 shows 246.1 MB on Linux, including the app archive, Electron runtime and SQLite binding fetched by Get. The macOS and Windows pages show 125.9 MB and 110 MB respectively. The Chromium regression checks all three sizes and exercises the model requirements for every publisher listing.
+TiinyMeeting 1.1.2 shows 246.1 MB on Linux (app archive, Electron runtime, and
+SQLite binding fetched by Get) vs 125.9 MB (macOS) and 110 MB (Windows).
+Chromium regression checks all three sizes and model requirements for every
+publisher listing.
 
 ### TiinyMeeting package requirements
 
@@ -102,27 +119,24 @@ Microphone recording calls `getUserMedia`. System-audio recording calls `getDisp
 ## Install, open, sidebar and removal
 
 On Linux, opening Meeting 1.1.2 from the Agent Store passed the connected
-device to the editor. Loading Whisper-large-v3-turbo on the physical Tiiny
-made it appear in the ASR selector. A 14-second synthetic microphone recording
-produced three timestamped segments. The transcript included “We will meet at
-the station on Tuesday morning” and some extra words. SQLite retained the
-segments after Stop. Only the ASR model was loaded for this recording.
+device to the editor. Loading Whisper-large-v3-turbo made it appear in the ASR
+selector; a 14 s synthetic mic recording produced three timestamped segments
+(including “We will meet at the station on Tuesday morning” plus extra words),
+retained in SQLite after Stop (ASR model only).
 
-In a separate Linux profile, Meeting opened a synthetic transcript with
-one decision and two assigned tasks. The Summary tab prompted for a
-language model. After Qwen3.8-27B loaded on the physical Tiiny, Retry
-generated Meeting Minutes containing the decision, both owners and their
-deadlines. SQLite recorded the summary as complete. After unloading Qwen
-and restarting Meeting, the Summary tab still displayed all three items.
+In a separate Linux profile, Meeting opened a synthetic transcript (one
+decision, two assigned tasks). The Summary tab prompted for a language model;
+after loading Qwen3.8-27B on the physical Tiiny, Retry generated Meeting
+Minutes with the decision, both owners, and deadlines. SQLite marked it
+complete; all three items persisted after unloading Qwen and restarting.
 
-On Linux, the session menu’s Save action also exports handwritten notes as
-`notes.md`. In Meeting 1.1.2, Save produced a ZIP for a notes-only meeting
-and included the original Markdown alongside the transcript and summary
-for a meeting with all three. Existing installations receive the fix on launch.
+Linux Save also exports handwritten notes as `notes.md`: Meeting 1.1.2 produced
+a ZIP for a notes-only meeting and included `notes.md` alongside transcript
+and summary when all three existed. Existing installs get this fix on launch.
 
-The shipped Linux fallback requested borderless windows and offered no Close
-button in Settings. The Linux launcher enables native decorations for Meeting
-and Settings. Existing installations receive the change on launch.
+The shipped Linux fallback used borderless windows with no Close button in
+Settings; the launcher enables native decorations for Meeting and Settings
+(applied to existing installs on launch).
 
 | Action | Web agent hosted on the device | Native agent hosted on the computer |
 |---|---|---|

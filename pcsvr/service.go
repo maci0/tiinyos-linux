@@ -30,10 +30,8 @@ import (
 	"time"
 )
 
-// The shipping pcsvr registers one handler file per route. The bodies
-// are stripped from the binary. These handlers implement the routes the
-// Electron client calls and the routes named by those handler files.
-// Response status is "ok" because the client throws on anything else.
+// Handlers for the routes called by Electron and named in the stripped binary.
+// Status is "ok" because the client throws otherwise.
 
 const (
 	// generateTemporaryAuthKey loads 0x45d964b800 nanoseconds, which is
@@ -46,9 +44,7 @@ const (
 	eventLimit    = 500
 )
 
-// debugRootPEM is the single PEM embedded in the Apple tiiny_svr.
-// Subject and issuer are O=Tiiny Dev Center, CN=Tiiny Dev Center.
-// The key is ECDSA P-256 and the certificate is a CA.
+// debugRootPEM is Apple tiiny_svr's embedded ECDSA P-256 CA (O/CN=Tiiny Dev Center).
 var debugRootPEM = `-----BEGIN CERTIFICATE-----
 MIIBsDCCAVagAwIBAgIRAKkR6+yJMjQ1SJigQZVg4F0wCgYIKoZIzj0EAwIwNjEZ
 MBcGA1UEChMQVGlpbnkgRGV2IENlbnRlcjEZMBcGA1UEAxMQVGlpbnkgRGV2IENl
@@ -212,9 +208,7 @@ func pprofOptions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// corsOptions is corsOptionsHandler. The writer at 0x6d3670 stores
-// status 200. It names the Content-Type header, but the value passed
-// to that call is not a literal in the writer.
+// corsOptions (0x6d3670): status 200; Content-Type value is not a literal.
 func corsOptions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
@@ -248,21 +242,15 @@ func (s *state) statusSnapshot() map[string]any {
 	if usbOn {
 		usbMsg = "usb auto eject is not supported on this platform"
 	}
-	// The snapshot copies the constant at 0xe9b640: status "error",
-	// error_code 50020, wireguard_status "Unavailable", msg
-	// "wireguard manager is unavailable". When the manager at
-	// svc+0x618 is present it overwrites enabled, supported,
-	// installed, and running from the manager. PCSVR_WIREGUARD_SCRIPT
-	// stands in for that manager.
+	// Defaults to unavailable (0xe9b640, code 50020). When manager (svc+0x618,
+	// or PCSVR_WIREGUARD_SCRIPT) is present, overwrites bools from it.
 	wgMsg := "wireguard manager is unavailable"
 	wgCode := 50020
 	wgStatusText := "Unavailable"
 	wgStatus := "error"
 	wgSupported := false
 	if runtime.GOOS == "darwin" || os.Getenv("PCSVR_WIREGUARD_SCRIPT") != "" || wireGuardScript() != "" {
-		// The manager-present constant at 0xe9b680 is status "ok",
-		// error_code 0, and an empty msg. The four bools are then
-		// overwritten from the manager.
+		// 0xe9b680: status "ok", error_code 0, empty msg; overwrite bools below.
 		wgSupported = true
 		wgStatus = "ok"
 		wgCode = 0
@@ -322,9 +310,7 @@ func (s *state) statusSnapshot() map[string]any {
 	}
 }
 
-// statusStream is GET /status/stream. The binary's event text is
-// "event: status". The first frame is that event plus the same snapshot
-// GET /status returns.
+// statusStream serves GET /status/stream; first frame is "event: status" + /status JSON.
 func (s *state) statusStream(w http.ResponseWriter, r *http.Request) {
 	if !strings.EqualFold(r.Header.Get("Upgrade"), "websocket") {
 		flusher, ok := w.(http.Flusher)
@@ -536,9 +522,7 @@ func (s *state) updateDNS(w http.ResponseWriter, r *http.Request) {
 	if host == "" {
 		host = strings.TrimSuffix(strings.ToLower(strings.TrimSpace(body.Host)), ".")
 	}
-	// UpdateRecord compares the action with "set" (3 bytes) and
-	// "delete" (6 bytes). Anything else is error 40012 and the
-	// 28-byte sentence "action must be set or delete".
+	// Only "set" or "delete" allowed; otherwise 40012.
 	if action != "set" && action != "delete" {
 		writeJSON(w, dnsUpdateBody(40012, "action must be set or delete", action, 0, nil))
 		return
@@ -606,9 +590,7 @@ func dnsUpdateBody(code int, msg, action string, count int, record any) map[stri
 	}
 }
 
-// authKeyPreview is the function at 0x6bb8f0. A key of 8 bytes or fewer
-// is the 4-byte string "****". A longer key keeps every byte except the
-// last four and joins those four bytes.
+// authKeyPreview (0x6bb8f0): <=8 bytes -> "****", else prefix + "****" (last 4 masked).
 func authKeyPreview(authKey string) string {
 	if len(authKey) <= 8 {
 		return "****"
@@ -681,10 +663,7 @@ func (s *state) issueTempKey(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	var expireAt time.Time
 	if !known {
-		// Memory has no key. The call at 0x6ba03c loads
-		// auth_data/<device>.json. A file error falls through to the
-		// missing-key response. A loaded record supplies the key and
-		// its expire_time.
+		// Fall back to auth_data/<device>.json (0x6ba03c); error -> missing-key.
 		if info, ok := loadAuthFile(body.DeviceID); ok {
 			authKey = info.AuthKey
 			expireAt = info.ExpireTime
@@ -700,11 +679,7 @@ func (s *state) issueTempKey(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if !known {
-		// The missing-key return at 0x6baa98 stores code 50001 and then
-		// concatenates the 43-byte prefix with the device id. The log
-		// data is the 61-byte sentence and the event is
-		// temporary_auth_key_failed. The 58-byte "expired" sentence is a
-		// different branch.
+		// Missing key (0x6baa98): 50001, event temporary_auth_key_failed.
 		s.noteEvent("temporary_auth_key_failed", "Temporary auth key request failed because auth key is missing")
 		writeJSON(w, map[string]any{
 			"status":     "error",
@@ -713,11 +688,7 @@ func (s *state) issueTempKey(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	// The loaded auth record's ExpireTime is a time.Time. The check at
-	// 0x6bb0f0 is time.Now then time.Time.Before. A zero time is the nil
-	// path and skips the check. A time before now returns 50001 with the
-	// 29-byte prefix plus the device id. The log data is the 58-byte
-	// expired sentence.
+	// Non-zero ExpireTime before now (0x6bb0f0) -> 50001 expired.
 	if !expireAt.IsZero() && expireAt.Before(time.Now()) {
 		s.noteEvent("temporary_auth_key_failed", "Temporary auth key request failed because auth key expired")
 		writeJSON(w, map[string]any{
@@ -738,10 +709,7 @@ func (s *state) issueTempKey(w http.ResponseWriter, r *http.Request) {
 	// generateTemporaryAuthKey logs the 54-byte sentence after the
 	// token is stored. The HMAC key is not a literal in that function.
 	s.noteEvent("temporary_auth_key_generated", fmt.Sprintf("Generated temporary auth key for agent: %s, device: %s", body.AgentID, body.DeviceID))
-	// The success object at 0x103bf38 is status, error_code, data, msg.
-	// The writer at 0x6ba818 stores "ok", error_code 0, the token in
-	// data, and an empty msg. "Generated temporary auth key" is the
-	// log line.
+	// 0x6ba818: status "ok", error_code 0, token in data, empty msg.
 	writeJSON(w, map[string]any{
 		"status":     "ok",
 		"error_code": 0,
@@ -755,13 +723,8 @@ func (s *state) listTempKeys(w http.ResponseWriter, r *http.Request) {
 	svc.mu.Lock()
 	temps := append([]tempAuthKey(nil), svc.temps...)
 	svc.mu.Unlock()
-	// Each element is the 56-byte summary built at 0x6bb750: device_id,
-	// expire_time formatted with RFC3339, expired from time.Before, and
-	// key_preview from 0x6bb8f0. ListTemporaryAuthKeys at 0x6bb264
-	// branches to the writer at 0x6bb2f4 when the service context is nil.
-	// That writer stores status "error", code 50010, and the 30-byte
-	// sentence at 0x755e44. This process always has a context, so the
-	// HTTP handler does not take that branch.
+	// 0x6bb750 summary: device_id, expire_time (RFC3339), expired, key_preview.
+	// Nil context (0x6bb2f4, 50010) is unreachable here.
 	now := time.Now()
 	out := make([]map[string]any, 0, len(temps))
 	for _, key := range temps {
@@ -807,9 +770,7 @@ func (s *state) deleteAuthKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 50011, "msg": "Failed to remove model grants"})
 		return
 	}
-	// The failure path at 0x6b92d8 stores status "error", error_code
-	// 50011, and the error text. The log line is the 25-byte
-	// "Failed to delete auth key", event "delete_auth_key_failed".
+	// 0x6b92d8: 50011, event delete_auth_key_failed.
 	if !stored && !live && !fileGone {
 		msg := "failed to remove auth file for device " + body.DeviceID
 		s.noteEvent("delete_auth_key_failed", "Failed to delete auth key")
@@ -843,9 +804,7 @@ func (s *state) deleteTempKeys(w http.ResponseWriter, r *http.Request) {
 	kept := svc.temps[:0]
 	removed := 0
 	for _, key := range svc.temps {
-		// The filter at 0x6b3580 drops a key when the request names
-		// that device id or that token. An empty body names neither,
-		// so the count stays zero and the keys stay.
+		// 0x6b3580: drop keys matching device_id or token; empty body removes none.
 		drop := (body.DeviceID != "" && key.DeviceID == body.DeviceID) || (body.Token != "" && key.Token == body.Token)
 		if drop {
 			removed++
@@ -855,22 +814,13 @@ func (s *state) deleteTempKeys(w http.ResponseWriter, r *http.Request) {
 	}
 	svc.temps = kept
 	svc.mu.Unlock()
-	// The success log at 0x6b9810 stores level "info", category "auth",
-	// event "temporary_auth_keys_deleted" (0x75235a, 27 bytes), and the
-	// 27-byte message "Temporary auth keys deleted". The HTTP body is
-	// the 48-byte struct at 0x103c0b8: status, error_code, removed, msg.
-	// The success writer at 0x6b985c stores status "ok", error code 0,
-	// removed from the filter, and an empty msg.
+	// 0x6b9810 logs temporary_auth_keys_deleted; 0x6b985c writes ok/0/removed.
 	s.noteEvent("temporary_auth_keys_deleted", "Temporary auth keys deleted")
 	writeJSON(w, map[string]any{"status": "ok", "error_code": 0, "removed": removed, "msg": ""})
 }
 
 func (s *state) updateUSBAutoEject(w http.ResponseWriter, r *http.Request) {
-	// The handler reads the eject monitor at svc+0x600 before it looks
-	// at the action. Both nil checks branch to the same writer: status
-	// "error", error_code 50010, enabled false, supported false, and
-	// the 37-byte sentence. Linux has no monitor, so the request body
-	// is not read.
+	// Checks eject monitor (svc+0x600) before action; Linux has none (50010).
 	s.noteEvent("auto_eject_unavailable", "USB auto eject monitor is unavailable")
 	writeJSON(w, usbAutoEjectBody(50010, "usb auto eject monitor is unavailable", false))
 }
@@ -935,24 +885,14 @@ func (s *state) updateWireGuard(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, wireGuardBody(0, "", false, false))
 		return
 	}
-	// A present manager calls the support method at 0x6be05c before it
-	// compares the action. A zero result is the tbz at 0x6be060. The
-	// writer at 0x6be9bc stores status "error", code 50021, and the
-	// 43-byte msg "wireguard is not supported on this platform". The
-	// log at 0x6be970 is level "warn", category "wireguard", event
-	// "unsupported", and "WireGuard is not supported on this platform".
-	// The Linux manager method returns false.
+	// Checks wireguard manager support (0x6be05c) before action.
+	// Linux returns false -> 50021 (0x6be9bc) and logs warn wireguard/unsupported.
 	if !wireGuardSupported() {
 		s.noteEvent("unsupported", "WireGuard is not supported on this platform")
 		writeJSON(w, wireGuardBody(50021, "wireguard is not supported on this platform", false, false))
 		return
 	}
-	// The action is compared with the two bytes "on" (0x6e6f) and the
-	// three bytes "off" (0x66, 0x6f, 0x66). Any other value is the
-	// writer at 0x6be874: error 40004 and the 32-byte msg
-	// "action must be empty, on, or off". The log at 0x6be83c is level
-	// "warn", category "wireguard", event "invalid_action", and the
-	// 33-byte message "Rejected invalid WireGuard action".
+	// Only "on" or "off" allowed; else 40004 (0x6be874), warn invalid_action.
 	if action != "on" && action != "off" {
 		s.noteEvent("invalid_action", "Rejected invalid WireGuard action")
 		writeJSON(w, map[string]any{
@@ -965,11 +905,7 @@ func (s *state) updateWireGuard(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	// Start looks up wireguard_manager.sh. The lookup miss returns the
-	// 34-byte sentence. A found script is run with the command the
-	// manager passes: "install" before "start", or "stop". The shipped
-	// macOS script is what a production install puts there. Tests point
-	// PCSVR_WIREGUARD_SCRIPT at a local script.
+	// Runs wireguard_manager.sh ("install"+"start" or "stop"); tests set PCSVR_WIREGUARD_SCRIPT.
 	script := wireGuardScript()
 	if script == "" {
 		s.noteEvent("update_failed", action)
@@ -1025,9 +961,7 @@ func wireGuardBody(code int, msg string, supported, running bool) map[string]any
 	}
 }
 
-// wireGuardSupported is the manager method called at 0x6be05c. The
-// Apple binary takes the supported path. This port returns false, so
-// a present manager reaches the 50021 writer.
+// wireGuardSupported (0x6be05c): always false on Linux -> 50021.
 func wireGuardSupported() bool {
 	return false
 }
@@ -1037,10 +971,8 @@ func wireGuardSupported() bool {
 // "failed to install WireGuard before starting: %w".
 var errWireGuardInstall = errors.New("wireguard install")
 
-// runWireGuardScript runs the manager script the way Start and Stop do.
-// "on" is install, then start. "off" is stop. Install's non-zero exit
-// is wrapped with the 47-byte sentence. Stop keeps the script text,
-// which Stop passes to the stop_failed event.
+// runWireGuardScript: "on" = install then start; "off" = stop.
+// Install failure wraps errWireGuardInstall; stop returns script output.
 func runWireGuardScript(ctx context.Context, script, action string) error {
 	commands := []string{"stop"}
 	if action == "on" {
@@ -1063,9 +995,7 @@ func runWireGuardScript(ctx context.Context, script, action string) error {
 	return nil
 }
 
-// wireGuardScript reports the first wireguard_manager.sh on PATH or next
-// to the binary. PCSVR_WIREGUARD_SCRIPT overrides that lookup. An empty
-// result is the lookup miss Start logs.
+// wireGuardScript checks PCSVR_WIREGUARD_SCRIPT, then PATH, then binary dir.
 func wireGuardScript() string {
 	if path := os.Getenv("PCSVR_WIREGUARD_SCRIPT"); path != "" {
 		info, err := os.Stat(path)
@@ -1218,12 +1148,7 @@ func (s *state) debugUnlock(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// debugGrant is the success tail of Authority.Unlock. It reads 32
-// random bytes (the io.ReadFull at 0x19c8e0), hex-encodes them with the
-// alphabet at 0x746378, and returns time.Now plus 10 seconds as a unix
-// timestamp. The 10 seconds are the immediate 0x3b9aca00 added before
-// time.Time.Unix at 0xaed80. The HTTP writer stores that string at
-// debug_token and that int64 at expires_at.
+// debugGrant: 32 random bytes (hex) and time.Now()+10s unix (0x6d2170).
 func debugGrant() (string, int64, error) {
 	raw := make([]byte, 32)
 	if _, err := rand.Read(raw); err != nil {
@@ -1233,11 +1158,8 @@ func debugGrant() (string, int64, error) {
 	return hex.EncodeToString(raw), expires, nil
 }
 
-// authorizeDebug is Authority.Unlock. The leaf certificate must verify
-// against the embedded Tiiny Dev Center root, its organization must be
-// the 16 bytes "tiiny-debug-tool", and the nonce must be 32 bytes that
-// have not been seen in the last 300 seconds. The signature is ECDSA
-// SHA-256 over the nonce bytes.
+// authorizeDebug: leaf must verify to embedded Tiiny Dev Center root, org
+// "tiiny-debug-tool", fresh 32-byte nonce (300 s window), ECDSA-SHA256 sig.
 func (s *state) authorizeDebug(token, nonceHex, signatureHex, chainPEM string) error {
 	nonce, err := hex.DecodeString(nonceHex)
 	if err != nil || len(nonce) != 32 {
@@ -1321,11 +1243,7 @@ func decodeDebugBlob(text string) ([]byte, error) {
 	return nil, fmt.Errorf("decode")
 }
 
-// debugLeafTrusted is the certificate check inside Authority.Unlock.
-// The leaf must verify to the embedded Tiiny Dev Center root. The
-// binary does not contain that root's private key, so a test that
-// sets the same certificate as the process root (the public half
-// already embedded) still has to present a chain that ends there.
+// debugLeafTrusted verifies leaf against embedded root (private key not in binary).
 func debugLeafTrusted(leaf *x509.Certificate, roots *x509.CertPool, intermediates *x509.CertPool) bool {
 	opts := x509.VerifyOptions{Roots: roots, Intermediates: intermediates, CurrentTime: time.Now()}
 	chains, err := leaf.Verify(opts)
@@ -1375,11 +1293,7 @@ func debugRoots() (*x509.CertPool, error) {
 }
 
 func (s *state) pprofStatus(w http.ResponseWriter, r *http.Request) {
-	// The handler at 0x6d1de0 loads the pprof manager at svc+0x630.
-	// A nil manager stores status "error", error_code 40302, and the
-	// 17-byte msg "guard unavailable". It does not store enabled.
-	// 50012 is a later branch that copies a dynamic message. This
-	// process has no manager.
+	// Nil pprof manager (svc+0x630, 0x6d1de0) -> 40302 "guard unavailable" (omits enabled).
 	writeJSON(w, map[string]any{
 		"status":     "error",
 		"error_code": 40302,
@@ -1387,9 +1301,7 @@ func (s *state) pprofStatus(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// pprofToggle is POST /debug/pprof. PprofToggleHandler compares the body
-// with the 4 bytes "ping" and the 9 bytes "heartbeat". Either one turns
-// the endpoint on. PprofToggleResp is {"enabled": ...}.
+// pprofToggle (POST /debug/pprof): "ping" or "heartbeat" enables; else {"enabled": bool}.
 func (s *state) pprofToggle(w http.ResponseWriter, r *http.Request) {
 	raw, _ := io.ReadAll(io.LimitReader(r.Body, maxBody))
 	action := strings.Trim(strings.TrimSpace(string(raw)), `"`)
@@ -1418,11 +1330,7 @@ func (s *state) pprofToggle(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"status": "ok", "error_code": 0, "enabled": enabled})
 }
 
-// guardUnavailable is the nil-guard path of the handlers at 0x6d19c0
-// and 0x6d1b30. The response type at 0x104b9e0 is status, error_code,
-// active, enabled, msg. A nil guard at svc+0x638 stores status
-// "error", error_code 40302, and the 17-byte msg "guard unavailable".
-// It does not store active or enabled. This process has no guard.
+// guardUnavailable (0x6d19c0/0x6d1b30): nil guard -> 40302 "guard unavailable".
 func guardUnavailable(w http.ResponseWriter) {
 	writeJSON(w, map[string]any{
 		"status": "error", "error_code": 40302, "msg": "guard unavailable",
@@ -1514,19 +1422,9 @@ func (s *state) rememberAuth(deviceID, authKey string) {
 	svc.mu.Unlock()
 }
 
-// tempKeyData is the string the lookup returns and the handler stores.
-// The format is the 14 bytes "%s|%s|%d|%s|%s", then the 4-byte prefix
-// "tak|". The HMAC is SHA-256 of the 8-byte big-endian counter
-// floor(unix/300). The key is the stored auth key, at most 32 bytes.
-// The code is the dynamic truncation modulo 1000000.
-//
-// The five interface values stored at 0x6baf6c are:
-//
-//	sp+0xc8  first five HMAC bytes
-//	sp+0xd8  sprintf("%d") of the unix seconds at [sp,#0x48]
-//	sp+0xe8  the counter at [sp,#0x58], which is the %d
-//	sp+0xf8  sprintf("%06d") of the code at [sp,#0x70]
-//	sp+0x108 sprintf("%x") of the 4-byte copy of the digest prefix
+// tempKeyData formats "tak|<hex5hmac>|<unix>|<counter>|<code06d>|<hex4hmac>".
+// HMAC-SHA256 over big-endian uint64 floor(unix/300) using stored key (<=32 bytes);
+// code is dynamic truncation mod 1e6.
 func tempKeyData(authKey string, now time.Time) string {
 	key := []byte(authKey)
 	if len(key) > 32 {

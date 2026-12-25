@@ -1,7 +1,5 @@
-// Electron entry for the packaged TiinyOS bundle on Linux.
-//
-// The main process reads process.resourcesPath for app.asar and resources/pcsvr/linux/pcsvr.
-// Before loading the bundle, point stock Electron's resourcesPath at their directory.
+// Linux Electron entry for the packaged TiinyOS bundle.
+// Points stock Electron's resourcesPath at the dir holding app.asar and pcsvr.
 "use strict";
 
 const dns = require("node:dns");
@@ -12,11 +10,9 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { app, dialog, ipcMain, nativeImage, session } = require("electron");
 
-// The UI calls http://api.tiiny and the other names below through Node in main and
-// Chromium in the renderer. The system resolver knows none. Route each to local pcsvr
-// (TIINY_CATALOG_PORT), preserving the hostname. proxyOrLocal in pcsvr/proxy.go follows
-// the discovered box address (USB first, then Wi-Fi) without restarting after plug-in or
-// a move. It answers locally only for missing box routes.
+// Route Tiiny hostnames to local pcsvr (TIINY_CATALOG_PORT), keeping Host.
+// proxyOrLocal (pcsvr/proxy.go) tracks USB/Wi-Fi without restart and answers
+// locally only for missing box routes.
 const TIINY_NAMES = new Set([
   "api.tiiny",
   "kb.api.tiiny",
@@ -37,9 +33,8 @@ if (!catalogPort) {
   process.exit(1);
 }
 
-// --host-rules rewrites host and port at Chromium socket creation, preserving the Host
-// header even for websockets. --host-resolver-rules drops the port. webRequest redirects
-// cannot affect websocket handshakes.
+// --host-rules rewrites host:port at socket creation, preserving Host (incl. WS).
+// --host-resolver-rules drops port; webRequest cannot redirect WS handshakes.
 app.commandLine.appendSwitch(
   "host-rules",
   [...TIINY_NAMES].map((name) => `MAP ${name} ${LOOPBACK}:${catalogPort}`).join(", "),
@@ -61,10 +56,8 @@ dns.lookup = function (hostname, options, callback) {
   return undefined;
 };
 
-// Every main-process client ends in net.connect or net.createConnection:
-// Node fetch and WebSocket, bundled undici, ws, and http.Agent (redirect its cached
-// reference to the patched function). dns.lookup supplies the address. Set the port here
-// and preserve Host.
+// All main-process clients (fetch, WS, bundled undici, ws, http.Agent) go through
+// net.connect/createConnection. dns.lookup supplies address; rewrite port here, keeping Host.
 function toCatalog(options) {
   if (options && typeof options === "object" && TIINY_NAMES.has(options.host) && String(options.port) !== catalogPort) {
     return { ...options, port: Number(catalogPort) };
@@ -89,9 +82,8 @@ app.commandLine.appendSwitch(
   process.env.ELECTRON_OZONE_PLATFORM_HINT === "wayland" ? "wayland" : "x11",
 );
 
-// Chromium keeps the last repeated switch. On Wayland, the bundle's second
-// enable-features drops GlobalShortcutsPortal, preventing global shortcut registration.
-// Merge repeated feature lists.
+// Chromium keeps only the last repeated switch; merge lists so the bundle's
+// second enable-features does not drop GlobalShortcutsPortal on Wayland.
 const FEATURE_SWITCHES = new Set(["enable-features", "disable-features"]);
 const features = new Map();
 const appendSwitch = app.commandLine.appendSwitch.bind(app.commandLine);
@@ -112,18 +104,15 @@ app.commandLine.appendSwitch = (name, value) => {
 // logging an error per window. The app uses neither HDR nor wide gamut.
 app.commandLine.appendSwitch("disable-features", "WaylandWpColorManagerV1");
 
-// The launcher registers tiinyai:// via a desktop entry and x-scheme-handler default.
-// Electron's xdg-mime always fails under the launcher's private XDG directories. Report
-// the launcher's result.
+// Launcher registers tiinyai:// via desktop entry + x-scheme-handler default.
+// Electron's xdg-mime fails under private XDG dirs; return launcher's result.
 if (process.env.TIINY_PROTOCOL_REGISTERED === "1") {
   app.setAsDefaultProtocolClient = (protocol) => protocol === "tiinyai";
   app.isDefaultProtocolClient = (protocol) => protocol === "tiinyai";
 }
 
-// Linux "Auto start" writes Exec=app.getPath("exe") to
-// ~/.config/autostart/tiiny-ai.desktop. Return the launcher so login starts the whole
-// stack instead of an empty Electron. Using APPIMAGE (the bundle's other Exec source)
-// would arm its AppImage updater, which deletes that file on install.
+// Auto start writes Exec=app.getPath("exe") to ~/.config/autostart/tiiny-ai.desktop.
+// Return the launcher (not APPIMAGE, which arms the updater and deletes the file).
 const realGetPath = app.getPath.bind(app);
 app.getPath = (name) => (name === "exe" && process.env.TIINY_LAUNCH ? process.env.TIINY_LAUNCH : realGetPath(name));
 
@@ -162,29 +151,24 @@ app.on("browser-window-created", (_event, win) => {
   if (windowIcon) win.setIcon(windowIcon);
 });
 
-// Stock Electron appears unpackaged, so the bundle looks in a nonexistent renderer
-// directory. Packaged mode reads the asar renderer. Use the installed package.json
-// version because the bundle rejects Electron's version.
+// Stock Electron appears unpackaged; packaged mode reads the asar renderer.
+// Use package.json's version (bundle rejects Electron's version).
 const { main: appMain, version: appVersion } = require(path.join(asar, "package.json"));
 Object.defineProperty(app, "isPackaged", { get: () => true });
 app.setVersion(appVersion);
 app.getVersion = () => appVersion;
 app.getAppPath = () => asar;
 
-// Under ~/.tiinyai/desktop-agents/<app>/bundle, manifests name scripts by platform
-// ({darwin, win32}) or as plain names for macOS-only bundles offered on Linux
-// (pcsvr/linuxstore.go). The app runs the process.platform script with /bin/sh. On
-// manifest read, copy integrations/common/ and integrations/<app>/ into the bundle's
-// linux/ so scripts can call each other. Prefer its replacement script, otherwise use
-// the unchanged darwin shell script.
+// Copy integrations/common and integrations/<app> into bundle's linux/ on read
+// (for /bin/sh scripts in ~/.tiinyai/desktop-agents/<app>/bundle). Prefer
+// Linux replacements; fall back to darwin shell scripts.
 const AGENT_MANIFEST = /\/\.tiinyai\/desktop-agents\/([^/]+)\/bundle\/(?:[^/]+\/)?manifest\.json$/;
 const INTEGRATIONS = path.join(__dirname, "integrations");
 // Integration scripts that unpack a .deb use the launcher's 7-Zip.
 process.env.TIINY_7ZZ = path.join(__dirname, "7zz");
 
-// tiinyos.sh isolates the app's XDG directories. Give integration scripts and the tools
-// they configure and start the user's TIINY_USER_XDG_* values, unset if originally
-// unset. The app invokes /bin/sh <bundle script>.
+// Restore user's TIINY_USER_XDG_* (unset if originally unset) for /bin/sh
+// integration scripts and tools they launch.
 const childProcess = require("node:child_process");
 function agentEnvironment(base) {
   const env = { ...base };
@@ -733,9 +717,8 @@ extensions[".js"] = function (module, file) {
 };
 try { require(vendorMain); } finally { extensions[".js"] = loadJS; }
 
-// pcsvr reports USB links (/pcsvr/usb-link) and external API names (/pcsvr/api-names)
-// requiring admin setup. Each prompt explains the need. Only its primary button runs
-// pcsvr setup and opens the desktop polkit prompt. The app never handles the password.
+// Prompt when /pcsvr/usb-link or /pcsvr/api-names needs admin setup. Only the
+// primary button runs pcsvr setup (polkit); app never handles the password.
 const { BrowserWindow } = require("electron");
 const PC_SERVICE = "http://127.0.0.1:60000";
 const SETUP_POLL_MS = 3000;

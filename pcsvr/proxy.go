@@ -50,13 +50,11 @@ func localServiceAccess(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-// proxyOrLocal forwards each Tiiny request to the box selected by discovery. An empty address means no
-// box answered. Plug-in and link changes take effect without restarting.
-//
-// The local catalog answers a box 404 on a path it implements, or a catalog name when no
-// box is present. Sign-in, unlock and model names (deviceName) always use the box's
-// state, including a data volume locked after power-up. Requests without a Tiiny name
-// (PC service routes) stay local.
+// proxyOrLocal forwards Tiiny requests to the discovered box (empty = no box).
+// Plug-in/link changes apply without restart. Local catalog answers only box
+// 404s on implemented paths or catalog names when no box is present.
+// Sign-in, unlock, and model hosts (deviceName) always use box state
+// (including post-power-cycle lock). Non-Tiiny routes stay local.
 func proxyOrLocal(pcService http.Handler, catalog *http.ServeMux, device func() deviceRoute, transport http.RoundTripper) http.Handler {
 	proxy := deviceProxy(catalog, transport)
 	cache := &boxCache{
@@ -165,13 +163,9 @@ func (c *wsLogConn) Close() error {
 	return c.Conn.Close()
 }
 
-// boxAlias names the box route that serves a request the box answered
-// with 404, where app and box software disagree on the route:
-//   - box OS 0.1.33 has no /api/services/apps/metadata (the agent store
-//     list) but serves the same {app, categories, carousel} at
-//     api.tiiny/api/v1/apps;
-//   - box OS 0.1.39 serves /api/v1/sys/wifi/* only on wifi.api.tiiny,
-//     while app 1.0.3 also asks api.tiiny.
+// boxAlias maps 404 box routes where app and box OS disagree:
+//   - OS 0.1.33 lacks /api/services/apps/metadata; use api.tiiny/api/v1/apps.
+//   - OS 0.1.39 serves /api/v1/sys/wifi/* only on wifi.api.tiiny (app 1.0.3 also hits api.tiiny).
 func boxAlias(host, path string) (string, string, bool) {
 	switch {
 	case path == "/api/services/apps/metadata":
@@ -189,10 +183,9 @@ func legacyStoreMetadata(r *http.Request) bool {
 	return isStoreMetadata(r) || (r.Method == http.MethodGet && r.Host == "api.tiiny" && r.URL.Path == "/api/v1/apps")
 }
 
-// deviceProxy forwards requests whose URL names the box. FlushInterval -1 flushes each
-// chunk so streamed chat reaches the UI token by token. ReverseProxy forwards WebSocket
-// upgrades. Log method, host and path for every non-2xx box reply and every local
-// answer.
+// deviceProxy forwards box requests. FlushInterval -1 streams chat tokens
+// immediately; ReverseProxy handles WebSocket upgrades. Logs non-2xx box
+// replies and local answers.
 func deviceProxy(local *http.ServeMux, transport http.RoundTripper) *httputil.ReverseProxy {
 	var proxy *httputil.ReverseProxy
 	proxy = &httputil.ReverseProxy{

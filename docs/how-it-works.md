@@ -7,29 +7,25 @@ The launcher downloads the official build from Tiiny on first start and at each 
 
 ## Reaching the box
 
-pcsvr discovers the box by its gadget protocol (UDP 39217, then HTTP 39218
-`/device.json`) once a second while searching, preferring USB over Wi-Fi. A fresh
-reply from the selected box spaces probes up to three seconds apart, depending
-on the configured device lifetime. A missed reply restores the one-second cadence.
-Electron sends every Tiiny name (`api.tiiny`, `kb.api.tiiny`, and the rest) to the
-same loopback listener as the desktop API on port 60000. pcsvr forwards each
-request, under its own host name, over the selected device's effective connection.
-Plugging in a box or moving it to Wi-Fi takes effect without restarting. pcsvr
-answers locally only where this firmware has no route (a 404 for a path it
-implements) or, for the store and upgrade names, when no box is present. The box
-always supplies sign-in and lock state, including a lock after a power cycle.
-Streamed chat replies pass through unbuffered.
+pcsvr discovers the box via its gadget protocol (UDP 39217, then HTTP 39218
+`/device.json`) every 1 s while searching, preferring USB over Wi-Fi. Fresh
+replies space probes up to 3 s (per device lifetime); a missed reply restores
+1 s. Electron sends every Tiiny host (`api.tiiny`, `kb.api.tiiny`, etc.) to
+port 60000, where pcsvr forwards each request (preserving Host) over the
+selected device's active connection. USB/Wi-Fi switching needs no restart.
+pcsvr answers locally only for firmware 404s on paths it implements, or for
+store/upgrade names when no box is present. Sign-in and lock state always come
+from the box (including post-power-cycle lock). Streamed chat replies pass
+through unbuffered.
 
-Over USB the box is a network gadget with its own DHCP server. pcsvr detects its
-link (USB manufacturer `Tiiny`), including hot-plugs. When the link lacks an address,
-pcsvr acquires the box's lease. With NetworkManager running, it uses a profile
-without a password. Otherwise the app's “Connect Tiiny over USB” screen uses its
-usual style and explains why setup requires the administrator password. “Set up USB” runs pcsvr once through `pkexec`. Its system prompt takes the password, then
-pcsvr brings up the link, completes DHCP and sets the address. No DHCP client or
-network daemon is needed. "Use Wi-Fi instead" or a cancelled prompt leaves USB
-unused until the next plug-in; Wi-Fi needs none of this. Hosts that run
-systemd-networkd can instead install `linux/tiiny-usb.network` once and never see
-the prompt.
+Over USB the box is a network gadget with its own DHCP server. pcsvr watches
+for its link (USB manufacturer `Tiiny`), including hot-plugs. If it lacks an
+address, pcsvr acquires a lease via NetworkManager (passwordless) or opens
+“Connect Tiiny over USB” in the app's style. “Set up USB” runs `pcsvr` once via
+`pkexec` to bring up the link, run DHCP, and set the address (no DHCP client or
+network daemon needed). "Use Wi-Fi instead" or cancel skips USB until next
+plug-in; Wi-Fi needs none of this. With systemd-networkd, install
+`linux/tiiny-usb.network` once to avoid prompts.
 
 <p>
 <img src="img/setup-usb.png" width="360" alt="Connect Tiiny over USB prompt">
@@ -37,24 +33,22 @@ the prompt.
 
 ## API names for other programs
 
-Other programs reach the box's model APIs at the names the app's API Key page and
-its agent integrations give out: `http://openai.api.tiiny/v1`,
-`http://anthropic.api.tiiny` and `http://ollama.api.tiiny`. The box serves those
-names on port 80. Linux needs name resolution. pcsvr reads `/etc/hosts` first: if
-it already lists all three names (your own entries, any address), TiinyOS leaves
-them alone and never asks. Otherwise, once a box is connected, it offers to set
-them up ("Not now" waits for the next start or a visit to the API Key page; "Don't
-ask again" is final). One `pkexec` prompt writes a marked block pointing the names
-at the box's current address. pcsvr checks the block against discovery every 2 s;
-when the box changes address (USB is always 172.29.41.121, the router assigns
-Wi-Fi), TiinyOS offers to update the block. Nothing listens on port 80 on this
-computer. To undo: delete the `tiinyos api names` block from `/etc/hosts`.
+External programs use `http://openai.api.tiiny/v1`,
+`http://anthropic.api.tiiny`, and `http://ollama.api.tiiny` (served by the box
+on port 80). pcsvr checks `/etc/hosts` first: if all three are already present
+(any address), TiinyOS leaves them alone and never prompts. Otherwise, once
+connected, it offers setup ("Not now" waits for next start or API Key page;
+"Don't ask again" is final). One `pkexec` prompt writes a marked block pointing
+to the box's current address. pcsvr rechecks every 2 s against discovery; when
+the address changes (USB is `172.29.41.121`; Wi-Fi is router-assigned), TiinyOS
+offers to update it. Nothing listens on local port 80. Undo by deleting the
+`tiinyos api names` block from `/etc/hosts`.
 
-Without that setup, the box's own mDNS names work on hosts that resolve
-`.local` (avahi with nss-mdns): `http://openai.api.tiiny.local/v1`,
-`http://anthropic.api.tiiny.local`, `http://ollama.api.tiiny.local`.
-App integrations (OpenCode, Goose, KiloCode and others) configure bare
-`openai.api.tiiny`, which requires the setup above.
+Alternatively, on hosts resolving `.local` (avahi + nss-mdns), the box's mDNS
+names work without setup: `http://openai.api.tiiny.local/v1`,
+`http://anthropic.api.tiiny.local`, `http://ollama.api.tiiny.local`. App
+integrations configure bare `openai.api.tiiny`, which requires the `/etc/hosts`
+setup above.
 
 
 <p>
@@ -75,36 +69,30 @@ sudo sysctl --system
 
 ## Status
 
-TiinyOS 1.1.5 launches under Xvfb and connects to the Linux PC service. Version
-1.1.2 also ran on KDE Wayland. Earlier hardware checks used TiinyOS 1.0.3 and box OS 0.1.39. See the
+TiinyOS 1.1.5 launches under Xvfb and connects to Linux pcsvr; 1.1.2 also ran
+on KDE Wayland. Earlier hardware checks used 1.0.3 / box OS 0.1.39; see
 [box app checks on OS 0.1.61](agent-store.md#box-apps-partial-support).
 
-Hardware checks with TiinyOS 1.0.3 under Xvfb used mouse and keyboard input: chat
-with streamed replies over USB and over Wi-Fi, switching between them in the same
-session within 2 s; model store, dashboard (live NPU, SoC and RAM), vault, history
-and agent store with no renderer errors; the box's locked state after power-up
-reaching the app; first-start download and update check; USB set up by the
-NetworkManager profile, by the in-app "Connect Tiiny over USB" screen and polkit
-prompt with no network daemon, and by the systemd-networkd file (real networkd in
-a namespace). Chat worked under headless KWin. Physical Wayland was untested.
+1.0.3 under Xvfb (mouse/keyboard): streamed chat over USB and Wi-Fi with
+same-session switching within 2 s; model store, dashboard (NPU/SoC/RAM), vault,
+history, agent store with no renderer errors; post-power-up lock state;
+first-start download and update check; USB setup via NetworkManager, in-app
+polkit prompt (no daemon), and `tiiny-usb.network` (networkd in namespace).
+Chat worked under headless KWin; physical Wayland was untested.
 
-Box software 0.1.33 lacks two routes app 1.0.3 calls (the model update
-check and the agent store list; pcsvr answers the second with the box's
-own app list) and its OS update check takes 7 to 14 s against the app's
-5 s limit (pcsvr finishes it and serves the answer to the next poll).
-Updating the box from Settings, TiinyOS fixes the first two: checked on
-0.1.39. After a box OS update the box asks for the device password once.
+Box OS 0.1.33 lacks two app 1.0.3 routes (model update check, agent store list;
+pcsvr serves the latter from the box's app list) and its OS update check takes
+7–14 s vs the app's 5 s limit (pcsvr caches the result for the next poll).
+Updating via Settings fixes the first two (checked on 0.1.39; box asks for
+device password once after update).
 
-OCR uses the app's built-in Tesseract (tesseract.js), its default on
-Linux; the macOS and Windows system engine (`@napi-rs/system-ocr`) is
-not registered there, and its load warning is harmless. Not ported: text
-selection helpers and the Windows auto-update installer (the launcher
-updates the app instead). Image resizing uses sharp's WebAssembly
-build, fetched from npm, because the native Linux addon crashes
-under Electron. x64 only.  Future releases may need unimplemented pcsvr routes. To use the previous
-version retained by the launcher, point `~/.local/share/tiinyos/app/current`
-at the older directory and start with `TIINY_APP_UPDATE=0`, which
-skips the update check.
+OCR uses built-in Tesseract (`tesseract.js`, Linux default; the
+`@napi-rs/system-ocr` load warning is harmless). Not ported: text selection
+helpers and the Windows auto-update installer (launcher updates instead).
+Image resizing uses sharp's WebAssembly build from npm (native Linux addon
+crashes under Electron). x64 only. Future releases may need new pcsvr routes.
+To run an older installed version, point `~/.local/share/tiinyos/app/current`
+at it and launch with `TIINY_APP_UPDATE=0`.
 
 
 ## References
@@ -155,20 +143,17 @@ subsequent user edits.
 
 ## Remote access with Tailscale
 
-Install Tailscale from your distribution, run `tailscale up`, then turn on
-remote access for the Tiiny in TiinyOS Settings with the same Tailscale account.
+Install Tailscale, run `tailscale up`, then enable remote access in TiinyOS
+Settings using the same account.
 
-The PC service runs `tailscale status --json` every two seconds and asks your
-other computers on that account for `device.json` on port 39218. One that
-identifies itself as a Tiiny appears in the device list. Computers that are
-tagged, shared with you or owned by another user are never contacted. USB and
-local network routes are used first. Requests over Tailscale leave only from
-this computer's Tailscale address, so they fail if the tunnel is down.
+pcsvr runs `tailscale status --json` every 2 s and probes same-account peers
+on port 39218 (`/device.json`); tagged, shared, or other-user nodes are never
+contacted. USB/LAN routes take priority. Tailscale requests bind to this host's
+Tailscale address, so they fail when the tunnel is down.
 
-The service uses `tailscale` only from a system location, with a file owned by
-root. Folder sharing with the Tiiny needs USB or the local network. The API names
-in `/etc/hosts` follow the current route, so TiinyOS can ask for your password
-again when you leave home or return.
+`tailscale` must live in a root-owned system path. Folder sharing requires
+USB/LAN. `/etc/hosts` API names follow the active route, so leaving/returning
+home may prompt for your password again.
 
 ## Uninstalling integrations
 

@@ -1,24 +1,20 @@
-// Command fetch installs the official TiinyOS app and Electron under a data directory.
+// Command fetch installs official TiinyOS and Electron into a data directory.
 //
-//	fetch app <dir>       newest TiinyOS app; prints the version directory
-//	fetch electron <dir>  pinned Electron runtime; prints the binary path
+//	fetch app <dir>       newest TiinyOS; prints version directory
+//	fetch electron <dir>  pinned Electron; prints binary path
 //
-// app queries TiinyOS's updater (/update/check_update) for the newest Windows x64 build
-// and compares it with Tiiny Help's version. If the newer build exceeds the installed
-// version, app downloads it from Tiiny's CDN and extracts app.asar and app.asar.unpacked
-// into <dir>/<version> with the adjacent 7zz. <dir>/current selects the active version.
-// The previous version stays available. Failed checks or downloads use the installed
-// version. With a version installed, TIINY_APP_UPDATE=0 skips the check, allowing
-// current to select the older version. Each user downloads the package from Tiiny. None
-// is redistributed.
+// app checks /update/check_update (Windows x64) against Tiiny Help's version.
+// If newer than installed, it downloads from Tiiny's CDN and extracts app.asar
+// and app.asar.unpacked into <dir>/<version> using adjacent 7zz. <dir>/current
+// selects the active version; previous remains. Failed checks/downloads keep
+// the installed version. TIINY_APP_UPDATE=0 skips checking when installed so
+// current can pin an older version. Users download directly; nothing is redistributed.
 //
-// Older Windows builds lack a Linux sharp addon. The native npm addon's bundled GLib
-// clashes with Electron's linked GLib and segfaults. app installs sharp's WebAssembly
-// build from npm: @img/sharp-wasm32 at the asar's sharp version and its @emnapi/runtime
-// into <dir>/<version>/node_modules, which Node searches after the asar's modules. Both
-// are checked against the registry's sha512. Installation is best effort. Without it,
-// OcrUtils (the only sharp caller) warns and uses the original image. The desktop entry
-// uses the app logo copied to <dir>/<version>/icon.png.
+// Older Windows builds lack Linux sharp; the native addon's bundled GLib clashes
+// with Electron's and segfaults. Best-effort install puts @img/sharp-wasm32 and
+// @emnapi/runtime (sha512-verified) in <dir>/<version>/node_modules (searched
+// after asar). Without it, OcrUtils warns and uses the original image. App logo
+// is copied to <dir>/<version>/icon.png for the desktop entry.
 package main
 
 import (

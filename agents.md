@@ -1,8 +1,8 @@
 # Documentation and comments
 
-Apply these rules throughout the repository. Review documentation and code comments against them whenever you edit either.
+Apply to all docs and code comments. Before completing any task, review only the changed docs/comments and affected dependencies against these rules (not the whole repo).
 
-- Use the fewest words that preserve exact meaning, technical precision, intent, and clarity.
-- Remove redundancy and unnecessary qualifiers. Merge overlapping guidance only when scope, exceptions, and precedence stay intact.
-- Preserve every constraint, invariant, requirement, prohibition, verification step, path, command, reference, status, and decision.
-- Keep machine-readable directives and functional code unchanged. Add no assumptions, change no behavior, and omit no actionable information.
+- Use the fewest words preserving exact meaning, technical precision, intent, and clarity.
+- Remove redundancy, filler, and unnecessary qualifiers; merge overlapping guidance only when scope, exceptions, and precedence remain intact.
+- Preserve all constraints, invariants, requirements, prohibitions, normative levels (`MUST`/`SHOULD`/`MAY`), ordering, verification steps, paths, commands, references, statuses, and decisions.
+- Keep functional code, annotations, and machine-readable directives unchanged. Add no assumptions, change no behavior, and omit no actionable information.

@@ -2,35 +2,32 @@
 
 ## TiinyOS 1.1.5
 
-The Windows 1.1.5 package contains PC service 0.1.64. Its OpenAPI document keeps
-version `2026.10.29`, the same 375 paths and the same 18 device services as 1.1.2.
-The box contract is byte-for-byte equal as JSON. Its 123 registered routes and
-320 response fields match the 1.1.2 service. The installer stores the program as
-`$PLUGINSDIR/candidate.exe` instead of `pcsvr.exe`. The Linux fetcher accepts both.
+Windows 1.1.5 ships PC service 0.1.64 (OpenAPI `2026.10.29`, same 375 paths
+and 18 device services as 1.1.2; byte-equal box JSON contract; same 123 routes
+and 320 response fields). Installer stores it as `$PLUGINSDIR/candidate.exe`
+instead of `pcsvr.exe` (Linux fetcher accepts both).
 
-The 1.1.5 desktop adds 12 device routes for Tailscale, recovery keys, storage
-cleanup and download cancellation. The device proxy forwards them unchanged.
+Desktop 1.1.5 adds 12 device routes (Tailscale, recovery keys, storage
+cleanup, download cancellation), forwarded unchanged by the device proxy.
 
 ### Container model gateway
 
-This listener exists only on Linux. While an unexpired model grant for `decepticon`
-exists, the service also listens on the `docker0` IPv4 address at the API port. It
-closes within two seconds of the grant's removal or expiry. Requests must come from
-an address on a Docker bridge (`docker0` or `br-<12 hex digits>`), carry that grant's
-key and use a `/agent-model/v1/` route. Grant management, account and device routes
-are unavailable there.
+Linux-only. While an unexpired `decepticon` model grant exists, the service
+also listens on `docker0`'s IPv4 address at the API port (closes within 2 s of
+grant removal/expiry). Requests must originate on a Docker bridge (`docker0` or
+`br-<12 hex digits>`), carry that grant's key, and hit `/agent-model/v1/`. Grant
+management, account, and device routes are unavailable there.
 
 ### Outbound file bridge
 
-A device whose bridge status reports `transport.mode: "pc_outbound"` waits for the
-PC to open the data connection. The connect request then carries
-`"transport":"pc_outbound"`, names port 60023 and opens no PC listener. The reply
-must hold `transport` with the mode and a port. The PC connects to that port from
-the address used for management, retries a refused connection every 100 ms for up to
-five seconds, and serves SSH on that single connection. Its loss ends the attempt
-with 56003. Workspace status reports `listen_address: null`. Older firmware keeps
-the inbound listener. A simulated device exercised this path; no device with this
-firmware was available.
+When bridge status reports `transport.mode: "pc_outbound"`, the PC opens the
+data connection: the connect request includes `"transport":"pc_outbound"` and
+port 60023 with no PC listener; the reply must contain `transport` with mode
+and port. The PC connects from the management source address, retries refused
+connections every 100 ms for up to 5 s, and serves SSH on that single
+connection (loss ends with 56003). Workspace status reports
+`listen_address: null`. Older firmware keeps the inbound listener. Tested with
+a simulated device only.
 
 ### Tailscale discovery
 
@@ -54,25 +51,23 @@ bridge rejects Tailscale addresses.
 
 ## TiinyOS 1.1.2
 
-The Windows x64 and macOS arm64 services embed the same PC-Svr OpenAPI document,
-version `2026.10.29`, from commit `76195131f27cd17c3073f09c3014e88be1196dbb`. Its
-`x-device-proxy-routes` table specifies 18 device services. Linux forwards all 18
-through `/services/<service>/…` and `/device-proxy/v1/services/<service>/…`. The
-versioned route requires the selected device ID in `X-Device-Id`.
+Windows x64 and macOS arm64 embed the same PC-Svr OpenAPI `2026.10.29`
+(commit `76195131f27cd17c3073f09c3014e88be1196dbb`). `x-device-proxy-routes`
+lists 18 device services, all forwarded by Linux via `/services/<service>/…`
+and `/device-proxy/v1/services/<service>/…` (versioned route requires
+`X-Device-Id`).
 
-The Windows 1.1.2 service advertises `agent-model-grants-v1` through
-`GET /status`. Linux advertises it for its scoped agent model gateway. Control
-Center browser requests can send `Last-Event-ID` when reconnecting to the status
-stream. File Bridge uses a separate preflight with the request, runtime and
-pairing ID headers.
+Windows 1.1.2 advertises `agent-model-grants-v1` in `GET /status`; Linux does
+the same for its scoped agent model gateway. Control Center accepts
+`Last-Event-ID` on status-stream reconnect. File Bridge uses a separate
+preflight with request, runtime, and pairing ID headers.
 
-Linux advertises the Presenton and title-model routes, HTTP, SSE, WebSocket and
-streaming upload in the `api_capabilities` field of `GET /status`. These describe
-the PC proxy. Each device reports its own service availability. On device
-selection the shipped 1.1.2 desktop reads both `/version` and `/status`. Its
-“Update Tiiny PC Service to connect to your device” branch checks for
-`device-proxy-v1` and `service-paths-v1` in the status response. The installed
-Linux service advertises both.
+Linux advertises Presenton, title-model routes, HTTP, SSE, WebSocket, and
+streaming upload in `GET /status` `api_capabilities` (proxy capabilities; each
+device reports its own services). On device selection, desktop 1.1.2 reads
+`/version` and `/status` and checks `device-proxy-v1` and `service-paths-v1`
+(missing either triggers “Update Tiiny PC Service to connect to your device”);
+Linux advertises both.
 
 The Apple Silicon installer ships service build `1.0.91.20261204`.
 Its Mach-O build metadata identifies revision
@@ -437,28 +432,22 @@ preferences from the start of that installation transaction. Uninstall restores
 the original values and keeps later user edits, including other model choices in
 the same preference.
 
-The macOS 1.1.2 package contains PC Service build 1.0.91.20261204. Its agent model
-HTTP handler is at `0x100377490` and its grant manager is at `0x100377cd0` in the
-Apple Silicon binary. Linux implements the behavior below, verified against the
-shipped Windows service.
+`POST /agent-model/grants` (macOS handler `0x100377490`, manager `0x100377cd0`,
+build `1.0.91.20261204`) verified against Windows:
 
-- `POST /agent-model/grants` takes an account Bearer credential and a JSON
-  object containing `agentId`, `deviceId` and `local`. A successful response
-  is HTTP 201 with `apiKey` and `expiresAt`. Each agent gets a separate
-  64-character hex key for up to 24 hours, bounded by the account's expiry.
-- Requests to `GET /agent-model/v1/models` and POST requests to
-  `chat/completions`, `completions`, `embeddings` and `responses` under
-  `/agent-model/v1/` accept that agent's key. Linux checks the selected
-  device, transport and current account before forwarding to `api.tiiny`.
-  Streaming responses pass through as they arrive.
-- Repeated issuance in one service process returns the same key. Existing
-  clients can continue using their keys after a service restart. Reissuing
-  after restart creates a new key. Linux persists only fingerprints of the
-  model key and parent credential in the model grant registry.
-- `DELETE /agent-model/grants` with the same account and scope returns
-  HTTP 204 and retires that agent's keys. Account replacement and logout
-  retire the device's previous grants. An authenticated request to the
-  optional `/agent-model/grants/reauthenticate` route returns HTTP 404.
+- `POST /agent-model/grants`: takes account Bearer token and
+  `{agentId, deviceId, local}`; returns HTTP 201 `{apiKey, expiresAt}`
+  (64-char hex key per agent, ≤24 h, bounded by account expiry).
+- `GET /agent-model/v1/models` and `POST /agent-model/v1/{chat/completions,
+  completions,embeddings,responses}` accept that key; Linux verifies selected
+  device, transport, and current account before forwarding to `api.tiiny`
+  (streaming unbuffered).
+- Repeated issuance in one process returns the same key. Existing keys survive
+  restart; reissuing after restart mints a new key. Registry stores only key
+  and parent-credential fingerprints.
+- `DELETE /agent-model/grants` (same account/scope) returns HTTP 204 and
+  retires that agent's keys. Account replacement/logout retires the device's
+  prior grants. Authenticated `/agent-model/grants/reauthenticate` returns 404.
 
 The shipped TiinyOS desktop grant client obtained separate Linux service
 keys for Cline and Goose and used both to list models and stream chat from

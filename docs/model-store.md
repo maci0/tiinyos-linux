@@ -9,26 +9,21 @@ The Qwen4 Linux experiment is archived below. The bundled overlay no longer list
 
 ## Check NPU import support
 
-With the Tiiny CLI connected, run `tiinyos models convert OWNER/REPO --check`.
-This reads public Hugging Face metadata and compares the declared base
-against `tiiny import --list`. It downloads no weights. A match is preliminary.
-Omit `--check` to run Tiiny's interactive importer, which performs the final
-inspection and asks for confirmation before downloading and converting.
-Private repositories and incomplete model cards can skip the metadata check.
+With the Tiiny CLI connected, `tiinyos models convert OWNER/REPO --check`
+compares public Hugging Face metadata against `tiiny import --list` without
+downloading weights (preliminary match). Omit `--check` to run Tiiny's
+interactive importer for final inspection and confirmation. Private repos and
+incomplete cards may skip the metadata check.
 
-Tiiny converts Hugging Face SafeTensors using a toolkit for the base architecture. A prebuilt Store
-package can be available before its import toolkit.
+Tiiny converts SafeTensors with a per-architecture toolkit; a prebuilt Store
+package can ship before its importer. On service 0.1.62, Qwen3.6 base and a
+fine-tune reached confirmation, while Qwen4 base and OpenUncensored returned
+`MODEL_NOT_SUPPORTED`: 3.6 targets `Qwen3_5MoeForConditionalGeneration`, but
+Qwen4 needs `Qwen4MoeForConditionalGeneration`. Listing edits or GGUF
+quantization cannot add that converter.
 
-On service 0.1.62, inspection reached the confirmation prompt for the Qwen3.6
-base and a third-party fine-tune. Both the Qwen4 base and OpenUncensored returned
-`MODEL_NOT_SUPPORTED` before conversion. The 3.6 toolkit targets
-`Qwen3_5MoeForConditionalGeneration`. The newer weights require
-`Qwen4MoeForConditionalGeneration`. Changing the listing or GGUF quantization
-cannot add that converter.
-
-Once the base appears in the [supported import list](https://dev.tiiny.ai/#/concepts-model-management),
-inspect the original weights with the following command. Review the
-confirmation before starting the download.
+Once supported in the [import list](https://dev.tiiny.ai/#/concepts-model-management),
+inspect the original weights:
 
 ```sh
 tiinyos models convert OpenUncensored/Qwen4-35B-A3B-Uncensored
@@ -46,13 +41,11 @@ directory must be new and its parent must exist.
 tiinyos models export qwen3_0.6b ./checkpoint ./runtime
 ```
 
-The launcher stages compilation next to the destination and checks the
-manifest, graph files and listed weight packages before publishing the
-directory. It leaves the device catalog unchanged. Copy the resulting
-directory to the Pocket and use the corresponding
-[Tiiny runtime demo](https://github.com/Tiiny-AI/tiiny-export/tree/main/tiiny_export/vendor/tiiny_example).
-For the example above, activate the demo environment on the Pocket and run
-the following command from the directory containing `runtime`.
+Stages compilation beside the destination and verifies manifest, graphs, and
+weight packages before publishing; leaves the device catalog unchanged. Copy
+the output directory to the Pocket and run the matching
+[Tiiny runtime demo](https://github.com/Tiiny-AI/tiiny-export/tree/main/tiiny_export/vendor/tiiny_example)
+from the parent of `runtime`:
 
 ```sh
 LD_LIBRARY_PATH=/data/houmo-sdk/hal/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
@@ -211,10 +204,9 @@ cache. Full-length recall and throughput remain unmeasured.
 
 ## Personal listings
 
-Create `~/.config/tiinyos/model-store.json` and restart TiinyOS. If you set
-`XDG_CONFIG_HOME`, use its `tiinyos` subdirectory instead. To try a separate
-file without changing your defaults, launch with
-`TIINY_MODEL_STORE="$PWD/catalog.json" tiinyos`.
+Create `~/.config/tiinyos/model-store.json` (or
+`$XDG_CONFIG_HOME/tiinyos/model-store.json`) and restart TiinyOS. To test a
+file without changing defaults: `TIINY_MODEL_STORE="$PWD/catalog.json" tiinyos`.
 
 ```json
 {
@@ -250,19 +242,17 @@ file without changing your defaults, launch with
   before building. Personal entries replace bundled entries with the same
   ID in the same section. Remove the personal file and restart to revert.
 
-Optional text fields include `description`, `model_task`, `params`, `size`,
-`version_label`, `input`, `output`, `context`, `image_size` and `hf_repo_id`.
-Use a positive integer or text for `context_window`. The `supported` and
-`capabilities` arrays accept up to 32 strings each.
+Optional text fields: `description`, `model_task`, `params`, `size`,
+`version_label`, `input`, `output`, `context`, `image_size`, `hf_repo_id`.
+`context_window` accepts a positive integer or text. `supported` and
+`capabilities` take up to 32 strings each.
 
-The overlay applies to successful Store directory reads. A new card describes
-a model. To run it, import a supported model on the device or use a device
-catalog entry. The overlay cannot supply download targets, set installed
-state, change online API responses or grant access to a workspace.
+Applies to successful Store directory reads. New cards are metadata only (to
+run, import a supported model or use a device entry); overlays cannot set
+downloads, installed state, online API responses, or workspace access.
 
-Each file can contain up to 256 entries per section and 1 MiB of JSON.
-Invalid files are skipped with a warning. From the repository root, validate
-a file with Node before restarting.
+Limits: 256 entries/section, 1 MiB JSON (invalid files skipped with a warning).
+Validate from repo root before restarting:
 
 ```sh
 node -e 'require("./linux/model-store.js").read(process.argv[1])' "$PWD/catalog.json"

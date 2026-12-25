@@ -17,11 +17,9 @@ import (
 	"time"
 )
 
-// Box metadata (agent-services /api/services/apps/metadata) lists desktop integrations
-// only for macOS and Windows. For official Linux builds matching Tiiny's pinned macOS
-// bundle version, pcsvr adds linux-x86-64: the app downloads Tiiny's macOS script bundle
-// as on macOS, with the tool download set to the project's Linux release. main.js
-// substitutes launcher scripts where the macOS scripts cannot run.
+// Box metadata lists desktop integrations only for macOS/Windows. For official
+// Linux builds matching the pinned macOS bundleVersion, pcsvr adds linux-x86-64
+// (macOS script bundle + Linux tool URL). main.js swaps in launcher scripts.
 
 const (
 	storeMetadataHost = "agent-services.api.tiiny"
@@ -36,9 +34,8 @@ const (
 //go:embed store-catalog.json
 var packagedStoreCatalog []byte
 
-// linuxArtifact identifies an official Linux build. bundleVersion matches the macOS
-// bundle's artifact.version. version is the upstream release. Without a url, reuse the
-// macOS bundle's platform-neutral installer download.
+// linuxArtifact describes a Linux build. bundleVersion matches macOS
+// artifact.version; version is upstream. Empty url reuses the macOS installer.
 type linuxArtifact struct {
 	appID, bundleVersion, version, filename, url, sha256 string
 	size                                                 int64

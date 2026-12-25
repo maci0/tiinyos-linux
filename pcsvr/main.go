@@ -1,9 +1,6 @@
-// Linux stand-in for the Tiiny PC service (pcsvr).
-//
-// TiinyOS resolves names such as api.tiiny, then waits for one "connection" message on
-// ws://127.0.0.1:60000/devices_list/ws. Like the closed Windows/macOS Go service, this
-// Linux service answers names on 127.0.0.1:60053 and publishes gadget discovery results
-// (UDP 39217, token GADGET_DISCOVER_V1, or HTTP :39218/device.json).
+// Linux stand-in for Tiiny PC service (pcsvr).
+// Serves DNS on 127.0.0.1:60053, discovery (UDP 39217 / GADGET_DISCOVER_V1,
+// HTTP :39218/device.json), and ws://127.0.0.1:60000/devices_list/ws.
 package main
 
 import (
@@ -383,9 +380,7 @@ type snapshot struct {
 	Data  deviceList `json:"data"`
 }
 
-// wsEvent is the two-field envelope writeDevicesListWSEvent builds.
-// Data is a device item for device_added, device_updated, and
-// device_unreachable, and a selected device for device_selected.
+// wsEvent wraps device_added/updated/unreachable (device item) or device_selected.
 type wsEvent struct {
 	Event string `json:"event"`
 	Data  any    `json:"data"`
@@ -1032,9 +1027,7 @@ func isUSBIface(name string) bool {
 		strings.HasPrefix(name, "usb"),
 		strings.HasPrefix(name, "eth"),
 		strings.HasPrefix(name, "enp"):
-		// A /30 on one of these is what the gadget uses. The caller
-		// still requires a point-to-point peer, so a normal LAN eth
-		// with a /24 does not match.
+		// /30 matches the gadget; caller still requires point-to-point peer (ignores LAN /24).
 		return true
 	default:
 		return false
@@ -1201,9 +1194,7 @@ func (s *state) updateAuthKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "Rejected auth key update because the auth key is too short"})
 		return
 	}
-	// The predicate at 0x6bec30 returns true when the auth key length is
-	// not zero. The false path returns 40002 with the 35-byte sentence
-	// and logs the 53-byte expired sentence.
+	// 0x6bec30: non-empty auth key. Empty logs expired and returns 40002.
 	if !authKeyPresent(body.AuthKey) {
 		s.noteEvent("update_auth_key_rejected", "Rejected auth key update because the auth key expired")
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40002, "msg": "auth key time out, please try again"})
@@ -1222,30 +1213,19 @@ func (s *state) updateAuthKey(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, map[string]any{"status": "error", "error_code": 50001, "msg": "Failed to verify auth key persistence"})
 			return
 		}
-		// The file writer's error is logged. The log call at 0x6bcab4
-		// stores level "error", category "auth", the 22-byte event
-		// "update_auth_key_failed", and the 26-byte message
-		// "Failed to persist auth key". The HTTP body is the separate
-		// 45-byte sentence with code 50001.
+		// 0x6bcab4 logs update_auth_key_failed; HTTP returns 50001.
 		s.noteEvent("update_auth_key_failed", "Failed to persist auth key")
 		writeJSON(w, map[string]any{"status": "error", "error_code": 50001, "msg": "Failed to save auth key to persistent storage"})
 		return
 	}
-	// After the write, UpdateAuthKey reloads the file. A load error
-	// falls through to the writer at 0x6bce18: status "error", code
-	// 50001, and the 37-byte message. The log just before it is level
-	// "error", category "auth", event "update_auth_key_failed", and the
-	// 35-byte message "Failed to verify persisted auth key".
+	// Reload after write; error returns 50001 (0x6bce18 logs update_auth_key_failed).
 	saved, ok := loadAuthFile(body.DeviceID)
 	if !ok {
 		s.noteEvent("update_auth_key_failed", "Failed to verify persisted auth key")
 		writeJSON(w, map[string]any{"status": "error", "error_code": 50001, "msg": "Failed to verify auth key persistence"})
 		return
 	}
-	// compareAuthInfo at 0x6bd3b0 returns false when the saved record
-	// differs. That branch logs level "warn", category "auth", event
-	// "storage_inconsistency", and "Detected auth key storage
-	// inconsistency", then joins the success path.
+	// compareAuthInfo (0x6bd3b0): mismatch logs storage_inconsistency warn, still returns ok.
 	if saved.AuthKey != body.AuthKey || !saved.ExpireTime.Equal(expire) {
 		s.noteEvent("storage_inconsistency", "Detected auth key storage inconsistency")
 	}
@@ -1254,26 +1234,18 @@ func (s *state) updateAuthKey(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 	s.bridge.accountChanged(body.DeviceID, body.AuthKey)
 	s.rememberAuth(body.DeviceID, body.AuthKey)
-	// The success log at 0x6bd18c stores level "info" (0x73b615, 4
-	// bytes), category "auth" (0x73b871, 4), event "auth_key_updated"
-	// (0x746bb8, 16), and the 27-byte message "Updated auth key for device".
+	// 0x6bd18c: info auth/auth_key_updated.
 	s.noteEvent("auth_key_updated", "Updated auth key for device")
 	writeJSON(w, map[string]any{"status": "ok", "error_code": 0, "msg": "Updated auth key for device"})
 }
 
-// saveAuthFile writes auth_data/<device id>.json. The directory name is
-// the 9-byte slice "auth_data" and the file name is "%s.json". A missing
-// directory is created. The returned error is the writer's own text; the
-// HTTP handler replaces it with the 45-byte sentence.
-// authKeyPresent is the four-instruction predicate at 0x6bec30:
-// compare the length with zero and return true when it is not zero.
+// saveAuthFile writes auth_data/<device_id>.json (creates dir).
+// authKeyPresent (0x6bec30) returns len(key) != 0.
 func authKeyPresent(authKey string) bool {
 	return len(authKey) != 0
 }
 
-// authFileInfo is the svc.AuthInfo record. The two fields recovered
-// from the type are AuthKey (json "auth_key") and ExpireTime (json
-// "expire_time", a time.Time). The file name also carries the device id.
+// authFileInfo mirrors svc.AuthInfo (auth_key, expire_time).
 type authFileInfo struct {
 	AuthKey    string    `json:"auth_key"`
 	ExpireTime time.Time `json:"expire_time"`
@@ -1324,11 +1296,8 @@ func authDir() string {
 	return dir
 }
 
-// loadAuthFile reads auth_data/<device id>.json. The loader at 0x6b2a80
-// returns an error for a missing file ("auth file not found for device")
-// and for JSON that does not unmarshal ("failed to unmarshal auth info").
-// A missing or unreadable file is the path that continues to the
-// missing-key HTTP response.
+// loadAuthFile reads auth_data/<device_id>.json (0x6b2a80). Missing/unreadable
+// file falls through to the missing-key HTTP response.
 func loadAuthFile(deviceID string) (authFileInfo, bool) {
 	if !validAuthDeviceID(deviceID) {
 		return authFileInfo{}, false
@@ -1609,10 +1578,8 @@ func mustJSON(v any) []byte {
 	return b
 }
 
-// listenRetry retries EADDRINUSE for up to bindRetryFor. The app fixes 60000, 60022 and
-// 60053 inside Linux's default ephemeral range (32768-60999), so outgoing loopback
-// connections may hold them. Reserve them with net.ipv4.ip_local_reserved_ports to avoid
-// waiting.
+// listenRetry retries EADDRINUSE up to bindRetryFor (60000/60022/60053 lie in
+// Linux's 32768-60999 ephemeral range; reserve via ip_local_reserved_ports).
 func listenRetry[T any](listen func() (T, error)) (T, error) {
 	deadline := time.Now().Add(bindRetryFor)
 	logged := false
