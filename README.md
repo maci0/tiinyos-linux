@@ -1,18 +1,28 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-dark.svg">
-    <img src="docs/logo-light.svg" alt="TiinyOS on Linux" width="400">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/img/hero-still.webp">
+    <img src="docs/img/hero.webp" alt="TiinyOS on Linux. Plug your Tiiny into Linux." width="1280">
   </picture>
 </h1>
 
 Run Tiiny's official desktop app on x86-64 Linux with a Tiiny box over USB or
 Wi-Fi. Unofficial port; not affiliated with or endorsed by Tiiny AI.
 
-[Watch the 20-second tour](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
+[Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 26-second tour](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
 
-| Agent Store | Microagent on Linux |
-| --- | --- |
-| [![Browse desktop and terminal apps in the Agent Store](docs/img/agent-store.png)](docs/img/agent-store.png) | [![Microagent installation page and terminal preview](docs/img/microagent.png)](docs/img/microagent.png) |
+<table>
+  <tr>
+    <td width="50%">
+      <a href="docs/img/agent-store.png"><picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/img/agent-store-dark.png">
+        <img src="docs/img/agent-store.png" alt="Browse desktop and terminal apps in the Agent Store">
+      </picture></a>
+    </td>
+    <td width="50%">
+      <a href="docs/img/microagent.png"><img src="docs/img/microagent.png" alt="Microagent installation page and terminal preview"></a>
+    </td>
+  </tr>
+</table>
 
 [Gauntlet installation page](docs/img/gauntlet.png). Screenshots use the desktop renderer with the bundled catalog.
 
@@ -23,8 +33,8 @@ curl -fLo tiinyos https://github.com/maci0/tiinyos-linux/releases/latest/downloa
 chmod +x tiinyos && ./tiinyos
 ```
 
-Adds TiinyOS to the app menu. On first start, downloads TiinyOS (140 MB) and
-Electron (110 MB) to `~/.local/share/tiinyos`. Checks for updates at startup.
+Adds TiinyOS to the app menu. On first start, downloads TiinyOS (148 MB) and
+Electron (124 MB) to `~/.local/share/tiinyos`. Checks for updates at startup.
 ARM64 unsupported.
 
 ### Compatibility
@@ -61,8 +71,9 @@ Linux). Agent descriptions, categories, and release notes update only for
 matching installer versions. New installers and artwork require a launcher
 update.
 
-Agent lists default to tab-separated names and versions, even in pipes.
-`--output json` writes data to stdout and a final JSON error to stderr on
+Pipes and files get plain text: agent lists are tab-separated names and
+versions. A terminal gets aligned columns, wrapped to its width. Set `NO_COLOR`
+to turn off color and bold. `--output json` writes data to stdout and a final JSON error to stderr on
 failure. Each command is described by the [CLI Spec](https://clispec.dev/)
 schema. Install/uninstall run without confirmation; preview with `--dry-run`.
 Args after `agents run NAME` go to the agent; desktop switches go after
@@ -72,6 +83,10 @@ Args after `agents run NAME` go to the agent; desktop switches go after
 repairs (exit 3 if checks need attention). `update --check` queries GitHub and
 Tiiny independently without installing (exit 4 if either fails). Both print a
 usable report to stdout either way.
+
+Downloads show one progress line on a terminal. When the desktop is opened from
+the app menu, a first start or update sends a desktop notification through
+`notify-send`, if installed, and another when it is ready or has failed.
 
 ### Repairs and version selection
 
@@ -143,7 +158,17 @@ pack/build.sh                                                  # dist/tiinyos
 for m in pcsvr fetch repackage; do (cd $m && go test ./...); done
 ```
 
-[Repository layout](docs/how-it-works.md#repository-layout) · [Launcher configuration](linux/README.md) · [PC service API](docs/pcsvr-api.md)
+[Repository layout](docs/how-it-works.md#repository-layout) · [Launcher configuration](linux/README.md) · [PC service API](docs/pcsvr-api.md) · [Brand](docs/brand.md)
+
+The [website](site/) needs Bun 1.5. The [Site workflow](.github/workflows/pages.yml)
+publishes it from `main`.
+
+```sh
+cd site && bun install
+bun run dev                    # local preview
+bun run check && bun run build # site/dist, with versions and agents from this repository
+bun src/page/capture.ts        # record the terminal answers again after a CLI change
+```
 
 ### Verify and release
 
@@ -222,10 +247,11 @@ See `7zz-License.txt` and the [7-Zip source](https://github.com/ip7z/7zip/releas
 
 ## Plugin Store
 
-Open **Plugin Store** (Ctrl+Shift+P), pick Tailscale or ZeroTier One to
-configure/start/disable the Pocket systemd service. Status lists both services
-and tunnel addresses. Setup uses SSH on `localhost:60022` and prompts for Pocket
-sudo in a terminal.
+Open **Plugin Store** in the sidebar (Ctrl+Shift+P) to set up, start or stop
+Tailscale and ZeroTier One on the Pocket. **Check status** shows which services
+run and their tunnel addresses. Every action signs in over SSH on
+`localhost:60022` in a terminal and prompts there for Pocket sudo. The
+window warns first when stopping a tunnel can end the current session.
 
 Open the Tailscale sign-in URL or enter a private ZeroTier network ID, and
 authorize the Pocket on the desktop's network. Keep Wi-Fi and power connected.

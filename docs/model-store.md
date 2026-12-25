@@ -5,6 +5,8 @@ device catalog, **TiinyOS Linux** means the bundled catalog, and **Personal**
 means your local file. Edited device listings keep the Tiiny label and show
 which overlay changed them.
 
+![Two listings from Tiiny and one personal listing, each with a source badge](img/model-store.png)
+
 The Qwen4 Linux experiment is archived below. The bundled overlay no longer lists it.
 
 ## Check NPU import support

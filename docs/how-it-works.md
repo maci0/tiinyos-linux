@@ -182,4 +182,5 @@ The `tiinyai://` link handler is registered with `xdg-mime`; if
 | `linux/` | Launcher, Electron entry, setup prompt, integration scripts |
 | `pack/` | Build script; API path tracker |
 | `repackage/` | Self-extractor that is `dist/tiinyos` |
-| `docs/` | How it works, API reference, provenance ledger |
+| `docs/` | How it works, API reference, [brand](brand.md), provenance ledger |
+| `site/` | [Website](https://maci0.github.io/tiinyos-linux/), hero scene, tour video |
