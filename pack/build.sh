@@ -38,7 +38,7 @@ mkdir -p "$STAGE/linux" "$ROOT/dist"
 tar -xJf "$SEVENZIP_TAR" -C "$STAGE/linux" 7zzs License.txt
 mv "$STAGE/linux/7zzs" "$STAGE/linux/7zz"
 mv "$STAGE/linux/License.txt" "$STAGE/linux/7zz-License.txt"
-cp "$ROOT/linux/tiinyos.sh" "$ROOT/linux/agents.sh" "$ROOT/linux/agents-preload.js" "$ROOT/linux/browser-handler.js" "$ROOT/linux/main.js" "$ROOT/linux/preload.js" "$ROOT/linux/local-log-files.js" "$ROOT/linux/setup.html" \
+cp "$ROOT/linux/tiinyos.sh" "$ROOT/linux/agents.sh" "$ROOT/linux/agents-preload.js" "$ROOT/linux/browser-handler.js" "$ROOT/linux/main.js" "$ROOT/linux/preload.js" "$ROOT/linux/local-log-files.js" "$ROOT/linux/setup.html" "$ROOT/linux/plugins.html" \
   "$ROOT/linux/pcsvr-api.yaml" "$ROOT/linux/compat.yaml" "$ROOT/linux/tiiny-usb.network" \
   "$STAGE/linux/"
 cp "$ROOT/linux/check-update.js" "$ROOT/linux/bundle-asset.js" "$STAGE/linux/"

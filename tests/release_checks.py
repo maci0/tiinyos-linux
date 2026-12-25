@@ -3,6 +3,7 @@
 import json
 import http.client
 import os
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -77,22 +78,39 @@ def cli(home: Path, schema: Path):
     print(f"Validated {len(doc['commands'])} commands and three shells")
 
 
+def warm(image: Image.Image):
+    """Counts pixels in the amber of the light, which only a finished setup may show."""
+    red, green, blue = image.convert("RGB").resize((240, 200)).split()
+    strong = ImageChops.subtract(red, blue).point(lambda value: 255 * (value > 120))
+    return ImageChops.multiply(strong, green.point(lambda value: 255 * (value > 120))).histogram()[255]
+
+
 def screenshots(home: Path):
-    for mode in ("usb", "api", "usb-dark", "api-dark"):
-        dest = REPORT / f"setup-{mode}.png"
+    # Render at the content size main.js gives the setup window.
+    usb, api = re.search(r'height: mode === "usb" \? (\d+) : (\d+)', (ROOT / "linux/main.js").read_text()).groups()
+    for name in ("usb", "api", "usb-dark", "api-dark", "usb-failed", "usb-failed-dark", "usb-done", "usb-done-dark"):
+        mode, *rest = name.split("-")
+        state = next((part for part in rest if part != "dark"), "ask")
+        dest = REPORT / f"setup-{name}.png"
         subprocess.run([
             os.environ.get("CHROMIUM", "chromium"), "--headless", "--disable-gpu",
-            *(["--force-dark-mode"] if mode.endswith("-dark") else []),
-            "--no-first-run", f"--user-data-dir={home}/chrome", "--window-size=480,440",
+            *(["--force-dark-mode"] if "dark" in rest else []),
+            "--no-first-run", f"--user-data-dir={home}/chrome", f"--window-size=480,{usb if mode == 'usb' else api}",
             "--force-device-scale-factor=2", f"--screenshot={dest}",
-            (ROOT / "linux/setup.html").as_uri() + "?mode=" + mode.split("-")[0],
+            (ROOT / "linux/setup.html").as_uri() + f"?mode={mode}&state={state}",
         ], check=True, timeout=30)
-        with Image.open(ROOT / "docs/img" / dest.name) as expected, Image.open(dest) as actual:
-            assert actual.size == expected.size
-            # Average small blocks to tolerate font rasterization differences.
-            delta = ImageChops.difference(actual.convert("RGB").resize((96, 88)), expected.convert("RGB").resize((96, 88)))
+        with Image.open(dest) as actual:
+            light = warm(actual)
+            print(f"{name} amber pixels {light}")
+            assert light > 100 if state == "done" else light == 0, f"The light is wrong in {dest}"
+            if state != "ask":
+                continue
+            with Image.open(ROOT / "docs/img" / dest.name) as expected:
+                assert actual.size == expected.size
+                # Average small blocks to tolerate font rasterization differences.
+                delta = ImageChops.difference(actual.convert("RGB").resize((96, 88)), expected.convert("RGB").resize((96, 88)))
             error = max(ImageStat.Stat(delta).mean)
-            print(f"{mode} screenshot mean difference {error:.2f}/255")
+            print(f"{name} screenshot mean difference {error:.2f}/255")
             assert error < 2.5, f"Review {dest} against docs/img/{dest.name}"
 
 

@@ -3533,7 +3533,7 @@ test("setup refresh reconnects after service restart and coalesces device change
     app:{whenReady:()=>Promise.resolve()},
     require:()=>({powerMonitor:{on:(_,fn)=>{resume=fn;}}}),
     WebSocket:class { constructor(){sockets.push(this);} send(data){this.sent=data;} },
-    sendAgentEvent(){}, SETUP_POLL_MS:3000,
+    sendAgentEvent(){}, refreshPlugins(){}, SETUP_POLL_MS:3000,
     pollSetup:async()=>{calls++;},
     setTimeout(fn,delay){jobs.set(fn,delay);return fn;},
     clearTimeout(fn){jobs.delete(fn);},
@@ -3555,6 +3555,38 @@ test("setup refresh reconnects after service restart and coalesces device change
   assert.equal(sockets.length,2);
   resume();
   assert.equal(calls,2);
+});
+
+test("the sidebar opens the Plugin Store and the model badge shares a row with the name", t => {
+  const index = desktopAsset(t, ["dist","renderer","assets","index"]);
+  if (!index) return;
+  const {adaptSidebar} = require("../linux/agent-store");
+  const catalog = require("../pcsvr/store-catalog.json");
+  const jsx = (type,props) => ({type,...props});
+  const patched = adaptSidebar(index,catalog);
+  const start = patched.indexOf('(0,Y.jsxs)("button",{className:"workspace-nav-row"');
+  const end = patched.indexOf(",(0,Y.jsx)(mO,{label:Z.text(`dashboard`)",start);
+  assert.ok(patched.slice(0,start).endsWith("_(`store`)}}),"),"the row does not follow Model Store");
+  const icon = /const linuxPluginIcon=(".*?");/.exec(patched)[1];
+  const row = new Function("Y","Mo","return " + patched.slice(start,end).replace("linuxPluginIcon",icon))({jsx,jsxs:jsx},"icon");
+  assert.equal(row["data-linux-plugins"],"");
+  assert.equal(row.children[1].children,"Plugin Store");
+  assert.doesNotMatch(row.children[0].src,/["\\\s]/,"the icon breaks out of url()");
+  assert.match(decodeURIComponent(row.children[0].src),/^data:image\/svg\+xml,<svg /);
+  assert.match(patched,/dataset\.linuxPluginEntry="sidebar"/);
+
+  const warn = t.mock.method(console,"warn",()=>{});
+  const changed = adaptSidebar(index.replace("label:Z.text(`dashboard`),icon:g===","label:Z.text(`board`),icon:g==="),catalog);
+  assert.equal(warn.mock.callCount(),1);
+  assert.doesNotMatch(changed,/linuxPluginEntry/);
+  assert.match(changed,/useLinuxSidebar\(/);
+
+  const badges = require("../linux/model-store.js").adaptBadges(index);
+  const heading = badges.indexOf('(0,Y.jsxs)("div",{style:{display:"flex"');
+  const tail = "linuxModelBadge((t.kind===`discover`?t.row:n)?.data)]})";
+  const block = new Function("Y","linuxModelBadge","t","n","j","dx","return " + badges.slice(heading,badges.indexOf(tail,heading)+tail.length))(
+    {jsx,jsxs:jsx},data=>"badge of "+data,{kind:"discover",row:{data:"row"}},{},"id",()=>"Name");
+  assert.deepEqual([block.children[0].type,block.children[0].children,block.children[1]],["h2","Name","badge of row"]);
 });
 
 test("Model Store overlay uses TiinyOS validation and preserves device variants", async t => {
@@ -3590,7 +3622,7 @@ test("Model Store overlay uses TiinyOS validation and preserves device variants"
     const bundled = result.value.find(row=>row.label==="Qwen4-35B-A3B-Uncensored");
     const local = result.value.find(row=>row.label===custom.name);
     assert.equal(bundled,undefined);
-    assert.equal(badge(stock).children,"Tiiny · Personal edit");
+    assert.equal(badge(stock).children,"Tiiny, personal edit");
     assert.equal(badge(local).children,"Personal");
     assert.equal(stock.label,"Edited");
     assert.equal(stock.description.text,"Local notes");

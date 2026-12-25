@@ -1242,6 +1242,21 @@ function linuxDownloadHistory(saved, inventory, live, seen, open, deviceId) {
   return keep;
 }
 
+const pluginIcon = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill-opacity=".6" d="M9 3.5a1.2 1.2 0 0 1 1.2 1.2V8h3.6V4.7a1.2 1.2 0 0 1 2.4 0V8h.8a1.5 1.5 0 0 1 1.5 1.5v1.7a6.5 6.5 0 0 1-5.3 6.4v1.7a1.2 1.2 0 0 1-2.4 0v-1.7a6.5 6.5 0 0 1-5.3-6.4V9.5A1.5 1.5 0 0 1 7 8h.8V4.7A1.2 1.2 0 0 1 9 3.5z"/></svg>';
+
+// Adds the Plugin Store to the sidebar. The preload opens it on a trusted click, and shows
+// its own button when the marker on the document is missing.
+function adaptPluginEntry(source) {
+  const dashboard = "(0,Y.jsx)(mO,{label:Z.text(`dashboard`),icon:g===`dashboard`?";
+  if (source.split(dashboard).length !== 2) {
+    console.warn("Unrecognized TiinyOS sidebar. The Plugin Store keeps its own button.");
+    return source;
+  }
+  return source.replace(dashboard, () => '(0,Y.jsxs)("button",{className:"workspace-nav-row",type:"button","data-linux-plugins":"","aria-label":"Plugin Store","aria-haspopup":"dialog",' +
+    'children:[(0,Y.jsx)(Mo,{src:linuxPluginIcon,size:24}),(0,Y.jsx)("span",{children:"Plugin Store"})]}),' + dashboard) +
+    "\nconst linuxPluginIcon=" + JSON.stringify("data:image/svg+xml," + encodeURIComponent(pluginIcon)) + ';\ndocument.documentElement.dataset.linuxPluginEntry="sidebar";';
+}
+
 function adaptSidebar(source, catalog) {
   const icons = catalog.app.map(app => [app.app_id, catalogArtwork(app.small_icon) ?? catalogArtwork(app.icon)])
     .filter(([, icon]) => icon);
@@ -1294,7 +1309,7 @@ function adaptSidebar(source, catalog) {
     if (source.split(before).length !== 2) throw Error("Unrecognized TiinyOS recent downloads panel");
     source = source.replace(before, after);
   }
-  return source.replace(marker, 'useLinuxSidebar([...c??fD,...d??fD],m?`loading`:p?`ready`:`unavailable`,e)')
+  return adaptPluginEntry(source).replace(marker, 'useLinuxSidebar([...c??fD,...d??fD],m?`loading`:p?`ready`:`unavailable`,e)')
     .replace(progress, 'function aE(e,t,n=!0){const message=linuxDownloadFailure(e,t)??linuxDownloadStatus(e,t);if(message)return message;let r=')
     .replace(button, button + 'const message=linuxDownloadStatus(e,t);if(message)return (0,Y.jsx)("span",{className:"web-agent-download-button",role:"status","aria-label":message,children:(0,Y.jsx)(linuxRequestSpinner,{size:r*.55,thickness:1.5})});')
     .replace(cancel, 'linuxDownloadStatus(F,i)&&(0,Y.jsx)("span",{"aria-hidden":true,children:linuxDownloadStatus(F,i)}),!i&&e?.phase==="failed"&&e.transferFailure==="download-failed"&&(0,Y.jsx)("span",{role:"status",children:linuxDownloadFailure(e,i)??rD.text("download-failed")}),'+ cancel)

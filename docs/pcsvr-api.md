@@ -130,9 +130,14 @@ The separate PC Service Control Center on port 60001 uses a Go-embedded
 injects its API port and status, log and documentation paths through
 `window.__WEB_UI_CONFIG__`. The 276,037-byte JavaScript bundle is
 identical on Windows and macOS. It subscribes to `/status/stream` and
-`/devices_list/ws`. Linux serves the same page and assets at `http://127.0.0.1:60001/`.
-The running API also serves it at `/webui`. The secondary listener only
-serves the page and its assets. The Network tab can read the HTTP status
+`/devices_list/ws`. With TiinyOS 1.1.x, Linux serves the same page and assets
+at `http://127.0.0.1:60001/`. The running API also serves it at `/webui`. The
+secondary listener only serves the page and its assets. TiinyOS 1.0.x ships no
+Control Center, so both addresses serve pcsvr's own status page
+([webui.html](../pcsvr/webui.html)): the connected device with its route and
+address, the service version, and the API, DNS and SSH addresses. It links to
+`/status`, `/devices_list`, `/log` and `/docs` on the API port and refreshes
+every 5 s. The upstream page's Network tab can read the HTTP status
 of its six documented service endpoints on the API port. The hardware
 upgrade service redirects to a trailing slash, which Linux resolves
 within that service. Device errors are visible in the diagnostic results.
@@ -989,7 +994,7 @@ The Intel package ships an older, smaller `pcsvr` and a two-line config
 | 60053 | `DNS.ListenPort` | DNS for `tiiny.local`. `TTLSeconds` 60. `DefaultIPv4` is `127.0.0.1` until a device is selected |
 | 60022 | `SSHProxy.Port` | TCP copy to the selected device's `TargetPort` (3588) |
 | 80 and 443 | `ConnectPage.HTTPPort`, `HTTPSPort` | "Please connect Tiiny device". `ProxyMode: device` forwards through `LocalProxyPort` 8004 |
-| 60001 | `WebUI.Port` | pcsvr's own status page. `DefaultLanguage: en`. The page shows this port and the API port |
+| 60001 | `WebUI.Port` | Control Center, or pcsvr's own status page with TiinyOS 1.0.x. `DefaultLanguage: en` |
 | 60002 | WireGuard `ListenPort` in `tiiny-wg.conf` | Host side of the tunnel. Address `10.0.0.1/24` and `fd81:7:7:7::1/128` |
 | 39217 UDP | `DeviceDiscovery.UDPPort` | Broadcast `RequestToken` (`GADGET_DISCOVER_V1`) every `BroadcastIntervalSeconds` (1). Wait `ResponseWindowMillis` (800) |
 | 39218 | `DeviceDiscovery.HTTPPort` | `GET <peer>:39218/device.json`. Timeout `HTTPTimeoutMillis` (1000). Also the USB-storage decision port |
@@ -1321,8 +1326,9 @@ at `GET /connect-page`; this port does not, since the app never requests it.
 Events: `connect-page`, `connect_page`, `start_failed`.
 Handler symbols: `NewConnectPageProxyHandler`, `NewHandler`.
 
-`WebUI` listens on 60001. The page prints the web UI port and the API
-port (`apiPort`, default 60000).
+`WebUI` listens on 60001. The upstream page gets the web UI port and the API
+port (`apiPort`, default 60000) in its configuration. The Linux status page for
+TiinyOS 1.0.x shows only the API address.
 
 ## Box HTTP API that pcsvr does not serve
 

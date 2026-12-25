@@ -47,6 +47,7 @@ The window uses Wayland when `XDG_SESSION_TYPE` is `wayland` or
 | `main.js` | Electron entry. Maps every Tiiny host to the catalog port (`--host-rules` for Chromium; `dns.lookup` + `net.connect` port rewrite for fetch, WebSocket, bundled undici, `ws`, `http`). Merges repeated `enable-features`/`disable-features` (second call dropped `GlobalShortcutsPortal` on Wayland), disables `WaylandWpColorManagerV1`, reads app version from asar, returns `TIINY_LAUNCH` for `app.getPath("exe")` (so Linux Auto start runs the launcher), marks packaged, and loads the `package.json` entry. |
 | `desktop-bin/xdg-open` | Opens browser agents and external links using the user's browser, profile, and download preferences. |
 | `local-log-files.js` | Linux desktop state/log addon, loaded only for the matching vendor module. |
+| `plugins.html` | Plugin Store window (sidebar row, Ctrl+Shift+P). Names an action in its URL fragment; `main.js` accepts only the five actions of `plugins/pocket` and runs them in a terminal. The connection line comes from `GET /devices_list`, plugin states only from the output of the last **Check status**. |
 | `setup.html` | Two polkit (`pkexec`) prompts. `usb`: polls `GET 127.0.0.1:60000/pcsvr/usb-link`, opens once per attempt for `needs_admin` (new attempt on link appear or address loss); calls `POST /pcsvr/usb-link/setup?name=<link>`. `api`: with a box connected and `GET /pcsvr/api-names` in `needs_admin` (`api`) or `needs_update` (`api-update`: stale hosts block), opens once per run; "Not now" skips that run (API Key page still offers it); "Don't ask again" writes `api-names-dismissed` in the profile (delete to re-enable); calls `POST /pcsvr/api-names/setup`. |
 | `integrations/` | Agent Store Linux scripts injected by `main.js`: `common/terminal.sh` (CLI in terminal), `KiloCode-Tiiny/` (VSCodium search, default model), `opencode/`, `pi/`, `Openclaw/` (`open` via `xdg-open`), `goose/`, and `cline/` (unpack `.deb`, menu entry; Cline `frontend.js` sets WebKitGTK storage). |
 | `preload.js` | Uses the bundle's existing failure path for Windows-only calls (`powershell`, `reg`, `schtasks`, etc.). |
@@ -58,7 +59,8 @@ The window uses Wayland when `XDG_SESSION_TYPE` is `wayland` or
 
 [PC Service Control Center](http://127.0.0.1:60001/) (loopback, while running)
 inspects devices, network status, and logs. Also at
-[60000/webui](http://127.0.0.1:60000/webui).
+[60000/webui](http://127.0.0.1:60000/webui). TiinyOS 1.0.x ships none, so
+`pcsvr` serves a small status page of its own (`../pcsvr/webui.html`).
 
 ## API documentation
 

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Plugin Store</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#fdfdfd, #1a1a1a);
+    --text: light-dark(#000, #f0f0f0);
+    --muted: light-dark(#0009, #fff9);
+    --line: light-dark(#0000001a, #ffffff1a);
+    --hover: light-dark(#0000000d, #ffffff14);
+    --active: light-dark(#0000001a, #ffffff26);
+    --focus: #08f;
+    --fault: light-dark(#b3261e, #ff9a92);
+    --stem: light-dark(#41687a, #7fa3b5);
+    font: 14px/22px system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: flex; flex-direction: column; background: var(--page); color: var(--text); user-select: none; cursor: default; }
+
+  header { flex: none; display: flex; align-items: center; gap: 14px; padding: 20px 24px 16px; }
+  header div { flex: 1; min-width: 0; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: 16px; line-height: 22px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  p { color: var(--muted); text-wrap: pretty; }
+  svg { flex: none; width: 40px; height: 40px; overflow: visible; }
+  svg .stem { fill: var(--stem); }
+  svg .light { opacity: 0; }
+  .linked svg .light { opacity: 1; }
+  .linked svg .stem { fill: light-dark(#0b2a38, #eef4f7); }
+
+  main { flex: 0 1 auto; min-height: 0; margin: 0 24px; overflow: auto; border: 1px solid var(--line); border-radius: 16px; scrollbar-width: thin; scrollbar-color: var(--active) transparent; }
+  section { padding: 14px 16px 16px; }
+  section + section { border-top: 1px solid var(--line); }
+  .name { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+  h2 { font-size: 14px; line-height: 22px; font-weight: 600; }
+  .state { min-width: 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; user-select: text; }
+  .state.on { color: var(--text); }
+  .state.on::before { content: ""; display: inline-block; width: 14px; height: 6px; margin-right: 8px; border-radius: 3px; background: #ffb03a; box-shadow: 0 0 0 1px light-dark(#a34c00, transparent); vertical-align: 1px; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .confirm p { color: var(--text); }
+
+  button { height: 34px; padding: 0 16px; border: 0; border-radius: 16px; font: inherit; font-weight: 500; color: var(--text); background: var(--hover); }
+  button:hover { background: var(--active); }
+  button.quiet { font-weight: 400; color: var(--muted); background: none; }
+  button.quiet:hover { color: var(--text); background: var(--hover); }
+  button.stop { color: light-dark(#fff, #000); background: var(--text); }
+  button.stop:hover { background: color-mix(in srgb, var(--text) 86%, var(--page)); }
+  button[aria-disabled="true"] { opacity: 0.45; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  main:focus-visible { outline: none; }
+
+  footer { flex: none; padding: 12px 24px 16px; font-size: 13px; line-height: 20px; }
+  #note.failed { color: var(--fault); user-select: text; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    svg .light { transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+    button { transition: background-color 0.2s, opacity 0.2s; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <svg viewBox="52 42 152 172" aria-hidden="true">
+    <rect class="stem" x="61" y="106" width="44" height="100" rx="6"/>
+    <rect class="stem" x="151" y="106" width="44" height="100" rx="6"/>
+    <rect class="stem" x="61" y="50" width="44" height="34" rx="17"/>
+    <rect class="stem" x="151" y="50" width="44" height="34" rx="17"/>
+    <g class="light"><rect x="60" y="49" width="136" height="36" rx="18" fill="#ffb03a"/></g>
+  </svg>
+  <div role="status">
+    <h1 id="device">Plugin Store</h1>
+    <p id="route"></p>
+  </div>
+  <button type="button" data-action="status">Check status</button>
+</header>
+<main tabindex="-1" aria-label="Plugins">
+  <section data-plugin="tailscale" aria-labelledby="name-tailscale">
+    <div class="name"><h2 id="name-tailscale">Tailscale</h2><span class="state"></span></div>
+    <div class="about">
+      <p>Reach Pocket from your tailnet, using the Tailscale service already on it. The first start shows a sign-in link.</p>
+      <div class="actions">
+        <button type="button" data-action="tailscale">Set up or start</button>
+        <button type="button" data-ask class="quiet">Disconnect</button>
+      </div>
+    </div>
+    <div class="confirm" hidden>
+      <p id="warn-tailscale"></p>
+      <div class="actions">
+        <button type="button" data-action="stop-tailscale" class="stop">Stop Tailscale</button>
+        <button type="button" data-keep aria-describedby="warn-tailscale">Keep it on</button>
+      </div>
+    </div>
+  </section>
+  <section data-plugin="zerotier" aria-labelledby="name-zerotier">
+    <div class="name"><h2 id="name-zerotier">ZeroTier One</h2><span class="state"></span></div>
+    <div class="about">
+      <p>Join a private network by its network ID. The first setup downloads ZeroTier One to Pocket and starts it with the system.</p>
+      <div class="actions">
+        <button type="button" data-action="zerotier">Set up or start</button>
+        <button type="button" data-ask class="quiet">Stop and disable</button>
+      </div>
+    </div>
+    <div class="confirm" hidden>
+      <p id="warn-zerotier"></p>
+      <div class="actions">
+        <button type="button" data-action="stop-zerotier" class="stop">Stop ZeroTier One</button>
+        <button type="button" data-keep aria-describedby="warn-zerotier">Keep it on</button>
+      </div>
+    </div>
+  </section>
+</main>
+<footer><p id="note" role="status"></p></footer>
+<script>
+  // main.js calls show(target, run, status) and reacts to the action in the URL fragment,
+  // which it checks against its own fixed list.
+  const LABEL = { tailscale: "Tailscale", zerotier: "ZeroTier One" };
+  const ROUTE = {
+    usb: "Connected over USB", wifi: "Connected over Wi-Fi", ethernet: "Connected over Ethernet",
+    tailscale: "Connected through Tailscale", vpn: "Connected through a VPN",
+  };
+  const $ = (id) => document.getElementById(id);
+  const sections = [...document.querySelectorAll("[data-plugin]")];
+  let target;
+
+  function warning(plugin) {
+    const name = LABEL[plugin];
+    const ends = "ends this session until Pocket is on USB or your local network.";
+    switch (target?.route) {
+      case plugin: return `You are connected through ${name}. Stopping it ${ends}`;
+      case "usb": case "wifi": case "ethernet": case "tailscale":
+        return `This session does not use ${name} and stays connected. Devices that reach Pocket through ${name} lose it.`;
+      default: return `If you are connected through ${name}, stopping it ${ends}`;
+    }
+  }
+
+  // The question takes the place of the description and moves focus to the safe answer.
+  function confirmStop(section, open) {
+    section.querySelector(".confirm").hidden = !open;
+    section.querySelector(".about").hidden = open;
+    section.querySelector(".confirm p").textContent = warning(section.dataset.plugin);
+    section.querySelector(open ? "[data-keep]" : "[data-ask]").focus();
+  }
+
+  function note(run, status) {
+    if (!run) return "Every action opens a terminal, where you sign in to Pocket over SSH.";
+    const plugin = LABEL[run.action.replace("stop-", "")];
+    const what = !plugin ? "Status check" : run.action.startsWith("stop-") ? `Stopping ${plugin}` : `${plugin} setup`;
+    switch (run.phase) {
+      case "opening": return "Opening a terminal.";
+      case "open": return `${what} continues in the terminal.`;
+      case "done": return plugin ? `${what} finished. Check status to see the result.` : `Checked at ${status.time}.`;
+      case "closed": return `${what} did not finish. Its terminal was closed.`;
+      default: return `${what} failed. ${run.detail || "The terminal shows the reason."}`;
+    }
+  }
+
+  // status holds what the last check printed, already reduced by main.js.
+  function show(next, run = null, status = null) {
+    target = next;
+    const linked = !!target?.route;
+    const reachable = linked || !!target?.host;
+    document.body.classList.toggle("linked", linked);
+    $("device").textContent = target?.name || (target?.host ? "Pocket over SSH" : "Plugin Store");
+    $("route").textContent = linked ? `${ROUTE[target.route] || "Connected"}, ${target.address}`
+      : target?.host ? target.host
+      : target?.unanswered ? "The TiinyOS PC service does not answer, so Pocket cannot be reached."
+      : target === null ? "No Tiiny is connected. Connect one to manage its plugins."
+      : "Looking for Tiiny";
+    for (const button of document.querySelectorAll("[data-action], [data-ask]")) {
+      button.ariaDisabled = String(!reachable || run?.phase === "opening");
+    }
+    for (const section of sections) {
+      const known = status?.[section.dataset.plugin];
+      const label = section.querySelector(".state");
+      label.textContent = known?.text || "";
+      label.classList.toggle("on", !!known?.on);
+      const asking = !section.querySelector(".confirm").hidden;
+      if (asking && (!reachable || run?.phase === "opening")) confirmStop(section, false);
+      else if (asking) section.querySelector(".confirm p").textContent = warning(section.dataset.plugin);
+    }
+    const text = note(run, status);
+    if ($("note").textContent !== text) $("note").textContent = text;
+    $("note").className = run?.phase === "failed" ? "failed" : "";
+    history.replaceState(null, "", location.pathname);
+  }
+
+  addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button || button.ariaDisabled === "true") return;
+    const section = button.closest("section");
+    if ("ask" in button.dataset || "keep" in button.dataset) confirmStop(section, "ask" in button.dataset);
+    else location.hash = button.dataset.action;
+  });
+  addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const open = sections.find((section) => !section.querySelector(".confirm").hidden);
+    if (open) confirmStop(open, false);
+    else location.hash = "close";
+  });
+  show();
+  document.querySelector("main").focus();
+</script>
+</body>
+</html>

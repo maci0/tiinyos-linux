@@ -118,25 +118,28 @@ function linuxModelBadge(row) {
   const source = id && window.tiinyLinuxModelSource?.(id);
   const label = {
     linux:"TiinyOS Linux", personal:"Personal",
-    "linux-edit":"Tiiny · Linux edit", "personal-edit":"Tiiny · Personal edit",
+    "linux-edit":"Tiiny, Linux edit", "personal-edit":"Tiiny, personal edit",
   }[source] || "Tiiny";
   return Y.jsx("span", {
     "data-linux-model-source":source || "upstream", title:"Listing source: " + label,
-    style:{display:"inline-flex",alignSelf:"center",flexShrink:0,width:"fit-content",whiteSpace:"nowrap",
-      fontSize:11,fontWeight:500,lineHeight:"16px",borderRadius:5,padding:"0 6px",
-      color:source ? "light-dark(#006859, #70e3cb)" : "inherit",
-      background:source ? "rgba(15,166,140,.14)" : "rgba(128,128,128,.13)"},
+    style:{flexShrink:0,marginInlineStart:4,whiteSpace:"nowrap",fontSize:11,fontWeight:500,lineHeight:"18px",borderRadius:6,padding:"0 6px",
+      color:source ? "light-dark(#24495a, #b9d4e0)" : "var(--ui-secondary)",
+      background:source ? "light-dark(#41687a24, #9dbccb33)" : "var(--ui-hover)"},
     children:label,
   });
 }
 
+// The row title is already a flex row. The detail heading is a column, so its name and
+// badge need a row of their own.
 function adaptBadges(source) {
-  for (const [marker, row] of [
-    ["{className:`model-store-row-name`,children:o})", "f"],
-    ["{id:j,children:dx(t)})", "t.kind===`discover`?t.row:n"],
+  const heading = "(0,Y.jsx)(`h2`,{id:j,children:dx(t)})";
+  for (const [before, after] of [
+    ["{className:`model-store-row-name`,children:o})", "{className:`model-store-row-name`,children:o}),linuxModelBadge((f)?.data)"],
+    [heading, '(0,Y.jsxs)("div",{style:{display:"flex",alignItems:"center",gap:4,minWidth:0,maxWidth:"100%"},children:[' +
+      heading + ",linuxModelBadge((t.kind===`discover`?t.row:n)?.data)]})"],
   ]) {
-    if (source.split(marker).length !== 2) throw Error("Unrecognized TiinyOS Model Store heading");
-    source = source.replace(marker, marker + ",linuxModelBadge((" + row + ")?.data)");
+    if (source.split(before).length !== 2) throw Error("Unrecognized TiinyOS Model Store heading");
+    source = source.replace(before, () => after);
   }
   return source + "\n" + linuxModelBadge.toString();
 }

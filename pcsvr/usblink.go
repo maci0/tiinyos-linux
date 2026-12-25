@@ -128,8 +128,35 @@ func (u *usbLinkWatch) set(index int, state, errText string) {
 	}
 }
 
-// setupWithAdmin uses pkexec's desktop polkit prompt (no Go API) to run this binary as
-// root. configureUSBLink brings up the link and acquires the DHCP lease.
+// runAsAdmin runs this binary as root through pkexec's desktop polkit prompt (no Go API).
+// For pkexec's own exit codes the error is a sentence for the user, then the raw text on
+// the next line. pkexec(1): 126 is a dismissed prompt; 127 is a refusal or any other
+// pkexec error, so its sentence names no cause.
+func runAsAdmin(args ...string) (string, error) {
+	self, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	raw, err := exec.Command("pkexec", append([]string{self}, args...)...).CombinedOutput()
+	out := strings.TrimSpace(string(raw))
+	if err == nil {
+		return out, nil
+	}
+	lead := ""
+	var exit *exec.ExitError
+	if errors.As(err, &exit) {
+		switch exit.ExitCode() {
+		case 126:
+			lead = "The password prompt was closed, so setup did not run.\n"
+		case 127:
+			lead = "Setup could not run as administrator.\n"
+		}
+	}
+	return "", fmt.Errorf("%s%w: %s", lead, err, out)
+}
+
+// setupWithAdmin runs configureUSBLink as root to bring up the link and acquire the
+// DHCP lease.
 func (u *usbLinkWatch) setupWithAdmin(name string) (usbLinkStatus, error) {
 	var index int
 	for _, iface := range tiinyLinks() {
@@ -141,19 +168,11 @@ func (u *usbLinkWatch) setupWithAdmin(name string) (usbLinkStatus, error) {
 		return usbLinkStatus{Name: name, State: "failed", Error: "not a Tiiny USB link"}, errors.New("not a Tiiny USB link")
 	}
 	u.set(index, "configuring", "")
-	self, err := os.Executable()
-	if err == nil {
-		var out []byte
-		out, err = exec.Command("pkexec", self, "-usb-dhcp", name).CombinedOutput()
-		if err != nil {
-			err = fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
-		} else {
-			log.Printf("usb link %s: %s", name, strings.TrimSpace(string(out)))
-		}
-	}
+	out, err := runAsAdmin("-usb-dhcp", name)
 	if err != nil {
 		u.set(index, "failed", err.Error())
 	} else {
+		log.Printf("usb link %s: %s", name, out)
 		u.set(index, "configured", "")
 	}
 	u.mu.Lock()

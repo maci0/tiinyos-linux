@@ -7,6 +7,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/x509"
+	_ "embed"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/hex"
@@ -14,7 +15,9 @@ import (
 	"encoding/pem"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
+	"log"
 	"math/big"
 	"net"
 	"net/http"
@@ -1403,9 +1406,45 @@ func usbStorageBody(blocked bool, errText string) map[string]any {
 	return body
 }
 
+//go:embed webui.html
+var webUIPage string
+
+var webUITemplate = template.Must(template.New("webui").Parse(webUIPage))
+
+// webUI is the control center page when the installed release has none. Names and
+// addresses come from the network, so the template escapes them.
 func (s *state) webUI(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	_, _ = io.WriteString(w, "<!doctype html><title>pcsvr</title><p>api port 60000</p><p>web ui port 60001</p>")
+	page := struct{ Nonce, Name, Route, Address, Version, API, DNS, SSH string }{
+		Nonce:   rand.Text(),
+		Version: versionString(),
+		API:     "http://" + net.JoinHostPort(defaultAPIHost, strconv.Itoa(s.cfg.Port)),
+	}
+	s.mu.Lock()
+	page.DNS, page.SSH = s.dnsListenAddr, s.sshListenAddr
+	s.mu.Unlock()
+	if device := s.current().Data.EffectiveDevice; device != nil && device.Reachable {
+		page.Name, page.Address, page.Route = device.DeviceName, device.DeviceIP, "Over the network"
+		if page.Name == "" {
+			page.Name = "Tiiny"
+		}
+		addr, _ := netip.ParseAddr(device.DeviceIP)
+		switch {
+		case device.USB:
+			page.Route = "Over USB"
+		case carrierNAT.Contains(addr):
+			page.Route = "Through Tailscale"
+		case device.Interface == "vpn":
+			page.Route = "Through a VPN"
+		}
+	}
+	h := w.Header()
+	h.Set("Content-Type", "text/html; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	h.Set("X-Content-Type-Options", "nosniff")
+	h.Set("Content-Security-Policy", fmt.Sprintf("default-src 'none'; style-src 'nonce-%s'; script-src 'nonce-%[1]s'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'", page.Nonce))
+	if err := webUITemplate.Execute(w, page); err != nil {
+		log.Printf("control center page: %v", err)
+	}
 }
 
 func (s *state) rememberAuth(deviceID, authKey string) {

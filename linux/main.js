@@ -404,7 +404,7 @@ ipcMain.on("tiiny-linux:agents-launch", async (event, action, name, downloadId) 
   }
   if (action === "uninstall" && dialog.showMessageBoxSync(owner, {
     type: "question", message: `Uninstall ${linuxAgentLabels[name][0]}?`,
-    detail: paused?.phase === "paused" ? "Remove the installed application and its paused update. Your local app data will be kept." : "Remove the installed application and keep its local data.",
+    detail: `This removes the app${paused?.phase === "paused" ? " and its paused update" : ""}. Its local data stays on this computer.`,
     buttons: ["Cancel", "Uninstall"], defaultId: 0, cancelId: 0,
   }) !== 1) return;
 
@@ -722,7 +722,7 @@ try { require(vendorMain); } finally { extensions[".js"] = loadJS; }
 const { BrowserWindow } = require("electron");
 const PC_SERVICE = "http://127.0.0.1:60000";
 const SETUP_POLL_MS = 3000;
-const SETUP_DONE_CLOSE_MS = 1500;
+const SETUP_DONE_CLOSE_MS = 2500;
 const API_NAMES_READY_MS = 10000;
 const API_KEY_ROUTE = "api-key";
 const apiNamesDismissed = path.join(app.getPath("userData"), "api-names-dismissed");
@@ -737,15 +737,15 @@ async function getJSON(route) {
 async function postSetup(route) {
   try {
     return await (await fetch(`${PC_SERVICE}${route}`, { method: "POST" })).json();
-  } catch (error) {
-    return { state: "failed", error: `PC service did not answer: ${error}` };
+  } catch {
+    return { state: "failed", error: "The TiinyOS PC service did not answer." };
   }
 }
 
 // waitForAPINames polls until pcsvr sees the updated /etc/hosts.
 async function waitForAPINames() {
   const until = Date.now() + API_NAMES_READY_MS;
-  let last = { state: "failed", error: "PC service did not come back" };
+  let last = { state: "failed", error: "The TiinyOS PC service did not come back after setup." };
   while (Date.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, SETUP_POLL_MS / 3));
     try {
@@ -757,7 +757,7 @@ async function waitForAPINames() {
       // pcsvr did not answer; poll again.
     }
   }
-  return { state: "failed", error: last.error || "API names not ready" };
+  return { state: "failed", error: last.error || "The names do not lead to Tiiny yet." };
 }
 
 async function setUpAPINames() {
@@ -808,27 +808,34 @@ async function pollSetup() {
   await offerAPINames(false);
 }
 
-// openSetup shows setup.html in the given mode. run performs the setup
-// and resolves to pcsvr's answer; onNever runs on "Don't ask again".
-function openSetup(mode, run, onNever = () => {}) {
-  setupWindow = new BrowserWindow({
-    width: 480,
-    height: 440,
+// openPanel opens one of this port's own pages. The page has no preload and cannot
+// navigate; it asks for an action by changing its URL fragment.
+function openPanel(file, query, options) {
+  const win = new BrowserWindow({
+    useContentSize: true,
     resizable: false,
     maximizable: false,
     minimizable: false,
     fullscreenable: false,
     autoHideMenuBar: true,
-    title: "TiinyOS",
-    backgroundColor: "#ffffff",
+    backgroundColor: require("electron").nativeTheme.shouldUseDarkColors ? "#1a1a1a" : "#fdfdfd",
     show: false,
     webPreferences: { sandbox: true, contextIsolation: true },
+    ...options,
   });
-  const win = setupWindow;
-  const artwork = bundleAsset(assets, "welcome-device", ".png");
-  const image = pathToFileURL(artwork ? path.join(assetDir, artwork) : path.join(asar, "out/renderer/assets/welcome-device.png")).href;
-  win.loadFile(path.join(__dirname, "setup.html"), { query: { mode, image } });
+  win.webContents.on("will-navigate", (event) => event.preventDefault());
+  win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  win.loadFile(path.join(__dirname, file), { query });
   win.once("ready-to-show", () => win.show());
+  return win;
+}
+
+// openSetup shows setup.html in the given mode. run performs the setup
+// and resolves to pcsvr's answer; onNever runs on "Don't ask again".
+function openSetup(mode, run, onNever = () => {}) {
+  const win = openPanel("setup.html", { mode },
+    { width: 480, height: mode === "usb" ? 414 : 484, title: "TiinyOS setup" });
+  setupWindow = win;
   win.on("closed", () => {
     setupWindow = null;
   });
@@ -871,35 +878,117 @@ app.on("web-contents-created", (_event, contents) => {
   });
 });
 
-ipcMain.on("tiiny-linux:plugins", async event => {
-  const owner = linuxAgentWindow(event);
-  if (!owner || !owner.isFocused()) return;
-  const choose = async (message, detail, buttons) => (await dialog.showMessageBox(owner, {
-    title: "Plugin Store", message, detail, buttons: [...buttons, "Cancel"],
-    cancelId: buttons.length, defaultId: 0
-  })).response;
-  const plugin = await choose("Plugin Store", "Manage system services on the selected Pocket over SSH.",
-    ["Tailscale", "ZeroTier One", "Check status"]);
-  if (plugin >= 3) return;
-  let action = "status";
-  if (plugin < 2) {
-    const operation = await choose(plugin ? "ZeroTier One" : "Tailscale",
-      (plugin ? "Join a private network by network ID." : "Sign in with the Pocket’s built-in Tailscale service.") +
-      " TiinyOS manages Tailscale startup. Stopping your current tunnel disconnects this session.",
-      ["Set up or start", plugin ? "Stop and disable" : "Disconnect"]);
-    if (operation >= 2) return;
-    action = (operation ? "stop-" : "") + (plugin ? "zerotier" : "tailscale");
+// Plugin Store. Its page can only name one of these actions of linux/plugins/pocket. Each
+// runs in a terminal, where the user signs in to Pocket.
+const PLUGIN_ACTIONS = new Set(["status", "tailscale", "zerotier", "stop-tailscale", "stop-zerotier"]);
+// The job leaves its exit status in $3, and for a status check what Pocket printed.
+const PLUGIN_JOB = `trap '{ printf closed >"$3/result"; } 2>/dev/null; exit 1' HUP TERM
+if [ "$2" = status ]; then "$1" "$2" | tee "$3/output"; else "$1" "$2"; fi
+{ printf %s "$?" >"$3/result"; } 2>/dev/null
+printf "\\nPress Enter to close."; read -r answer`;
+let plugins = null;
+
+// pluginTarget describes the box the SSH proxy forwards to and how this session reaches it.
+async function pluginTarget() {
+  const { POCKET_HOST: host, POCKET_PORT: port = "60022" } = process.env;
+  if (host) return { host: `${host}, port ${port}` };
+  let device;
+  try { device = (await getJSON("/devices_list")).effective_device; }
+  catch { return { unanswered: true }; }
+  if (!device?.reachable) return null;
+  const address = device.device_ip;
+  const kind = device.endpoints?.find((endpoint) => endpoint.address === address)?.kind || device.interface;
+  const tailnet = /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./.test(address);
+  return { id: device.device_id, name: device.device_name, address, route: device.usb ? "usb" : tailnet ? "tailscale" : kind || "other" };
+}
+
+// readPluginStatus reduces the output of "pocket status" to one line per plugin. It
+// returns null when Pocket did not get to answer.
+function readPluginStatus(output) {
+  const text = output.replaceAll("\r", "");
+  const daemon = /^Tailscale daemon (running|unavailable)$/m.exec(text)?.[1];
+  const unit = /^zerotier-one$([\s\S]*)/m.exec(text)?.[1];
+  if (!daemon || unit === undefined) return null;
+  const line = (running, prefix) => {
+    const address = new RegExp(`^${prefix}\\S* +\\S+ +(\\d+(?:\\.\\d+){3})/`, "m").exec(unit)?.[1];
+    return !running ? { text: "Off" } : address ? { on: true, text: `On, ${address}` } : { text: "Running, no address" };
+  };
+  return {
+    tailscale: line(daemon === "running", "tailscale"),
+    zerotier: /^(not-found|Failed to get unit file state)/m.test(unit) ? { text: "Not installed" } : line(/^active$/m.test(unit), "zt"),
+  };
+}
+
+function renderPlugins(view) {
+  if (view.win.isDestroyed()) return;
+  const args = [view.target, view.run, view.status].map((value) => JSON.stringify(value) ?? "undefined").join(", ");
+  view.win.webContents.executeJavaScript(`show(${args})`).catch(() => {});
+}
+
+async function refreshPlugins(view = plugins) {
+  if (!view) return;
+  const target = await pluginTarget();
+  if (target?.id !== view.target?.id) view.status = null;
+  view.target = target;
+  renderPlugins(view);
+}
+
+async function runPlugin(view, action) {
+  const run = { action };
+  view.run = run;
+  const update = (phase, detail) => {
+    Object.assign(run, { phase, detail });
+    renderPlugins(view);
+  };
+  update("opening");
+  const env = agentEnvironment(process.env);
+  let dir, watcher;
+  const discard = () => {
+    app.off("will-quit", discard);
+    watcher?.close();
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
+  };
+  try {
+    dir = fs.mkdtempSync(path.join(env.XDG_RUNTIME_DIR || require("node:os").tmpdir(), "tiinyos-plugin-"));
+    app.once("will-quit", discard);
+    watcher = fs.watch(dir, { persistent: false }, () => {
+      const read = (name) => { try { return fs.readFileSync(path.join(dir, name), "utf8"); } catch { return ""; } };
+      const result = read("result");
+      if (!result) return;
+      const status = action === "status" ? readPluginStatus(read("output")) : null;
+      discard();
+      view.status = status && { ...status, time: new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) };
+      update(status || action !== "status" && result === "0" ? "done" : result === "closed" ? "closed" : "failed");
+      void refreshPlugins(view);
+    });
+    await require("node:util").promisify(childProcess.execFile)("/bin/sh", ["-c",
+      '. "$1"; shift; run_in_terminal /bin/sh -c "$@"', "plugins", path.join(INTEGRATIONS, "common", "terminal.sh"),
+      PLUGIN_JOB, "plugins", path.join(__dirname, "plugins", "pocket"), action, dir], { env });
+    if (run.phase === "opening") update("open");
+  } catch (error) {
+    discard();
+    update("failed", error.stderr?.trim() || error.message);
   }
-  if (owner.isDestroyed() || linuxAgentWindow(event) !== owner) return;
-  const terminal = ["x-terminal-emulator", "konsole", "xterm", "ghostty", "gnome-terminal"]
-    .map(name => "/usr/bin/" + name).find(file => fs.existsSync(file));
-  if (!terminal) return dialog.showErrorBox("Plugin Store", "Install a terminal or run linux/plugins/pocket from the command line.");
-  const child = require("node:child_process").spawn(terminal, [
-    terminal.endsWith("gnome-terminal") ? "--" : "-e", "/bin/sh", "-c",
-    '"$1" "$2"; printf "\\nPress Enter to close."; read -r answer', "plugins",
-    path.join(__dirname, "plugins", "pocket"), action
-  ], {stdio:"ignore"});
-  child.on("error", error => dialog.showErrorBox("Plugin Store", error.message));
+}
+
+ipcMain.on("tiiny-linux:plugins", (event) => {
+  const owner = linuxAgentWindow(event);
+  if (!owner?.isFocused()) return;
+  if (plugins) {
+    plugins.win.focus();
+    return;
+  }
+  const win = openPanel("plugins.html", {}, { parent: owner, width: 520, height: 440, title: "Plugin Store" });
+  const view = { win, run: null, status: null };
+  plugins = view;
+  win.on("closed", () => { plugins = null; });
+  win.on("focus", () => void refreshPlugins(view));
+  win.webContents.on("did-navigate-in-page", (_event, url) => {
+    const action = new URL(url).hash.slice(1);
+    if (action === "close") win.close();
+    else if (PLUGIN_ACTIONS.has(action) && win.isFocused() && view.run?.phase !== "opening") void runPlugin(view, action);
+  });
+  void refreshPlugins(view);
 });
 
 app.whenReady().then(() => {
@@ -928,6 +1017,7 @@ app.whenReady().then(() => {
       delay = 1000;
       sendAgentEvent("tiiny-linux:catalog-changed");
       void refresh();
+      void refreshPlugins();
     };
     ws.onclose = () => {
       setTimeout(connect, delay);

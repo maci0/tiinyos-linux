@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -57,5 +59,40 @@ func TestBlockAddress(t *testing.T) {
 		if got := blockAddress(hosts); got != want {
 			t.Errorf("blockAddress(%q) = %q, want %q", hosts, got, want)
 		}
+	}
+}
+
+// The stand-in pkexec is the only program on PATH, so no real prompt can open.
+func TestAdminSetupExplainsPkexecExit(t *testing.T) {
+	cases := []struct {
+		name, script, want string
+	}{
+		{"dismissed", "echo 'Error executing command as another user: Request dismissed' >&2; exit 126",
+			"The password prompt was closed, so setup did not run.\nexit status 126: Error executing command as another user: Request dismissed"},
+		{"refused", "echo 'Error executing command as another user: Not authorized' >&2; exit 127",
+			"Setup could not run as administrator.\nexit status 127: Error executing command as another user: Not authorized"},
+		{"setup itself failed", "echo 'open /etc/hosts: read-only file system' >&2; exit 1",
+			"exit status 1: open /etc/hosts: read-only file system"},
+		{"success", `[ "$2 $3" = "-api-names ` + usbBox + `" ]`, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.WriteFile(filepath.Join(dir, "pkexec"), []byte("#!/bin/sh\n"+c.script+"\n"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("PATH", dir)
+			got := ""
+			if err := new(apiNamesState).setupWithAdmin(usbBox); err != nil {
+				got = err.Error()
+			}
+			if got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+		})
+	}
+	t.Setenv("PATH", t.TempDir())
+	if err := new(apiNamesState).setupWithAdmin(usbBox); err == nil || strings.Contains(err.Error(), "\n") {
+		t.Errorf("missing pkexec: %v", err)
 	}
 }

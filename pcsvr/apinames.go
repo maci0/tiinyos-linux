@@ -7,7 +7,6 @@ import (
 	"log"
 	"net"
 	"os"
-	"os/exec"
 	"strings"
 	"sync"
 	"time"
@@ -180,12 +179,8 @@ func (a *apiNamesState) setupWithAdmin(box string) error {
 	if box == "" {
 		return errors.New("no box found")
 	}
-	self, err := os.Executable()
-	if err != nil {
+	if _, err := runAsAdmin("-api-names", box); err != nil {
 		return err
-	}
-	if out, err := exec.Command("pkexec", self, "-api-names", box).CombinedOutput(); err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(out)))
 	}
 	log.Printf("api names: pointed at %s", box)
 	return nil
