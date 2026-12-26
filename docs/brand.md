@@ -52,12 +52,40 @@ TIINY_TEST_ASAR=/path/to/app.asar node pack/screenshots.js   # Agent Store
 site/fonts/build.py 'SUSE[wght].ttf' 'SUSEMono[wght].ttf'    # web fonts
 ```
 
-The hero scene draws the website posters, README banner, link preview and tour.
-Run these in `site/` with Chromium on a GPU, ffmpeg and ImageMagick:
+The hero scene draws the website posters, README banner and link preview. Run
+these in `site/` with Chromium on a GPU, ffmpeg and ImageMagick:
 
 ```sh
 bun film/render.ts posters
 bun film/render.ts banner
 bun film/render.ts preview
-film/score.py score.wav && bun film/render.ts film score.wav
 ```
+
+## Film
+
+[`tiinyos-linux.mp4`](tiinyos-linux.mp4) is 1312 frames at 24 fps, 1920x804,
+rendered with Blender Cycles. The amber rule applies: nothing in it is amber
+before the plug seats. `site/film/film.sh` builds it, in this order:
+
+```sh
+site/film/film.sh assets   # 15 GB of sources, checked against pinned hashes and commits
+site/film/film.sh score
+site/film/film.sh frames   # hours; name a shot to render only that one
+site/film/film.sh cut
+```
+
+- `scene/shots.py` holds the shots, `scene/grade.py` the exposure and on-screen
+  text, `sound/score.py` the music. Cuts fall on beats at 90 BPM, 16 frames each,
+  so a changed shot length moves the score too.
+- The box is 142 x 80 x 22 mm with 10 mm corners, measured from the maker's
+  product pictures.
+- `shots.py` renders `desk` and `agents` on the CPU. Do not move `desk` to the
+  GPU: on an RX 7900 XTX (Blender 5.3.1) it faulted three times, and each driver
+  reset crashed other running programs. The cause is unknown.
+
+| Source | License |
+|---|---|
+| [REMA v2](https://www.pgc.umn.edu/data/rema/) terrain, Polar Geospatial Center | CC BY 4.0: keep the credit on the website |
+| [Poly Haven](https://polyhaven.com/) skies: Winter Lake 01, Qwantani Moonrise | CC0 |
+| [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [VCSL](https://github.com/sgossner/VCSL) instruments | CC0 |
+| [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) soundfont | MIT |

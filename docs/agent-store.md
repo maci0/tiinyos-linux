@@ -7,8 +7,7 @@ supported agents also offer a Tiiny model provider in their own settings.
 
 ## Install from the terminal
 
-Use these commands for publisher builds that need an installer separate from the
-built-in Store:
+For publisher builds that need an installer separate from the built-in Store:
 
 ```sh
 tiinyos agents list

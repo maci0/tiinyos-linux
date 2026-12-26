@@ -43,6 +43,33 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-27 (new film, score, website film section, box size)
+
+- **Owner and reason.** The repository owner asked for a photorealistic Blender
+  film rendered on their GPU, an orchestral score from MIDI and sampled
+  instruments, the film on the website, and the box at its real size.
+- **Film.** `docs/tiinyos-linux.mp4` is now 1312 Cycles frames, 1920x804 at 24 fps,
+  built by `site/film/film.sh`. It replaces the 26 s tour drawn from the website's
+  hero scene. `film.ts` and `render.ts` keep only the posters, banner and preview;
+  the old synthesized `score.py` is gone.
+- **Terrain.** REMA v2 elevation data around 71.87 S 6.9 E, CC BY 4.0. The website
+  carries the credit. Skies are from Poly Haven (CC0).
+- **Score.** `sound/score.py` writes the MIDI file. `sound/play.py` plays it
+  through sfizz with VSCO 2 CE and VCSL (CC0), and through FluidSynth with
+  MuseScore General (MIT). The samples are not in the repository.
+- **Box.** The maker's product pictures measure 142 x 80 x 21.7 mm plus 2.4 mm feet,
+  with 10 mm corners. tiiny.ai's text says 142 x 87 x 22 mm, which does not match
+  the proportions in its pictures. The film and the website's hero scene, which had
+  25 mm and 12.5 mm corners, now use the measured size.
+- **Text.** The owner asked for no platitudes. Website headings, the film's titles
+  and 16 agent descriptions (`linux/agent-details.json`, `linux/agent-store.js`,
+  `site/src/page/facts.ts`) now state plain facts. The Gauntlet and Microagent
+  pictures in `docs/img` were taken again with the new text.
+- **GPU faults.** Rendering the `desk` shot on an RX 7900 XTX (Blender 5.3.1) hung
+  the GPU three times on 2026-12-26, at 23:30, 23:31 and 23:37. Each driver reset
+  crashed other running programs. Turning HIP RT off did not help; the cause is
+  unknown. `desk` and `agents` render on the CPU.
+
 ## 2026-12-26 (upstream audit, agent pins, catalog refresh and export flags)
 
 - **Owner and reason.** Checked Tiiny's official channels, CDN, Agent Store,
@@ -81,6 +108,34 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
   linted, and built cleanly; `pack/upstream.sh pinned` verified 193 API paths
   (0 added, 0 removed) and passed the desktop Node test suite with the 1.1.5
   bundle.
+
+## 2026-12-26 (condensed documentation and comments)
+
+- **Owner and reason.** The repository owner asked for denser Markdown and code
+  comments with unchanged meaning, and for lasting rules.
+- **Change.** Edited 6 Markdown files and 14 source files. `docs/pcsvr-api.md` now
+  states repeated WireGuard, temporary-key, capture and uncalled-route facts once,
+  and names `fetch/main.go` instead of the absent `pack/fetch.py`. `agents.md`
+  became `AGENTS.md`, with exclusions and an equivalence rule.
+- **Verification.** Source without comments is identical before and after. Go tests
+  in `fetch` and `pcsvr`, Python and Node tests, and the site's checks passed.
+
+## 2026-12-26 (idle reads, Memmy download size, live update test)
+
+- **Owner and reason.** The repository owner asked to fix the points the entry
+  below left open.
+- **Idle reads.** The service runs `tailscale status --json` every 10 s, down from
+  every 2 s, until a Tiiny is reachable or advertised on Tailscale. It then
+  returns to 2 s. A remote Tiiny can take up to 8 s longer to appear.
+- **Memmy.** Its download size was the 18,001-byte `install.sh`. It is now the
+  23,987,913-byte archive that script fetches; npm packages come on top.
+  `pack/agent_updates.py` records the archive size for later versions, and the
+  site build rejects a download below 0.5 MB.
+- **Verification.** The discovery-enabled idle check passes on the host where it
+  failed. A build labelled 0.12.0 updated itself to the published 0.12.1 with the
+  checksum in that release's `SHA256SUMS`, and renaming `tiinyos.previous`
+  restored 0.12.0. Go tests in `pcsvr`, 17 Python tests, and the site's checks and
+  build passed.
 
 ## 2026-12-26 (modeled box, install script, launcher update, text pass)
 

@@ -886,7 +886,7 @@ app.on("web-contents-created", (_event, contents) => {
   });
 });
 
-// Plugin Store. Its page can only name one of these actions of linux/plugins/pocket. Each
+// Plugin Store. Its page can only name one of these linux/plugins/pocket actions. Each
 // runs in a terminal, where the user signs in to Pocket.
 const PLUGIN_ACTIONS = new Set(["status", "tailscale", "zerotier", "stop-tailscale", "stop-zerotier"]);
 // The job leaves its exit status in $3, and for a status check what Pocket printed.

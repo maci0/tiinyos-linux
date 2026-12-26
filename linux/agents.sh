@@ -29,7 +29,7 @@ fail() {
     printf 'tiinyos agents: %s\n' "$*" >&2
     exit 1
 }
-# Tell a person at a terminal what happened. Scripts keep the output they know.
+# Report outcomes on a terminal only; script output stays unchanged.
 say() {
     if [ -t 1 ]; then printf '%s\n' "$*"; fi
 }

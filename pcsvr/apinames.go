@@ -121,9 +121,9 @@ func configureAPINames(ip string) error {
 	return nil
 }
 
-// apiNamesState is the API names state: ready (block points at the box),
-// external (names listed outside the block; never prompts), no_box,
-// needs_admin (no block) or needs_update (block points elsewhere).
+// apiNamesState is ready (block points at the box), external (names listed outside the
+// block; never prompts), no_box, needs_admin (no block) or needs_update (block points
+// elsewhere).
 type apiNamesState struct {
 	mu    sync.Mutex
 	state string

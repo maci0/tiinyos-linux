@@ -50,7 +50,6 @@ names work without setup: `http://openai.api.tiiny.local/v1`,
 integrations configure bare `openai.api.tiiny`, which requires the `/etc/hosts`
 setup above.
 
-
 <p>
 <img src="img/setup-api.png" width="360" alt="Use Tiiny's API in other apps prompt">
 </p>
@@ -188,4 +187,4 @@ The `tiinyai://` link handler is registered with `xdg-mime`; if
 | `pack/` | Build script; API path tracker |
 | `repackage/` | Self-extractor that is `dist/tiinyos` |
 | `docs/` | How it works, API reference, [brand](brand.md), provenance ledger |
-| `site/` | [Website](https://maci0.github.io/tiinyos-linux/), hero scene, tour video |
+| `site/` | [Website](https://maci0.github.io/tiinyos-linux/), hero scene, film source |

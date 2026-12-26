@@ -44,11 +44,10 @@ settings for it. The Linux rules follow the Windows binary except where noted.
 | Loss | Two failed probes remove the route. A stopped tunnel removes it at once |
 | Order | Direct routes first, Tailscale last. The fallback checks `device.json` again |
 
-Linux accepts `tailscale` from `/usr/bin`, `/usr/sbin`, `/usr/local/bin`, NixOS's
-system profile and Snap, when root owns the file and no one else can write to it.
-The 10 s idle interval, probe retry delays and the 5 s cap for known devices are
-Linux choices. The file
-bridge rejects Tailscale addresses.
+Linux accepts `tailscale` from `/usr/bin`, `/usr/sbin`, `/usr/local/bin`,
+NixOS's system profile and Snap, when root owns the file and no one else can
+write it. The 10 s idle interval, probe retry delays and the 5 s cap for known
+devices are Linux choices. The file bridge rejects Tailscale addresses.
 
 ## TiinyOS 1.1.2
 
@@ -112,9 +111,9 @@ preferred interface over one WebSocket in a simulated two-link test.
 Linux serves the release's interactive Swagger UI at `GET /docs`. The host
 contract at `/docs/openapi` describes 375 paths, and the device contract at
 `/docs/box-openapi` describes 348. `/docs/swagger` is the host's Swagger 2.0
-export. All three documents match byte for byte across the 1.1.2 macOS and Windows
-services. They describe the vendor API, including features the Linux service still
-needs to implement.
+export. All three match byte for byte across the 1.1.2 macOS and Windows
+services and describe the vendor API, including features Linux still needs to
+implement.
 
 The 1.1.2 host contract documents HTTP 200 for OPTIONS on `/docs`,
 `/docs/swagger`, `/docs/openapi` and `/docs/box-openapi`. Linux handles
@@ -187,9 +186,9 @@ and rejects duplicate JSON keys, missing revision fields and ambiguous field
 names.
 
 An isolated Linux service loaded the Windows 1.1.2 installer's service registry
-at its recorded revision. Replacing
-the sequence with JSON null produced a configuration error. Restoring
-the original bytes cleared the error on the next status read.
+at its recorded revision. Replacing the sequence with JSON null produced a
+configuration error; restoring the original bytes cleared it on the next status
+read.
 
 Schema 2 entries marked `needs_confirmation` stay on the PC. File Bridge
 reports warning 46003 and excludes them from the device manifest. Renaming
@@ -282,11 +281,11 @@ HTTP connection and left the registry empty. Restoring the route allowed a
 fresh attempt. Adding a loopback address in an isolated Linux network
 namespace also cancelled a pending request within one observer tick.
 
-The Windows and Linux services produced matching responses for an offline
-selection, simultaneous connect requests and 17 simulated peer responses.
-These included HTTP rejection, incompatible schema, missing identity, a
-peer-reported failure and a valid idle peer. The Linux service opens a dedicated SSH listener for a compatible peer on
-a distinct address and sends its endpoint to Compose Manager.
+The Windows and Linux services responded alike to an offline selection,
+simultaneous connect requests and 17 simulated peer responses, including HTTP
+rejection, incompatible schema, missing identity, a peer-reported failure and a
+valid idle peer. The Linux service opens a dedicated SSH listener for a
+compatible peer on a distinct address and sends its endpoint to Compose Manager.
 
 The macOS service prepares its File Bridge host identity at startup and
 checks it again before opening the listener. The Apple Silicon key generator
@@ -1164,47 +1163,38 @@ HTTP handlers.
 {"device_id": "", "auth_key": "", "user_id": "", "agent_id": "", "device_name": "", "auto_eject": false}
 ```
 
-The client treats `status` other than `"ok"` as failure and throws
-`msg`. `jwt/v4` is linked. The temporary-key `data` field is the
-`tak|` string below, not a JWT.
-`generateTemporaryAuthKey` loads `0x45d964b800` nanoseconds, which is
-300 seconds. Its stack frame runs from the morestack check at file
-`0x6b9a40` to `add sp, sp, #0x850; ret` at `0x6ba87c`. The pclntab entry
-`0x6ba130` is inside that frame. The lookup at `0x6bab90` (returns at
-`0x6baee8`) loads the stored auth key from service-context field
-`0x5a8` and passes that string to `0x69db0`, which copies at most 32
-bytes. The call at `0x6bad54` enters `0x290520`, which calls `0x716890`.
-That body is `hmac.New`: it XORs the key with `0x36` and `0x5c`. The
-hash factory is the function at `0x2600a0`, which stores the SHA-256
-initialization vector `0x6a09e667, 0xbb67ae85, …` and returns the itab
-at `0x109b318` whose methods are `fips140/sha256`. The message is the
-8-byte big-endian counter. The signed division magic
-`0x6d3a06d3a06d3a07` shifted right by 7 is division by 300. Unix
-seconds, after subtracting `0xe7791f700`, sit at `[sp,#0x48]`. The
-counter `floor(unix/300)` sits at `[sp,#0x58]`. The code sits at
-`[sp,#0x70]`. The lookup then formats the 14-byte string
-`%s|%s|%d|%s|%s` and prefixes the 4 bytes `tak|`. The five interface
-values stored at `0x6baf6c` are, in order: the first five HMAC bytes,
-`sprintf("%d")` of the unix seconds, the counter (the `%d`),
-`sprintf("%06d")` of the code, and `sprintf("%x")` of a 4-byte copy of
-the digest prefix. The success path stores that string in `data`. The response is
-`status` `ok`, `error_code` 0, `data`, and an empty `msg`.
-`tiiny_svr` is Mach-O arm64 and does not run here, so the mux test
-recomputes the token.
-After the token is stored, the function logs
-`Generated temporary auth key for agent: %s, device: %s`. The key file
-write fails with `failed to write auth file: %v`. That error is logged.
-The HTTP body on that path is the 45-byte sentence `Failed to save
-auth key to persistent storage`, code 50001. The directory is the
-9-byte slice `auth_data` and the file name is `%s.json`. An empty
-device id fails with `invalid auth device id: empty`. The 40002 message is the 35-byte slice `auth key time out, please try
-again`. The predicate at `0x6bec30` returns true when the auth key
-length is not zero, and the false path logs the 53-byte `Rejected auth
-key update because the auth key expired`. The file record is
-`svc.AuthInfo`: `auth_key` and `expire_time`. `expire_time` is the
-`time.Time` passed to `time.Before`. A time before now returns
-`Auth key expired for device: ` plus the device id. The stored
-`expire_time` is 24 hours after the update.
+The client treats `status` other than `"ok"` as failure and throws `msg`.
+`jwt/v4` is linked. The temporary-key `data` field is the `tak|` string below,
+not a JWT. `generateTemporaryAuthKey` loads `0x45d964b800` nanoseconds (300
+seconds). Its stack frame runs from the morestack check at file `0x6b9a40` to
+`add sp, sp, #0x850; ret` at `0x6ba87c`. The pclntab entry `0x6ba130` is inside
+that frame. The lookup at `0x6bab90` (returns at `0x6baee8`) loads the stored
+auth key from service-context field `0x5a8` and passes that string to `0x69db0`,
+which copies at most 32 bytes. The call at `0x6bad54` enters `0x290520`, which
+calls `0x716890`. That body is `hmac.New`: it XORs the key with `0x36` and
+`0x5c`. The hash factory is the function at `0x2600a0`, which stores the SHA-256
+initialization vector `0x6a09e667, 0xbb67ae85, …` and returns the itab at
+`0x109b318` whose methods are `fips140/sha256`. The message is the 8-byte
+big-endian counter. The signed division magic `0x6d3a06d3a06d3a07` shifted right
+by 7 is division by 300. Unix seconds, after subtracting `0xe7791f700`, sit at
+`[sp,#0x48]`. The counter `floor(unix/300)` sits at `[sp,#0x58]`. The code sits
+at `[sp,#0x70]`. The lookup then formats the 14-byte string `%s|%s|%d|%s|%s` and
+prefixes the 4 bytes `tak|`. The five interface values stored at `0x6baf6c` are,
+in order: the first five HMAC bytes, `sprintf("%d")` of the unix seconds, the
+counter (the `%d`), `sprintf("%06d")` of the code, and `sprintf("%x")` of a
+4-byte copy of the digest prefix. The success path stores that string in `data`.
+The response is `status` `ok`, `error_code` 0, `data`, and an empty `msg`.
+`tiiny_svr` is Mach-O arm64 and does not run here, so the mux test recomputes
+the token. After the token is stored, the function logs `Generated temporary
+auth key for agent: %s, device: %s`. The key file write fails with `failed to
+write auth file: %v`. That error is logged. The HTTP body on that path is the
+45-byte sentence `Failed to save auth key to persistent storage`, code 50001.
+The directory is the 9-byte slice `auth_data` and the file name is `%s.json`. An
+empty device id fails with `invalid auth device id: empty`. The 40002 message is
+the 35-byte slice `auth key time out, please try again`. The predicate at
+`0x6bec30` returns true when the auth key length is not zero, and the false path
+logs the 53-byte `Rejected auth key update because the auth key expired`. The
+file record is `svc.AuthInfo`; the table below gives its fields and expiry.
 
 Recovered response text and error codes, from length-prefixed slices
 and the immediates stored next to `status: "error"`:
@@ -1220,7 +1210,7 @@ and the immediates stored next to `status: "error"`:
 | Auth key, empty body | 40001 | `Rejected auth key update because request is empty` |
 | Auth key, device or key missing | 40001 | `Rejected auth key update because device_id or auth_key is missing` |
 | Auth key shorter than 10 bytes | 40001 | `Rejected auth key update because the auth key is too short` |
-| Auth key, length predicate false | 40002 | `auth key time out, please try again`. The log data is `Rejected auth key update because the auth key expired`. The predicate at `0x6bec30` is true when the auth key length is not zero. The empty-key check earlier in the handler returns 40001 first |
+| Auth key, length predicate false | 40002 | `auth key time out, please try again`. The log data is `Rejected auth key update because the auth key expired`. The empty-key check earlier in the handler returns 40001 first |
 | Auth key, file write failed | 50001 | `Failed to save auth key to persistent storage`. The log at `0x6bcab4` is level `error`, category `auth`, event `update_auth_key_failed`, message `Failed to persist auth key`. The file is `auth_data/<device_id>.json` |
 | Auth key, saved file cannot be reloaded | 50001 | `Failed to verify auth key persistence`. The log before the writer at `0x6bce18` is level `error`, category `auth`, event `update_auth_key_failed`, message `Failed to verify persisted auth key` |
 | Auth key, reloaded record differs | | The compare at `0x6bd3b0` logs level `warn`, category `auth`, event `storage_inconsistency`, message `Detected auth key storage inconsistency`, then joins the success response |
@@ -1246,30 +1236,25 @@ and the immediates stored next to `status: "error"`:
 | DNS update failed | 50032 | `Failed to update DNS record` |
 | DNS delete failed | 50033 | `Failed to delete DNS record` |
 
-`UpdateWireGuardResp` at file `0x1067450` is 56 bytes: `status`,
-`error_code`, `enabled`, `supported`, `installed`, `running`,
-`wireguard_status`, `msg`. The shared writer at `0x6beab0` stores those
-fields and does not store `action`. `UpdateWireGuard` compares the
-action with the two bytes `on` and the three bytes `off`.
-`{"enabled": true}` is the same request as `{"action":"on"}`.
-`IsSupported` runs before the script lookup. No manager returns 50020
-`wireguard manager is unavailable`. A manager whose support method
-returns false takes 50021, as documented above. The script lookup runs
-only after that method returns true. Linux returns false, so the
-script is not run. Start then looks up `wireguard_manager.sh`
-on `PATH`, next to the binary, or at that variable. A missing script
-returns
-50022 and `WireGuard manager script not found`. A found script is run
-with the arguments the manager uses: `install` then `start` for `on`,
-and `stop` for `off`. A non-zero `install` is logged as
-`install_failed` with `WireGuard installation failed`. The error Start
-returns is `failed to install WireGuard before starting: %w`. The HTTP
-reply stays 50022 `Failed to start WireGuard from API request`. A
-non-zero `stop` returns 50023
-`Failed to stop WireGuard from API request`. A zero exit returns
-`Updated WireGuard state from API request` with `running` true after
-start and false after stop. The shipped macOS script is the one a
-production install places on that path. It calls `wg-quick` and `pfctl`.
+`UpdateWireGuardResp` at file `0x1067450` is 56 bytes: `status`, `error_code`,
+`enabled`, `supported`, `installed`, `running`, `wireguard_status`, `msg`. The
+shared writer at `0x6beab0` stores those fields and does not store `action`.
+`UpdateWireGuard` compares the action with the two bytes `on` and the three
+bytes `off`. `{"enabled": true}` is the same request as `{"action":"on"}`. A
+missing manager returns 50020 and a false `IsSupported` 50021, as documented
+above. The script lookup runs only after `IsSupported` returns true. Linux
+returns false, so the script is not run. Start then looks up
+`wireguard_manager.sh` on `PATH`, next to the binary, or at that variable. A
+missing script returns 50022 and `WireGuard manager script not found`. A found
+script is run with the arguments the manager uses: `install` then `start` for
+`on`, and `stop` for `off`. A non-zero `install` is logged as `install_failed`
+with `WireGuard installation failed`. The error Start returns is `failed to
+install WireGuard before starting: %w`. The HTTP reply stays 50022 `Failed to
+start WireGuard from API request`. A non-zero `stop` returns 50023 `Failed to
+stop WireGuard from API request`. A zero exit returns `Updated WireGuard state
+from API request` with `running` true after start and false after stop. The
+shipped macOS script is the one a production install places on that path. It
+calls `wg-quick` and `pfctl`.
 
 `tiiny_user_info_refresh_failed` is the log line when the user-info
 client cannot refresh. The client host string in the binary is
@@ -1307,7 +1292,7 @@ named nearby: `default_ipv4`, `metadata_url`, `include_body`.
 |---|---|
 | `/log` | `LogHandler`. Each event is `id`, `timestamp`, `level`, `category`, `event`, `message`, and `details` |
 | `/debug/requests` | `RequestDebugList` on GET. The body is `status` `ok` and `guard`, the capture flag. Capture is `POST /debug/requests/capture`. DELETE is the clear writer: `status` `ok`, `error_code` 0, `msg` `cleared` |
-| `/requests/capture` | `RequestDebugCapture`. A body without `enabled` is error 40007, `invalid capture toggle payload`. Success is `status`, `error_code` 0, and `capture_enabled`. `msg` is omitted |
+| `/requests/capture` | `RequestDebugCapture`. Replies are under [Devices, DNS, status](#devices-dns-status) |
 | `/requests/clear` | Older POST path. Same clear writer as `DELETE /debug/requests` |
 | `/docs/swagger` and `/docs` | Both GET paths use the same swagger handler. The document is a local JSON catalog |
 | `/debug/unlock` | `DebugUnlock` |
@@ -1374,7 +1359,7 @@ Online, not on the box:
 
 | Method | URL | Body |
 |---|---|---|
-| POST | `https://service.online.tiiny-svr.com/update/check_update` | `{"arch":"amd64","platform":"windows","now_version":"0.0.0",...}`; no token or `sn` needed. Returns `need_update`, `newest_version`, `total_bytes`, `downloads_url` (`https://files.tiinycdn.com/update/blobs/tiinyos-<version>-windows-amd64.exe`). `platform` `linux` returns `need_update: false`. `pack/fetch.py` uses this |
+| POST | `https://service.online.tiiny-svr.com/update/check_update` | `{"arch":"amd64","platform":"windows","now_version":"0.0.0",...}`; no token or `sn` needed. Returns `need_update`, `newest_version`, `total_bytes`, `downloads_url` (`https://files.tiinycdn.com/update/blobs/tiinyos-<version>-windows-amd64.exe`). `platform` `linux` returns `need_update: false`. `fetch/main.go` uses this |
 | POST | `https://service.online.tiiny-svr.com/v1/upgrade/tiiny-os-version` | `{"sn":"<device id>","tiiny_os_version":"1.0.3"}`. GET returns 405. Empty or unknown `sn` returns `invalid_sn`. A third field returns `invalid_json`. A valid serial returns `{"accepted":true}` |
 
 ## Calls the Electron UI makes
@@ -1390,10 +1375,10 @@ web UI port.
 | `LoginService` (`At`) | `POST <pcsvr base>/account/update_auth_key` with `{device_id, auth_key}` |
 | `UpgradeApi` | a `/version` string used for the device upgrade API, not pcsvr |
 
-The base `http://127.0.0.1:60000` is export `T` from `envVars`. The UI
-does not call `/dns/*`, `/requests`, `/debug/*`, `/log`, `/docs/*`, or
-the temporary-key routes. Those handlers are in the binary for the
-service itself and for operators.
+The base `http://127.0.0.1:60000` is export `T` from `envVars`. No renderer file
+calls `/dns/*`, `/guard/*`, `/requests`, `/debug/*`, `/log`, `/docs/*`, or the
+temporary-key routes. They exist in the binaries for the service itself and for
+operators.
 
 ## What the Electron client actually reads
 
@@ -1460,10 +1445,6 @@ The main process builds `http://<device_ip>` only when `device_ip` is a
 non-empty string and `reachable` is not false. `selected_device` is read
 for `device_id` and `local`.
 
-No renderer file calls `/dns/*`, `/guard/*`, `/requests`, `/debug/*`,
-`/log`, or the temporary-key routes. Those exist in the binaries and are
-not on the UI path.
-
 ## Linux port
 
 Linux implements these earlier service features:
@@ -1476,14 +1457,10 @@ Linux implements these earlier service features:
 - the device routes this firmware does not serve; device names and
   Wi-Fi paths are forwarded to the address discovery selected
 
-WireGuard itself is not brought up. `UpdateWireGuard` validates the
-action, then a missing manager returns error 50020,
-`wireguard manager is unavailable`, with `wireguard_status`
-`Unavailable`. Start and stop errors (50022 and 50023) require an existing manager.
-USB storage blocking records the decision and posts `{"active":0}` to
-the selected device when one is selected. The host cannot eject a Linux
-volume without privileges the service does not have. The temporary-key
-`data` field is `tak|` plus `%s|%s|%d|%s|%s`: the first five HMAC-SHA256
-bytes, the unix seconds, the counter `floor(unix/300)`, the code as
-`%06d`, and the first four digest bytes as `%x`. It expires 300 seconds
-after issue.
+WireGuard itself is not brought up. `UpdateWireGuard` validates the action, then
+returns 50020 for the missing manager, as under [Account](#account). Start and
+stop errors (50022 and 50023) require an existing manager. USB storage blocking
+records the decision and posts `{"active":0}` to the selected device when one is
+selected. The host cannot eject a Linux volume without privileges the service
+does not have. The temporary-key `data` field uses the `tak|` format under
+[Account](#account) and expires 300 seconds after issue.

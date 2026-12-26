@@ -26,7 +26,7 @@ uniform mat4 uBoxInv;
 uniform vec3 uBoxHalf;
 uniform float uLed;
 // The power button, on top of the box.
-const vec3 LED_AT = vec3(-0.0568, 0.0125, -0.0256);
+const vec3 LED_AT = vec3(-0.0568, 0.01085, -0.0256);
 const float LED_RADIUS = 0.0062;
 
 /** Light of the button in the air above the box; the box itself keeps it off the snow. */

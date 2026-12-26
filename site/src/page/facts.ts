@@ -52,12 +52,12 @@ const storeText: Record<string, string> = {
   "tiiny-meeting":
     "Record a meeting, get a transcript as people speak, then let a model on your Tiiny write the minutes.",
   opencode:
-    "Work with a coding agent from the terminal. It reads the project, edits files, runs commands, and switches between planning and building.",
+    "A terminal coding agent. It reads the project, edits files and runs commands, with one mode for planning and one for building.",
   pi: "A minimal terminal coding agent you extend with skills, themes and extensions. Session history is a tree you can branch.",
   goose:
-    "A general-purpose agent for code, research, writing and data work. It takes more tools through the Model Context Protocol.",
+    "A general-purpose agent for code, research, writing and data work. You can add tools through the Model Context Protocol.",
   cline:
-    "A coding agent in its own window. Point it at a folder; it keeps checkpoints, so any step can be rewound.",
+    "A coding agent in its own window. It works in a folder you choose and keeps checkpoints, so you can undo any step.",
 };
 
 /** Requirements and limits recorded in docs/agent-store.md. */

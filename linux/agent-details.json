@@ -3,7 +3,7 @@
     "version": "0.71.0",
     "source": "https://github.com/maci0/microagent/releases/tag/v0.71.0",
     "type": "Coding",
-    "description": "Work on a codebase in an interactive terminal session using the connected Tiiny's default model. To install on the box, run tiinyos agents device install microagent.",
+    "description": "A terminal coding agent that uses the connected Tiiny's default model. To install on the box, run tiinyos agents device install microagent.",
     "previews": ["microagent-1"],
     "platform": {
       "license": "MIT",
@@ -16,7 +16,7 @@
     "version": "1.71.0",
     "source": "https://github.com/maci0/gauntlet/releases/tag/v1.71.0",
     "type": "Coding",
-    "description": "Compose a review run for a Git repository. Install OpenCode, then select it in Gauntlet to review with the connected Tiiny model. To install on the box, run tiinyos agents device install gauntlet.",
+    "description": "Runs code reviews on a Git repository. To review with the model on your Tiiny, install OpenCode and select it in Gauntlet. To install on the box, run tiinyos agents device install gauntlet.",
     "previews": ["gauntlet-1"],
     "platform": {
       "license": "AGPL-3.0-or-later",
@@ -29,7 +29,7 @@
     "version": "0.7.4",
     "source": "https://github.com/thezolon/tiiny-studio/releases/tag/v0.7.4",
     "type": "Creative",
-    "description": "Use your Tiiny Pocket to generate images, transcribe audio, make music, extract text from documents, and chat. Open the Models panel to choose and load the models for each workspace.",
+    "description": "Images, music, transcription, document text extraction and chat on your Tiiny Pocket. Choose and load a model for each in the Models panel.",
     "modelTypes": [],
     "previews": ["tiiny-studio-1"],
     "platform": {
@@ -43,7 +43,7 @@
     "version": "19.8.14",
     "source": "https://github.com/can1357/oh-my-pi/releases/tag/v19.8.14",
     "type": "Coding",
-    "description": "Code from the terminal with an agent that can inspect a repository, edit files, and run tools. Use the integrated debugger and language-server tools to investigate changes.",
+    "description": "A terminal coding agent that reads a repository, edits files and runs tools. It has a debugger and language-server tools.",
     "previews": [
       "oh-my-pi-1"
     ],
@@ -58,7 +58,7 @@
     "version": "1.0.4",
     "source": "https://github.com/TauricResearch/TradingAgents/releases/tag/v1.0.4",
     "type": "Data & Finance",
-    "description": "Coordinate specialist agents to research markets, review news, and debate trading decisions. The lead agent brings their reports together for review.",
+    "description": "Several agents research markets, read the news and argue for and against a trade. A lead agent collects their reports.",
     "previews": [
       "tradingagents-1"
     ],
@@ -73,7 +73,7 @@
     "version": "2.2.2",
     "source": "https://github.com/BitterSecurity/Decepticon/releases/tag/v2.2.2",
     "type": "Automation",
-    "description": "Drive autonomous red-team engagements from an interactive terminal. Each run starts from an operator-approved target and rules of engagement before the agents work through reconnaissance, exploitation, and post-exploitation. Needs Docker and Docker Compose to start its local services.",
+    "description": "Runs autonomous red-team engagements from the terminal: reconnaissance, exploitation and post-exploitation. An operator approves the target and the rules of engagement first. Its local services need Docker and Docker Compose.",
     "previews": [
       "decepticon-1"
     ],
@@ -88,7 +88,7 @@
     "version": "4.2.1",
     "source": "https://zcode.z.ai/en/changelog",
     "type": "Coding",
-    "description": "Work with coding agents across local and remote projects. Manage worktrees, search project files, and preview attachments alongside a conversation.",
+    "description": "A desktop app for coding agents on local and remote projects, with worktrees, file search and attachment previews beside the chat.",
     "previews": [
       "zcode-1"
     ],
@@ -103,7 +103,7 @@
     "version": "0.7.0",
     "source": "https://github.com/storytold/craft-anything/releases/tag/v0.7.0",
     "type": "Creative",
-    "description": "Build projects in a desktop workbench for creative tools. Work on websites, games, and media projects in the same environment.",
+    "description": "A desktop workbench for making websites, games and media.",
     "previews": [
       "craft-anything-1"
     ],
@@ -118,7 +118,7 @@
     "version": "0.9.3",
     "source": "https://github.com/amosblomqvist/learnharness/releases/tag/v0.9.3",
     "type": "Learning",
-    "description": "Learn through adaptive lessons and practice. A knowledge graph tracks what you understand across sessions.",
+    "description": "Lessons and exercises that adapt to what you already know. It keeps that record between sessions as a knowledge graph.",
     "previews": [
       "teaching-session",
       "knowledge-graph"
@@ -134,7 +134,7 @@
     "version": "0.15.893",
     "source": "https://github.com/genspark-ai/genoffice/releases/tag/v0.15.893",
     "type": "Office",
-    "description": "Create and edit documents, spreadsheets, and slide decks in a desktop office suite. Use its slide editor for charts, equations, and presentation layouts.",
+    "description": "An office suite for documents, spreadsheets and slides. The slide editor does charts and equations.",
     "previews": [
       "genoffice-1"
     ],
@@ -149,7 +149,7 @@
     "version": "0.2.31",
     "source": "https://github.com/Pal-AI-Lab/Coopanion/releases/tag/v0.2.31",
     "type": "Assistants",
-    "description": "Keep a companion on your desktop, customize its appearance, and organize activities into separate worlds. Review how each world uses your model budget.",
+    "description": "A companion that lives on your desktop. You can change how it looks, keep activities in separate worlds and see how much model budget each world uses.",
     "previews": [
       "coopanion-1",
       "coopanion-2"
@@ -166,7 +166,7 @@
     "version": "1.0.8",
     "source": "https://github.com/NousResearch/hermes-agent/releases/tag/v1.0.8",
     "type": "Assistants",
-    "description": "Give a personal agent tasks across sessions. Hermes keeps memory, builds reusable skills, and can work with messaging services and local tools.",
+    "description": "A personal agent that remembers earlier sessions and saves skills it can use again. It works with messaging services and local tools.",
     "previews": [
       "hermes-1"
     ],
@@ -180,7 +180,7 @@
     "version": "1.3.1",
     "source": "https://github.com/MemTensor/memmy-agent/releases/tag/v1.3.1",
     "type": "Assistants",
-    "description": "Connect agents to a shared memory hub. Search conversation history, recall project context, and resume work from the terminal.",
+    "description": "Memory that several agents share. From the terminal you can search past conversations and pick up earlier work.",
     "previews": [
       "memmy-1"
     ],

@@ -1,5 +1,5 @@
-// Package terminal formats text for a person at a terminal. Files and pipes are not
-// terminals, so callers keep their plain output for them.
+// Package terminal formats text for people at terminals. Callers keep plain output for
+// files and pipes.
 package terminal
 
 import (

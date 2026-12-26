@@ -2,12 +2,13 @@
 
 The list and detail view show who supplied each listing. **Tiiny** means the
 device catalog, **TiinyOS Linux** means the bundled catalog, and **Personal**
-means your local file. Edited device listings keep the Tiiny label and show
-which overlay changed them.
+means your local file. Edited device listings keep the Tiiny label and name the
+overlay that changed them.
 
 ![Two listings from Tiiny and one personal listing, each with a source badge](img/model-store.png)
 
-The Qwen4 Linux experiment is archived below. The bundled overlay no longer lists it.
+The Qwen4 Linux experiment below is archived; the bundled overlay no longer
+lists it.
 
 ## Check NPU import support
 
@@ -71,6 +72,35 @@ weights would produce an incompatible computation.
 
 ## Hybrid text generation
 
+### Mistral 5 Nano (`mistral5_nano`, 95.2B-A7B, 1M context, DFlash2 / MTP)
+
+The Linux launcher adds `mistral5_nano` (`mistralai/NemoChonk-Nano-95B-A7B-Preview`)
+using `tiiny-export` 0.2.0+. Export with `--dflash2` (`TensorFold/NemoChonk-Nano-95B-A7B-DFlash2`,
+recommended) and optional `--mtp` (native 3-token MTP fallback):
+
+```sh
+tiinyos models export mistral5_nano ./mistral5-nano ./m5 --dflash2 ./dflash2 --mtp
+```
+
+Pareto mixed quantization for the Pocket's 47.875 GiB Houmo XH2A NPU DDR and 31 GiB
+host RAM: 4 fused NPU super-graphs (`seg_0`..`seg_3`) + `seg_tail` hold 26×512 W4A8
+SSFP4 routed experts (`clamped_relu2(16.0)` LUT), W4A8 GDP/shared/head/DFlash2, and
+W8A8 DSA/dense/router/latent weights (`~45.3 GiB`, 100% DDR-resident, zero PCIe weight
+streaming). Blocks 36 and 37 keep native packed OCP MXFP4 experts (`3.00 GiB`) in host
+RAM and run via the ARMv9 NEON kernel (`mxfp4_moe.c`) on 8 Cortex-A720 big cores
+overlapped with NPU execution. `pos <= 2048` runs on-NPU `KVCache(2048)` + `FlashAttention`
+with zero-copy `DeviceTensor` state chaining; `pos > 2048` up to `1,048,576` seamlessly
+switches to shared-weight sparse-DSA graphs backed by the 5.20 GiB host INT8 Lightning
+Indexer cache.
+
+```sh
+python m5/run.py --model-dir ./m5 --context 1048576 --max-tokens 128 'Write a Python Fibonacci function.'
+```
+
+Pass `--no-dflash2 --mtp` for native 3-token MTP or `--no-dflash2` for plain decoding.
+
+### Qwen4-35B-A3B (`qwen4_35b_a3b`)
+
 The Linux launcher adds `qwen4_35b_a3b` to the exporter. Start from the
 original SafeTensors checkpoint. The GGUF file on the Linux card is a
 separate CPU option. Use the exporter revision linked above with Python
@@ -121,16 +151,15 @@ and convolution. The CPU also tokenizes, prepares rotary positions,
 coordinates the graphs and decodes output. The runner supports one
 request at a time and runs separately from the device API and Store.
 
-The default cache holds 4,096 tokens including the reply. For 256K, use
-`python q4/run.py --context 262144 --lines` in the runtime environment
-above. Re-export if your bundle lacks `long/`. The ten full attention
-layers require 5 GiB of key and value storage alone, plus working memory.
-Run this configuration alone on the Pocket. Prefill runs in blocks of up
-to 4,096 tokens, preserving attention state, rotary positions and n-gram
-history across blocks. The sparse indexer still selects 512 groups of
-four tokens from the full history, plus any unfinished group. For the
-first 8,192 positions it uses a smaller ranking graph when the bundle
-contains `rank8192/`. After that it uses the full ranking graph.
+The default cache holds 4,096 tokens including the reply. For 256K, use `python
+q4/run.py --context 262144 --lines` in the runtime environment above. Re-export
+if your bundle lacks `long/`. The ten full attention layers require 5 GiB of key
+and value storage alone, plus working memory. Run this configuration alone on
+the Pocket. Prefill runs in blocks of up to 4,096 tokens, preserving attention
+state, rotary positions and n-gram history across blocks. The sparse indexer
+still selects 512 groups of four tokens from the full history, plus any
+unfinished group. For the first 8,192 positions it uses a smaller ranking graph
+when the bundle contains `rank8192/`, then the full one.
 
 For long-running sessions, pass `--resident-int8 --lines` to the runner
 to read the n-gram checkpoint once at startup. This keeps signed 8-bit

@@ -12,10 +12,9 @@ import (
 	"fetch/terminal"
 )
 
-// A start from the app menu shows nothing while fetch downloads, so fetch says so in a
-// desktop notification. The launcher sets TIINY_NOTICE to a file that hands the
-// notification's ID from one fetch run to the next. The file exists between the
-// announcement and its outcome.
+// App menu starts show nothing while fetch downloads, so fetch sends a desktop
+// notification. The launcher sets TIINY_NOTICE to a file that passes the notification's
+// ID between fetch runs. The file exists from the announcement to its outcome.
 const noticeTimeout = 3 * time.Second
 
 func noticeFile() string {
@@ -83,7 +82,7 @@ func notify(replace, title, body string) (id string, ok bool) {
 	if replace != "" {
 		numbered = append(numbered, "--replace-id="+replace)
 	}
-	// Releases before 0.8 reject both ID options. Then the outcome is a second message.
+	// Releases before 0.8 reject both ID options, so the outcome is a second message.
 	for _, options := range [][]string{numbered, nil} {
 		ctx, cancel := context.WithTimeout(context.Background(), noticeTimeout)
 		cmd := exec.CommandContext(ctx, "notify-send", append(options, args...)...)

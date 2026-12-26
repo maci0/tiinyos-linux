@@ -508,12 +508,11 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 	if body["status"] != "ok" || body["error_code"] != float64(0) || body["msg"] != "" || body["expires_at"] != nil || token == "" {
 		t.Fatalf("token %+v", body)
 	}
-	// The five fields are computed here, not by calling tempKeyData.
-	// Order from the stores at 0x6baf6c: five HMAC bytes, "%d" of the
-	// unix seconds, the counter at [sp,#0x58], "%06d" of the code, and
-	// "%x" of the first four digest bytes. The prefix is "tak|".
-	// The handler and this check call time.Now separately, so the unix
-	// second in slot 2 can fall on either side of the boundary.
+	// Computed here, not by calling tempKeyData. Order from the stores at 0x6baf6c:
+	// five HMAC bytes, "%d" of the unix seconds, the counter at [sp,#0x58], "%06d" of
+	// the code, "%x" of the first four digest bytes. The prefix is "tak|". The handler
+	// and this check call time.Now separately, so the unix second in slot 2 can fall on
+	// either side of the boundary.
 	var matched string
 	for _, unix := range []int64{time.Now().Unix(), time.Now().Unix() - 1} {
 		var counter [8]byte
@@ -672,9 +671,9 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 	if invalidEvent["level"] != "warn" || invalidEvent["category"] != "wireguard" || invalidEvent["event"] != "manager_unavailable" || invalidEvent["message"] != "WireGuard manager is unavailable" {
 		t.Fatalf("wg action data %+v", invalidEvent)
 	}
-	// A missing manager is error 50020, wireguard_status Unavailable,
-	// and msg "wireguard manager is unavailable". enabled is false.
-	// The request type has no enabled field, so that JSON is ignored.
+	// Missing manager: error 50020, wireguard_status Unavailable, msg "wireguard
+	// manager is unavailable", enabled false. The request type has no enabled field, so
+	// that JSON is ignored.
 	_, body = call(t, srv, http.MethodPost, "/account/update_wireguard", `{"enabled":true}`)
 	if body["msg"] != "wireguard manager is unavailable" || body["error_code"] != float64(50020) || body["enabled"] != false || body["wireguard_status"] != "Unavailable" || body["status"] != "error" {
 		t.Fatalf("wg manager %+v", body)
@@ -835,8 +834,8 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 	if body["msg"] != "no certificate found" || body["error_code"] != float64(40101) {
 		t.Fatalf("unlock bad cert %+v", body)
 	}
-	// A leaf signed by a CA that is not the embedded Tiiny Dev Center
-	// root is denied even when the organization matches.
+	// A leaf signed by a CA other than the embedded Tiiny Dev Center root is denied
+	// even when the organization matches.
 	foreign := debugUnlockBody(t, "tiiny-debug-tool")
 	_, body = call(t, srv, http.MethodPost, "/debug/unlock", foreign)
 	if body["msg"] != "unlock denied" || body["error_code"] != float64(40101) {
@@ -1011,9 +1010,8 @@ func TestServiceRoutesThroughServer(t *testing.T) {
 	if event["event"] != "status" || event["service_status"] != "running" || streamVersion["platform"] != "linux/amd64" {
 		t.Fatalf("status event %+v", event)
 	}
-	// devicesListWSHeartbeatPayload builds a map whose only field is
-	// timestamp, formatted with the 25-byte Go layout. The caller then
-	// names the event heartbeat. A client ping is the 9-byte word.
+	// devicesListWSHeartbeatPayload builds a map with only timestamp (25-byte Go
+	// layout); the caller names the event heartbeat. A client ping is the 9-byte word.
 	ws := dialWS(t, srv, "/devices_list/ws")
 	defer ws.Close()
 	_ = readWSJSON(t, ws)

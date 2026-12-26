@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """List HTTP paths named by a TiinyOS app.asar.
 
-The scan reads the asar header and the file bytes. It does not execute
-the package. A later package that adds or drops a path shows up as a
-diff against docs/api-tracker.json.
+The scan reads the asar header and file bytes without executing the package.
+Paths a later package adds or drops show as a diff against docs/api-tracker.json.
 """
 
 import json

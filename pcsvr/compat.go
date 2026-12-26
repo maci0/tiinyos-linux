@@ -56,8 +56,8 @@ func registerCompat(mux *http.ServeMux) {
 		writeJSON(w, map[string]any{})
 	})
 	mux.HandleFunc("GET /api/v1/statistics/app_week_usage", func(w http.ResponseWriter, r *http.Request) {
-		// DashboardPage expects an object keyed by app id with models and total_tokens per
-		// value. An empty object draws nothing. A list makes Object.entries throw.
+		// DashboardPage expects an object keyed by app id with models and total_tokens
+		// per value. An empty object draws nothing; a list makes Object.entries throw.
 		writeJSON(w, map[string]any{})
 	})
 	mux.HandleFunc("GET /api/v1/models/running/ws", runningModels)

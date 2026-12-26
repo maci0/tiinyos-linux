@@ -638,7 +638,7 @@ h1 {
     padding-inline: 1.1rem;
   }
 
-  .top nav a:nth-child(-n + 3) {
+  .top nav a:nth-child(-n + 4) {
     display: none;
   }
 }

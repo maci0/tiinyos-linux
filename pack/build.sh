@@ -4,9 +4,6 @@
 # Bundle the launcher, Linux pcsvr, fetch (downloads and unpacks the official app), and
 # pinned 7-Zip (7zz reads Tiiny's NSIS installer). First run downloads official TiinyOS
 # from Tiiny and Electron from its GitHub release. Only a Linux desktop is required.
-#
-# Usage: pack/build.sh
-# Output: dist/tiinyos
 
 set -eu
 umask 022
@@ -42,7 +39,7 @@ cp "$ROOT/linux/tiinyos.sh" "$ROOT/linux/agents.sh" "$ROOT/linux/agents-preload.
   "$ROOT/linux/pcsvr-api.yaml" "$ROOT/linux/compat.yaml" "$ROOT/linux/tiiny-usb.network" \
   "$STAGE/linux/"
 cp "$ROOT/linux/check-update.js" "$ROOT/linux/bundle-asset.js" "$STAGE/linux/"
-cp -r "$ROOT/linux/plugins" "$ROOT/linux/qwen4" "$ROOT/linux/desktop-bin" "$ROOT/linux/agent-details.json" "$ROOT/linux/agent-store.js" "$ROOT/linux/workspace-reads.js" "$ROOT/linux/store-refresh.js" "$ROOT/linux/model-store.js" "$ROOT/linux/model-store.json" "$ROOT/linux/memmy.js" "$ROOT/linux/agent-icons" "$ROOT/linux/agent-previews" "$ROOT/linux/integrations" "$STAGE/linux/"
+cp -r "$ROOT/linux/plugins" "$ROOT/linux/qwen4" "$ROOT/linux/mistral5" "$ROOT/linux/desktop-bin" "$ROOT/linux/agent-details.json" "$ROOT/linux/agent-store.js" "$ROOT/linux/workspace-reads.js" "$ROOT/linux/store-refresh.js" "$ROOT/linux/model-store.js" "$ROOT/linux/model-store.json" "$ROOT/linux/memmy.js" "$ROOT/linux/agent-icons" "$ROOT/linux/agent-previews" "$ROOT/linux/integrations" "$STAGE/linux/"
 cache_provider_bundle() {
   if ! echo "$1  $CACHE/$1.zip" | sha256sum -c --status 2>/dev/null; then
     curl --retry 3 -fsSL -o "$CACHE/$1.zip" "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/$1/$2"

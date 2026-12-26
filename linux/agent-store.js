@@ -63,7 +63,7 @@ const agents = {
   decepticon: ["Decepticon", "Run autonomous red-team engagements from the terminal against targets you are authorized to test.", "BitterSecurity"],
   zcode: ["ZCode", "Work with a coding agent in a desktop workspace.", "Z.ai"],
   "craft-anything": ["Craft Anything", "Create images and video with generative AI tools.", "Storytold"],
-  learnharness: ["LearnHarness", "Learn through adaptive lessons and practice. A knowledge graph tracks what you understand across sessions.", "Amos Blomqvist"],
+  learnharness: ["LearnHarness", "Lessons and exercises that adapt to what you already know. It keeps that record between sessions as a knowledge graph.", "Amos Blomqvist"],
   genoffice: ["GenOffice", "Create documents, spreadsheets, and presentations.", "Genspark"],
   coopanion: ["Coopanion", "Work alongside a desktop AI companion.", "Pal AI Lab"],
   hermes: ["Hermes Agent", "A personal agent with memory and reusable skills.", "Nous Research"],

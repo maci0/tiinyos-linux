@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Merge paths from a new package into docs/api-tracker.json.
 
-A path that was already tracked keeps its implementation status and
-provenance. A path the new package no longer names is marked removed
-and keeps its history. Literal references alone establish neither method nor implementation.
+Tracked paths keep their implementation status and provenance. Paths the new
+package no longer names are marked removed and keep their history. Literal
+references alone establish neither method nor implementation.
 """
 
 import json

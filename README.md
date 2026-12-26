@@ -8,7 +8,7 @@
 Run Tiiny's official desktop app on x86-64 Linux with a Tiiny box over USB or
 Wi-Fi. Unofficial port. Not affiliated with or endorsed by Tiiny AI.
 
-[Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 26-second tour](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
+[Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 55-second film](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
 
 <table>
   <tr>
@@ -74,11 +74,11 @@ release notes update only for matching installer versions. New installers and
 artwork require a launcher update.
 
 Pipes and files get plain text: agent lists are tab-separated names and
-versions. A terminal gets aligned columns, wrapped to its width. Set `NO_COLOR`
-to turn off color and bold. `--output json` writes data to stdout and, on
-failure, a final JSON error to stderr. The [CLI Spec](https://clispec.dev/)
-schema describes each command. Installs and uninstalls run without
-confirmation; preview them with `--dry-run`.
+versions. A terminal gets aligned columns, wrapped to its width. `NO_COLOR`
+turns off color and bold. `--output json` writes data to stdout and, on failure,
+a final JSON error to stderr. The [CLI Spec](https://clispec.dev/) schema
+describes each command. Installs and uninstalls run without confirmation;
+preview them with `--dry-run`.
 
 Arguments after `agents run NAME` go to the agent, and those after
 `models export TYPE CHECKPOINT OUTPUT` go to `tiiny-export`. Put desktop
@@ -95,9 +95,9 @@ SHA-256 matches the release's `SHA256SUMS`, and keeps the old file beside it as
 in place. Update a deb or Arch package with your package manager; `update` leaves
 those alone.
 
-Downloads show one progress line on a terminal. When the desktop is opened from
-the app menu, a first start or update sends a desktop notification through
-`notify-send`, if installed, and another when it is ready or has failed.
+Downloads show one progress line on a terminal. When opened from the app menu, a
+first start or update sends a desktop notification through `notify-send`, if
+installed, and another when ready or failed.
 
 ### Repairs and version selection
 
@@ -140,7 +140,7 @@ Load completions in the current shell after adding `tiinyos` to your PATH.
   the output head on the NPU.
 - The desktop has Chat, Model Store, Dashboard, Vault, History, Settings and
   built-in Tesseract OCR. Update the box OS from Settings.
-- You can switch between USB and Wi-Fi while the app runs. USB setup without
+- Switch between USB and Wi-Fi while the app runs. USB setup without
   NetworkManager prompts once for a password. TiinyOS detects active
   NetworkManager VPNs, WireGuard interfaces, and manual proxy settings in KDE
   Plasma and GNOME.

@@ -736,8 +736,8 @@ func asSelected(list deviceList) *selectedEvent {
 	}
 }
 
-// selectedEqual is selectedDevicesEqual: both nil, or the same
-// device_id and the same local byte.
+// selectedEqual is selectedDevicesEqual: both nil, or the same device_id and local
+// byte.
 func selectedEqual(a, b *selectedEvent) bool {
 	if a == nil || b == nil {
 		return a == nil && b == nil
@@ -974,8 +974,8 @@ func (s *state) probeUSBHTTP(ctx context.Context, links []discoveryLink, hosts [
 }
 
 func (s *state) probeGadgetLink(ctx context.Context, client *http.Client, name string, hosts []endpointHostLink) {
-	// The link is up and has no address yet. These are the addresses a
-	// CDC NCM gadget answers on before the host is configured.
+	// The link is up without an address. A CDC NCM gadget answers on these before the
+	// host is configured.
 	for _, peer := range []string{"169.254.0.2", "169.254.1.2", "192.168.7.2", "172.17.7.177"} {
 		dev, ok := s.fetchDevice(ctx, client, peer)
 		if !ok {
@@ -1187,8 +1187,7 @@ func (s *state) updateAuthKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "Rejected auth key update because device_id or auth_key is missing"})
 		return
 	}
-	// UpdateAuthKey compares the key length with 10 and rejects the
-	// shorter keys with error 40001.
+	// UpdateAuthKey rejects keys shorter than 10 with error 40001.
 	if len(body.AuthKey) < 10 {
 		s.noteEvent("update_auth_key_rejected", "short")
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "Rejected auth key update because the auth key is too short"})
@@ -1277,8 +1276,8 @@ func validAuthDeviceID(id string) bool {
 	return strings.TrimSpace(id) != "" && id != "." && filepath.IsLocal(id) && filepath.Base(id) == id
 }
 
-// removeAuthFile deletes auth_data/<device id>.json. It reports
-// whether a file was removed. A missing file is not an error.
+// removeAuthFile deletes auth_data/<device id>.json and reports whether a file was
+// removed. A missing file is not an error.
 func removeAuthFile(deviceID string) bool {
 	if !validAuthDeviceID(deviceID) {
 		return false

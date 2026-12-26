@@ -24,6 +24,9 @@ func validateExportArgs(kind string, extra []string) ([]string, error) {
 	if kind == "qwen4_35b_a3b" {
 		return nil, fmt.Errorf("qwen4_35b_a3b does not accept extra tiiny-export flags")
 	}
+	if kind == "mistral5_nano" {
+		return extra, nil
+	}
 	for _, arg := range extra {
 		for _, flag := range reservedExportFlags {
 			if arg == flag || strings.HasPrefix(arg, flag+"=") {
@@ -54,7 +57,12 @@ func exportModel(kind, source, output string, extra ...string) error {
 		return err
 	}
 	if _, err = os.Stat(filepath.Join(source, "config.json")); err != nil {
-		return err
+		if kind != "mistral5_nano" {
+			return err
+		}
+		if _, err2 := os.Stat(filepath.Join(source, "params.json")); err2 != nil {
+			return err2
+		}
 	}
 	stage, err := os.MkdirTemp(filepath.Dir(output), ".tiiny-export-")
 	if err != nil {
@@ -72,6 +80,19 @@ func exportModel(kind, source, output string, extra ...string) error {
 			}
 		}
 		cmd = exec.Command("python3", filepath.Join(stage, "prepare.py"), source, pkg)
+	} else if kind == "mistral5_nano" {
+		m5dir := filepath.Join(stage, "mistral5")
+		if err := os.MkdirAll(m5dir, 0700); err != nil {
+			return err
+		}
+		for _, file := range []string{"__init__.py", "spec.py", "export.py", "run.py", "mxfp4_moe.c"} {
+			if err := os.WriteFile(filepath.Join(m5dir, file), bundledFile("mistral5/"+file), 0600); err != nil {
+				return err
+			}
+		}
+		m5args := append([]string{"-m", "mistral5.export", source, pkg}, extra...)
+		cmd = exec.Command("python3", m5args...)
+		cmd.Env = append(os.Environ(), "PYTHONPATH="+stage)
 	}
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
 	if err = cmd.Run(); err != nil {

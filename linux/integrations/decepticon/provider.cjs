@@ -1,9 +1,9 @@
 "use strict";
-// Writes ~/.decepticon/.env so Decepticon runs against the connected Tiiny
-// workspace model through its "Custom OpenAI-compatible endpoint" provider,
-// matching what `decepticon onboard` writes for that choice. Decepticon has no
-// non-interactive onboard, and `decepticon start` refuses the shipped fallback
-// secrets, so the connection is applied by generating a complete .env here.
+// Writes ~/.decepticon/.env so Decepticon uses the connected Tiiny workspace model
+// through its "Custom OpenAI-compatible endpoint" provider, matching what `decepticon
+// onboard` writes for that choice. The complete .env is generated here because
+// Decepticon has no non-interactive onboard and `decepticon start` refuses the shipped
+// fallback secrets.
 //
 // shortcut: env.example, the secret shapes, and the custom-openai routing are
 // pinned to catalog v2.2.2. Its LiteLLM container was tested with this .env, the

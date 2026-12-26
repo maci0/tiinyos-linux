@@ -22,8 +22,8 @@ const (
 	barColumns = 40
 )
 
-// A meter reports one artifact. On a terminal it owns a single line that is redrawn
-// from the first byte until done or stop. Elsewhere it draws nothing.
+// A meter reports one artifact. On a terminal it redraws a single line from the first
+// byte until done or stop; elsewhere it draws nothing.
 type meter struct {
 	name    string
 	started func(total int64) // Called once the server accepts a download. May be nil.

@@ -4,10 +4,12 @@ import { FINISH, HEAD, NOISE, WORLD } from "./glsl.ts";
 import { BOX_LIGHT } from "./snow.ts";
 import { TERRAIN_LOOKUP } from "./terrain.ts";
 
-export const BOX_HALF = new Vector3(0.071, 0.0125, 0.04);
+/** 142 x 80 x 21.7 mm without the feet, which sit in the snow. Corners are 10 mm. */
+export const BOX_HALF = new Vector3(0.071, 0.01085, 0.04);
+const CORNER = 0.01;
 const BOX_YAW = 0.50;
 const BOX_POSE = new Matrix4().compose(
-  new Vector3(0, 0.0140, 0),
+  new Vector3(0, 0.01235, 0),
   new Quaternion().setFromEuler(new Euler(0.16, BOX_YAW, -0.040, "YXZ")),
   new Vector3(1, 1, 1),
 );
@@ -169,7 +171,7 @@ void main() {
   inset *= mix(1.0, mix(1.22, 0.86, smoothstep(-uBoxHalf.y, uBoxHalf.y, p.y)), side);
 
   // The front is one sheet of black glass inside the chamfer.
-  float pane = roundRect(p.xz, uBoxHalf.xz - 0.0017, 0.0110);
+  float pane = roundRect(p.xz, uBoxHalf.xz - 0.0017, 0.0083);
   float glass = smoothstep(px * 0.5, -px * 0.5, pane) * top;
   if (glass > 0.0) {
     n = normalize(n + turn * vec3(p.x * 0.35, 0.0, p.z * 0.6) * glass);
@@ -310,7 +312,7 @@ export function propMaterial(uniforms: Record<string, IUniform>, kind: "box" | "
 
 function boxGeometry(): BufferGeometry {
   // The outline lies in plan (x, z) and is extruded along y; (a, b, c) to (a, c, -b) keeps handedness.
-  return new Shape().slab(BOX_HALF.x * 2, BOX_HALF.z * 2, BOX_HALF.y * 2, 0.0125, 0.0013, BODY, (a, b, c) => [a, c, -b], 14, 8).build();
+  return new Shape().slab(BOX_HALF.x * 2, BOX_HALF.z * 2, BOX_HALF.y * 2, CORNER, 0.0013, BODY, (a, b, c) => [a, c, -b], 14, 8).build();
 }
 
 /** The plug points along +x with its tip at the origin. */

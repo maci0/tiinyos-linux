@@ -1,0 +1,89 @@
+/* The full width of the page. */
+.page > .film {
+  padding: clamp(2rem, 6vw, 7rem) 0 0;
+}
+
+.screen {
+  --focus: var(--snow);
+  position: relative;
+  background: var(--deep);
+}
+
+.screen video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.screen video:focus-visible {
+  outline-offset: -4px;
+}
+
+.play {
+  position: absolute;
+  bottom: clamp(0.75rem, 3vw, 3.5rem);
+  left: var(--gutter);
+  padding-left: 3.4rem;
+  border: 0;
+  background: var(--snow);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.play[hidden] {
+  display: none;
+}
+
+.play::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 1.35rem;
+  width: 1rem;
+  height: 1.2rem;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  translate: 0 -50%;
+}
+
+.play > span {
+  color: var(--slate);
+}
+
+.play:hover,
+.play:active {
+  background: var(--ice);
+}
+
+.film-copy {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 27em);
+  gap: 1.75rem var(--gap);
+  margin-top: clamp(2rem, 4vw, 4.5rem);
+  padding-inline: var(--gutter);
+}
+
+@media (max-width: 70rem) {
+  .film-copy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A smaller button, so it covers less of a small picture. */
+@media (max-width: 40rem) {
+  .play {
+    min-height: 2.75rem;
+    padding: 0.4rem 0.95rem 0.4rem 2.35rem;
+  }
+
+  .play::before {
+    left: 0.95rem;
+    width: 0.8rem;
+    height: 0.95rem;
+  }
+
+  .play > span {
+    display: none;
+  }
+}

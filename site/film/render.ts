@@ -4,8 +4,8 @@
  *   bun film/render.ts preview            site/public/og.jpg
  *   bun film/render.ts posters            site/img/hero-*.webp
  *   bun film/render.ts banner             docs/img/hero.webp and hero-still.webp
- *   bun film/render.ts film [score.wav]   docs/tiinyos-linux.mp4
- *   bun film/render.ts at 2,6,12 DIR      single frames of the film
+ *
+ * The film itself is made by film.sh.
  */
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { join, resolve } from "node:path";
@@ -154,21 +154,5 @@ await withPage(async (open, work) => {
     await run("ffmpeg", "-v", "error", "-y", "-framerate", String(rate), "-i", join(work, "%04d.png"), "-c:v", "libwebp", "-quality", "46", "-compression_level", "6",
       "-loop", "1", join(REPO, "docs/img/hero.webp"));
     await run("magick", file(count - 1), "-strip", "-quality", "84", join(REPO, "docs/img/hero-still.webp"));
-  } else if (job === "film") {
-    const rate = 30;
-    const tabs = await Promise.all(Array.from({ length: TABS }, () => open(1920, 1080)));
-    const count = Math.round(Number(await tabs[0]?.evaluate("film.length")) * rate);
-    await shoot(tabs, count, (i) => `film.frame(${i / rate})`, (i) => join(work, `${String(i).padStart(4, "0")}.png`));
-    const sound = rest[0] ? ["-i", rest[0], "-c:a", "aac", "-b:a", "160k", "-shortest"] : [];
-    await run("ffmpeg", "-v", "error", "-y", "-framerate", String(rate), "-i", join(work, "%04d.png"), ...sound, "-c:v", "libx264", "-preset", "slow",
-      "-crf", "21", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
-      "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-movflags", "+faststart", join(REPO, "docs/tiinyos-linux.mp4"));
-  } else if (job === "at" && rest[0] && rest[1]) {
-    const tab = await open(1920, 1080);
-    await mkdir(rest[1], { recursive: true });
-    for (const t of rest[0].split(",").map(Number)) {
-      await tab.evaluate(`film.frame(${t})`);
-      await tab.shot(join(rest[1], `${t}.png`));
-    }
-  } else throw new Error("Usage: bun film/render.ts posters | preview | banner | film [score.wav] | at SECONDS,... DIR");
+  } else throw new Error("Usage: bun film/render.ts posters | preview | banner");
 });

@@ -37,11 +37,11 @@ import (
 // Status is "ok" because the client throws otherwise.
 
 const (
-	// generateTemporaryAuthKey loads 0x45d964b800 nanoseconds, which is
-	// 300 seconds. The signing key itself is not a literal in that function.
+	// generateTemporaryAuthKey loads 0x45d964b800 ns (300 s). The signing key is not a
+	// literal in that function.
 	tempKeyTTL = 300 * time.Second
-	// checkNonce multiplies the stored window by 0x3b9aca00 nanoseconds
-	// and falls back to 300 seconds when that window is unset.
+	// checkNonce multiplies the stored window by 0x3b9aca00 ns, falling back to 300 s
+	// when that window is unset.
 	debugNonceTTL = 300 * time.Second
 	requestLimit  = 100
 	eventLimit    = 500
@@ -130,8 +130,7 @@ func registerService(mux *http.ServeMux, s *state) {
 	mux.HandleFunc("GET /dns/records", s.listDNS)
 	mux.HandleFunc("POST /dns/resolve", s.resolveDNS)
 	mux.HandleFunc("POST /dns/update", s.updateDNS)
-	// RegisterHandlers builds POST /dns/update_record with the same
-	// UpdateRecord closure used by POST /dns/update.
+	// RegisterHandlers uses the UpdateRecord closure of POST /dns/update here too.
 	mux.HandleFunc("POST /dns/update_record", s.updateDNS)
 	mux.HandleFunc("GET /account/list_auth_keys", s.listAuthKeys)
 	mux.HandleFunc("GET /account/auth_keys", s.listAuthKeys)
@@ -400,17 +399,16 @@ func (s *state) noteEvent(event string, data any) {
 	if event == "manager_unavailable" {
 		level = "warn"
 	}
-	// The invalid-action log at 0x6be83c and the unsupported log at
-	// 0x6be970 both store the 4-byte level "warn".
+	// The invalid-action (0x6be83c) and unsupported (0x6be970) logs store level "warn".
 	if event == "invalid_action" || event == "unsupported" {
 		level = "warn"
 	}
-	// The save-failure log at 0x6bcab4 and the delete-failure log at
-	// 0x6b9264 both store the 5-byte level "error".
+	// The save-failure (0x6bcab4) and delete-failure (0x6b9264) logs store level
+	// "error".
 	if event == "update_auth_key_failed" || event == "delete_auth_key_failed" {
 		level = "error"
 	}
-	// The mismatch log at 0x6bcfa4 stores the 4-byte level "warn".
+	// The mismatch log (0x6bcfa4) stores level "warn".
 	if event == "storage_inconsistency" {
 		level = "warn"
 	}
@@ -472,8 +470,7 @@ func (s *state) resolveDNS(w http.ResponseWriter, r *http.Request) {
 			hosts = append(hosts, host)
 		}
 	}
-	// ResolveRecords returns 40020 when the host list is empty. The
-	// message is the 18-byte slice "hosts are required".
+	// ResolveRecords returns 40020 "hosts are required" when the host list is empty.
 	if len(hosts) == 0 {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40020, "msg": "hosts are required"})
 		return
@@ -609,8 +606,8 @@ func (s *state) listAuthKeys(w http.ResponseWriter, r *http.Request) {
 		keys[id] = rec.AuthKey
 	}
 	svc.mu.Unlock()
-	// The list also walks auth_data for names ending in ".json". A file
-	// supplies a device id that is not already in memory.
+	// The list also takes device ids not already in memory from auth_data names ending
+	// in ".json".
 	entries, _ := os.ReadDir(authDir())
 	for _, entry := range entries {
 		name := entry.Name()
@@ -702,15 +699,15 @@ func (s *state) issueTempKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	expires := time.Now().UTC().Add(tempKeyTTL)
-	// The lookup at 0x6bab90 builds "%s|%s|%d|%s|%s" and then prefixes
-	// the 4 bytes "tak|". The success path stores that string.
+	// The lookup at 0x6bab90 builds "%s|%s|%d|%s|%s" and prefixes "tak|". The success
+	// path stores that string.
 	token := tempKeyData(authKey, time.Now())
 	svc := s.service()
 	svc.mu.Lock()
 	svc.temps = append(svc.temps, tempAuthKey{Token: token, DeviceID: body.DeviceID, Expires: expires})
 	svc.mu.Unlock()
-	// generateTemporaryAuthKey logs the 54-byte sentence after the
-	// token is stored. The HMAC key is not a literal in that function.
+	// generateTemporaryAuthKey logs this 54-byte sentence after storing the token. The
+	// HMAC key is not a literal in that function.
 	s.noteEvent("temporary_auth_key_generated", fmt.Sprintf("Generated temporary auth key for agent: %s, device: %s", body.AgentID, body.DeviceID))
 	// 0x6ba818: status "ok", error_code 0, token in data, empty msg.
 	writeJSON(w, map[string]any{
@@ -746,8 +743,8 @@ func (s *state) deleteAuthKey(w http.ResponseWriter, r *http.Request) {
 		DeviceID string `json:"device_id"`
 	}
 	raw, _ := io.ReadAll(io.LimitReader(r.Body, maxBody))
-	// An empty body is the branch at 0x6b9458: status "error",
-	// error_code 40001, and the 21-byte msg "device_id is required".
+	// Empty body (0x6b9458): status "error", error_code 40001, msg "device_id is
+	// required".
 	if len(strings.TrimSpace(string(raw))) == 0 || json.Unmarshal(raw, &body) != nil || strings.TrimSpace(body.DeviceID) == "" {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40001, "msg": "device_id is required"})
 		return
@@ -780,8 +777,8 @@ func (s *state) deleteAuthKey(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 50011, "msg": msg})
 		return
 	}
-	// Success at 0x6b942c stores status "ok", error_code 0, and an
-	// empty msg. "Auth key deleted" is the log line.
+	// Success (0x6b942c): status "ok", error_code 0, empty msg. "Auth key deleted" is
+	// the log line.
 	s.noteEvent("auth_key_deleted", "Auth key deleted")
 	writeJSON(w, map[string]any{"status": "ok", "error_code": 0, "msg": ""})
 }
@@ -828,8 +825,8 @@ func (s *state) updateUSBAutoEject(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, usbAutoEjectBody(50010, "usb auto eject monitor is unavailable", false))
 }
 
-// usbAutoEjectBody is the 40-byte UpdateUSBAutoEjectResp at type
-// 0x104be18: status, error_code, enabled, supported, msg.
+// usbAutoEjectBody is the 40-byte UpdateUSBAutoEjectResp (type 0x104be18): status,
+// error_code, enabled, supported, msg.
 func usbAutoEjectBody(code int, msg string, enabled bool) map[string]any {
 	status := "ok"
 	if code != 0 {
@@ -858,10 +855,9 @@ func sshCommand(target string, port int) string {
 }
 
 func (s *state) updateWireGuard(w http.ResponseWriter, r *http.Request) {
-	// The request type at file 0xfe4598 has one field, action, tagged
-	// json "action,optional". The handler loads the manager at entry.
-	// Both nil checks at 0x6bde88 and 0x6bde94 branch to 0x6be9e4
-	// before the body is read.
+	// The request type (file 0xfe4598) has one field, json "action,optional". The
+	// handler loads the manager at entry; both nil checks (0x6bde88, 0x6bde94) branch
+	// to 0x6be9e4 before the body is read.
 	if os.Getenv("PCSVR_WIREGUARD_SCRIPT") == "" && wireGuardScript() == "" {
 		s.noteEvent("manager_unavailable", "WireGuard manager is unavailable")
 		body := wireGuardBody(50020, "wireguard manager is unavailable", false, false)
@@ -879,10 +875,9 @@ func (s *state) updateWireGuard(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	action := req.Action
-	// An empty action is the branch at 0x6bdeac. It calls the shared
-	// writer with status "ok", error_code 0, and an empty msg, then
-	// logs category wireguard, event status_queried, message
-	// "Queried WireGuard status".
+	// Empty action (0x6bdeac): the shared writer stores status "ok", error_code 0,
+	// empty msg, then logs category wireguard, event status_queried, message "Queried
+	// WireGuard status".
 	if action == "" {
 		s.noteEvent("status_queried", "Queried WireGuard status")
 		writeJSON(w, wireGuardBody(0, "", false, false))
@@ -924,9 +919,8 @@ func (s *state) updateWireGuard(w http.ResponseWriter, r *http.Request) {
 			code = 50023
 			msg = "Failed to stop WireGuard from API request"
 		} else if errors.Is(err, errWireGuardInstall) {
-			// Manager.Start records "WireGuard installation failed"
-			// when Install returns. The value it returns is the
-			// 47-byte wrap, which is not the HTTP msg.
+			// Manager.Start records "WireGuard installation failed" when Install
+			// returns. It returns the 47-byte wrap, which is not the HTTP msg.
 			event = "install_failed"
 			data = "WireGuard installation failed"
 		}
@@ -948,10 +942,9 @@ func wireGuardBody(code int, msg string, supported, running bool) map[string]any
 	if code != 0 {
 		status = "error"
 	}
-	// UpdateWireGuardResp at file 0x1067450 is 56 bytes and eight
-	// fields: status, error_code, enabled, supported, installed,
-	// running, wireguard_status, msg. The shared writer at 0x6beab0
-	// stores those and does not store an action.
+	// UpdateWireGuardResp (file 0x1067450, 56 bytes): status, error_code, enabled,
+	// supported, installed, running, wireguard_status, msg. The shared writer
+	// (0x6beab0) stores no action.
 	return map[string]any{
 		"status":           status,
 		"error_code":       code,
@@ -969,9 +962,8 @@ func wireGuardSupported() bool {
 	return false
 }
 
-// errWireGuardInstall marks a failed "install" command. Start logs that
-// as "WireGuard installation failed" and returns
-// "failed to install WireGuard before starting: %w".
+// errWireGuardInstall marks a failed "install" command. Start logs "WireGuard
+// installation failed" and returns "failed to install WireGuard before starting: %w".
 var errWireGuardInstall = errors.New("wireguard install")
 
 // runWireGuardScript: "on" = install then start; "off" = stop.
@@ -1068,9 +1060,8 @@ func (s *state) listRequests(w http.ResponseWriter, r *http.Request) {
 	svc.mu.Lock()
 	guard := svc.capture
 	svc.mu.Unlock()
-	// RequestDebugListHandler writes a map with two keys: the 6-byte
-	// word "status" set to "ok", and the 5-byte word "guard" set from
-	// the capture flag.
+	// RequestDebugListHandler writes only "status" ("ok") and "guard" (the capture
+	// flag).
 	writeJSON(w, map[string]any{"status": "ok", "guard": guard})
 }
 
@@ -1087,8 +1078,7 @@ func (s *state) captureRequests(w http.ResponseWriter, r *http.Request) {
 	svc.capture = *body.Enabled
 	enabled := svc.capture
 	svc.mu.Unlock()
-	// The success writer at 0x6d2478 stores status "ok", error_code 0,
-	// and capture_enabled. It does not store msg.
+	// Success (0x6d2478): status "ok", error_code 0, capture_enabled, no msg.
 	writeJSON(w, map[string]any{
 		"status":          "ok",
 		"error_code":      0,
@@ -1097,9 +1087,8 @@ func (s *state) captureRequests(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *state) clearRequests(w http.ResponseWriter, r *http.Request) {
-	// The clear handler at 0x6d24f0 writes status "ok", error_code 0,
-	// and the 7-byte msg "cleared". The route table registers it as
-	// DELETE /debug/requests. The writer does not store the capture flag.
+	// Clear (0x6d24f0), registered as DELETE /debug/requests: status "ok", error_code
+	// 0, msg "cleared", no capture flag.
 	writeJSON(w, map[string]any{"status": "ok", "error_code": 0, "msg": "cleared"})
 }
 
@@ -1142,9 +1131,8 @@ func (s *state) debugUnlock(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"status": "error", "error_code": 40101, "msg": "unlock denied"})
 		return
 	}
-	// The success writer at 0x6d2170 stores status "ok", error_code 0,
-	// debug_token, and expires_at. It leaves msg empty. "Debug unlock
-	// granted" is the log line at 0x6a2040.
+	// Success (0x6d2170): status "ok", error_code 0, debug_token, expires_at, empty
+	// msg. "Debug unlock granted" is the log line (0x6a2040).
 	writeJSON(w, map[string]any{
 		"status": "ok", "error_code": 0,
 		"debug_token": token, "expires_at": expires, "msg": "",
@@ -1395,8 +1383,7 @@ func (s *state) usbStorageStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, usbStorageBody(blocked, ""))
 }
 
-// usbStorageBody is the box reply: ok, blocked, and error. An empty
-// error is omitted.
+// usbStorageBody is the box reply: ok, blocked, and error, omitted when empty.
 func usbStorageBody(blocked bool, errText string) map[string]any {
 	body := map[string]any{"ok": true, "blocked": blocked}
 	if errText != "" {
