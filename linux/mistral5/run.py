@@ -57,11 +57,16 @@ VERIFY_WIDTH = 8
 QKV_WIDTH = 24 * 128 + 24 * 3 * 128 + 24 * 3 * 64  # 16896
 
 SEGMENTS = [
-    ("seg_0", list(range(0, 12)), False),
-    ("seg_1", list(range(12, 22)), False),
-    ("seg_2", list(range(22, 32)), False),
+    ("seg_0a", list(range(0, 7)), False),
+    ("seg_0b", list(range(7, 12)), False),
+    ("seg_1a", list(range(12, 17)), False),
+    ("seg_1b", list(range(17, 22)), False),
+    ("seg_2a", list(range(22, 27)), False),
+    ("seg_2b", list(range(27, 32)), False),
     ("seg_3", list(range(32, 36)), True),
 ]
+SEG_NAMES = [s[0] for s in SEGMENTS]
+TAP_OWNER = {0: "seg_0a", 10: "seg_0b", 19: "seg_1b", 29: "seg_2b"}
 CPU_MOE_BLOCKS = (36, 37)
 
 
@@ -457,10 +462,11 @@ class Mistral5NanoRuntime:
 
     def _wire_zero_copy_links(self, seq: int):
         s = f"t{seq}"
-        # seg_0 -> seg_1 -> seg_2 -> seg_3 -> b36_body -> b36_fin_b37_route -> b37_body -> tail_head
-        self.seg_groups["seg_1"][f"seg_1_{s}"].set_dev("streams", self.seg_groups["seg_0"][f"seg_0_{s}"].get_dev_out("streams"))
-        self.seg_groups["seg_2"][f"seg_2_{s}"].set_dev("streams", self.seg_groups["seg_1"][f"seg_1_{s}"].get_dev_out("streams"))
-        self.seg_groups["seg_3"][f"seg_3_{s}"].set_dev("streams", self.seg_groups["seg_2"][f"seg_2_{s}"].get_dev_out("streams"))
+        # seg_0a -> seg_0b -> seg_1a -> seg_1b -> seg_2a -> seg_2b -> seg_3 -> b36_body -> ... -> tail_head
+        for prev_seg, next_seg in zip(SEG_NAMES[:-1], SEG_NAMES[1:], strict=True):
+            self.seg_groups[next_seg][f"{next_seg}_{s}"].set_dev(
+                "streams", self.seg_groups[prev_seg][f"{prev_seg}_{s}"].get_dev_out("streams")
+            )
         self.tail[f"b36_body_{s}"].set_dev("streams", self.seg_groups["seg_3"][f"seg_3_{s}"].get_dev_out("streams"))
         self.tail[f"b36_fin_b37_route_{s}"].set_dev("streams", self.tail[f"b36_body_{s}"].get_dev_out("streams"))
         self.tail[f"b36_fin_b37_route_{s}"].set_dev("shared", self.tail[f"b36_body_{s}"].get_dev_out("shared"))
@@ -594,14 +600,14 @@ class Mistral5NanoRuntime:
         self._cur_arr[0] = 1
         streams_in = self._embed_streams_np([token_id])
 
-        # 1. Run seg_0 -> seg_1 -> seg_2 -> seg_3 (streams chained 100% ON-DEVICE!)
-        g0 = self.seg_groups["seg_0"]["seg_0_t1"]
+        # 1. Run seg_0a -> ... -> seg_3 (streams chained 100% ON-DEVICE!)
+        g0 = self.seg_groups[SEG_NAMES[0]][f"{SEG_NAMES[0]}_t1"]
         g0.set_np("streams", streams_in)
         g0.set_np("valid", self._val_arr)
         g0.set_np("current", self._cur_arr)
         g0.run_sync()
 
-        for seg_name in ("seg_1", "seg_2", "seg_3"):
+        for seg_name in SEG_NAMES[1:]:
             gs = self.seg_groups[seg_name][f"{seg_name}_t1"]
             gs.set_np("valid", self._val_arr)
             gs.set_np("current", self._cur_arr)
@@ -642,7 +648,7 @@ class Mistral5NanoRuntime:
 
         # Keep Host RAM 1M-ctx DSACache synced only when max_ctx > 2048
         if self.track_long_ctx:
-            for seg_name in ("seg_0", "seg_1", "seg_2", "seg_3"):
+            for seg_name in SEG_NAMES:
                 gs = self.seg_groups[seg_name][f"{seg_name}_t1"]
                 for bi in self.seg_dsa_ids[seg_name]:
                     self.dsa_caches[bi].append_packed(torch.from_numpy(gs.get_np(f"kv{bi}")[0]))
@@ -652,13 +658,11 @@ class Mistral5NanoRuntime:
         hidden = th.get_np("hidden") if self.use_mtp else None
         feat = None
         if need_taps and self.use_dflash2:
-            taps = np.concatenate([
-                g0.get_np("tap_0"),
-                g0.get_np("tap_10"),
-                self.seg_groups["seg_1"]["seg_1_t1"].get_np("tap_19"),
-                self.seg_groups["seg_2"]["seg_2_t1"].get_np("tap_29"),
-                th.get_np("tap_39"),
-            ], axis=-1)
+            taps = np.concatenate(
+                [self.seg_groups[TAP_OWNER[t]][f"{TAP_OWNER[t]}_t1"].get_np(f"tap_{t}") for t in (0, 10, 19, 29)]
+                + [th.get_np("tap_39")],
+                axis=-1,
+            )
             fc = self.dflash_fc["dflash2_fc_t1"]
             fc.set_np("taps", np.ascontiguousarray(taps))
             fc.run_sync()
@@ -782,13 +786,13 @@ class Mistral5NanoRuntime:
         self._val_arr[0] = self.pos
         self._cur_arr[0] = valid_n
 
-        g0 = self.seg_groups["seg_0"][f"seg_0_t{VERIFY_WIDTH}"]
+        g0 = self.seg_groups[SEG_NAMES[0]][f"{SEG_NAMES[0]}_t{VERIFY_WIDTH}"]
         g0.set_np("streams", streams_in)
         g0.set_np("valid", self._val_arr)
         g0.set_np("current", self._cur_arr)
         g0.run_sync()
 
-        for seg_name in ("seg_1", "seg_2", "seg_3"):
+        for seg_name in SEG_NAMES[1:]:
             gs = self.seg_groups[seg_name][f"{seg_name}_t{VERIFY_WIDTH}"]
             gs.set_np("valid", self._val_arr)
             gs.set_np("current", self._cur_arr)
@@ -823,13 +827,11 @@ class Mistral5NanoRuntime:
         hidden = th.get_np("hidden") if self.use_mtp else None
         feat = None
         if need_taps and self.use_dflash2:
-            taps = np.concatenate([
-                g0.get_np("tap_0"),
-                g0.get_np("tap_10"),
-                self.seg_groups["seg_1"][f"seg_1_t{VERIFY_WIDTH}"].get_np("tap_19"),
-                self.seg_groups["seg_2"][f"seg_2_t{VERIFY_WIDTH}"].get_np("tap_29"),
-                th.get_np("tap_39"),
-            ], axis=-1)
+            taps = np.concatenate(
+                [self.seg_groups[TAP_OWNER[t]][f"{TAP_OWNER[t]}_t{VERIFY_WIDTH}"].get_np(f"tap_{t}") for t in (0, 10, 19, 29)]
+                + [th.get_np("tap_39")],
+                axis=-1,
+            )
             fc = self.dflash_fc[f"dflash2_fc_t{VERIFY_WIDTH}"]
             fc.set_np("taps", np.ascontiguousarray(taps))
             fc.run_sync()
@@ -839,7 +841,7 @@ class Mistral5NanoRuntime:
     def _commit_t8(self, accepted: int):
         self._commit_t8_state(accepted)
         if self.track_long_ctx:
-            for seg_name in ("seg_0", "seg_1", "seg_2", "seg_3"):
+            for seg_name in SEG_NAMES:
                 g8 = self.seg_groups[seg_name][f"{seg_name}_t{VERIFY_WIDTH}"]
                 for bi in self.seg_dsa_ids[seg_name]:
                     self.dsa_caches[bi].append_packed(torch.from_numpy(g8.get_np(f"kv{bi}")[0, :accepted]))

@@ -119,12 +119,15 @@ DECAY_BETA_WIDTH = GDP_HEADS + GDP_HEADS * GDP_HOUSEHOLDER  # 96
 DSA_QKV_WIDTH = (N_HEADS + 2) * HEAD_DIM             # 4608
 DSA_KV_KIDX_WIDTH = 2 * HEAD_DIM + DSA_IDX_DIM       # 640
 
-# Segment boundaries across blocks 0..35 (26 resident MoE layers, <= 8 MoE per WeightPackage)
+# Segment boundaries across blocks 0..35 (26 resident MoE layers, 1 DSA & 3-4 MoE per WeightPackage)
 SEGMENTS: list[tuple[str, list[int], bool]] = [
-    ("seg_0", list(range(0, 12)), False),   # 7 MoE (b03,04,05,07,08,09,10), DSA b03,b07, taps 0,10
-    ("seg_1", list(range(12, 22)), False),  # 8 MoE (b12..15,17..20), DSA b12,b17, tap 19
-    ("seg_2", list(range(22, 32)), False),  # 8 MoE (b22..25,27..30), DSA b22,b27, tap 29
-    ("seg_3", list(range(32, 36)), True),   # 3 MoE (b32,33,34), DSA b32, + b36 router stub
+    ("seg_0a", list(range(0, 7)), False),    # 3 MoE (b03..05), DSA b03, tap 0
+    ("seg_0b", list(range(7, 12)), False),   # 4 MoE (b07..10), DSA b07, tap 10
+    ("seg_1a", list(range(12, 17)), False),  # 4 MoE (b12..15), DSA b12
+    ("seg_1b", list(range(17, 22)), False),  # 4 MoE (b17..20), DSA b17, tap 19
+    ("seg_2a", list(range(22, 27)), False),  # 4 MoE (b22..25), DSA b22
+    ("seg_2b", list(range(27, 32)), False),  # 4 MoE (b27..30), DSA b27, tap 29
+    ("seg_3", list(range(32, 36)), True),    # 3 MoE (b32..34), DSA b32, + b36 router stub
 ]
 CPU_MOE_BLOCKS = (36, 37)
 
