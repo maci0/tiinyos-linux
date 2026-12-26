@@ -39,7 +39,7 @@ Separate upstreams let pages fail independently on one device connection.
 
 ### Which service triggers the update message
 
-“Service” has two meanings here. The connection screen checks the **PC Service on the computer**. A native catalog entry can require a minimum **service version on the selected Tiiny device**.
+"Service" has two meanings here. The connection screen checks the **PC Service on the computer**. A native catalog entry can require a minimum **service version on the selected Tiiny device**.
 
 The macOS selection method (main bundle line 26506) concurrently reads
 `GET /version` and `GET /status` (each a JSON object ≤65,536 bytes), then
@@ -121,7 +121,7 @@ Microphone recording calls `getUserMedia`. System-audio recording calls `getDisp
 On Linux, opening Meeting 1.1.2 from the Agent Store passed the connected
 device to the editor. Loading Whisper-large-v3-turbo made it appear in the ASR
 selector; a 14 s synthetic mic recording produced three timestamped segments
-(including “We will meet at the station on Tuesday morning” plus extra words),
+(including "We will meet at the station on Tuesday morning" plus extra words),
 retained in SQLite after Stop (ASR model only).
 
 In a separate Linux profile, Meeting opened a synthetic transcript (one
@@ -216,7 +216,7 @@ The service tracks discovery, device selection and HTTP route health separately.
 
 * **Address failure.** In the macOS transport, `RoundTrip` calls `unsentDialFailure` at `0x10069c4f8` before recording a failure for a device ID and address. The delay starts at five seconds and doubles to a ceiling of one minute. To check the units, the original arithmetic instructions at `0x100695e8c` through `0x100695ed0` were extracted from the Mach-O and executed in an arm64 harness under QEMU. Prior failure counts 0 through 5 yielded **5, 10, 20, 40, 60 and 60 seconds**. These are deadlines used during route selection. They do not make every request sleep.
 * **Recovery.** `backingOff` at `0x100696320` compares the current time with that address's deadline. A successful HTTP round trip calls `succeed` at `0x10069c38c`, clears the failure entry and records the working address for that device. Receiving an HTTP 502 is a completed HTTP exchange. It does not trigger the unsent-dial retry path.
-* **USB preference.** The binary also stores a short-lived preference for a verified USB target. The update path checks for HTTP 101 or 200–299, adds five seconds to the current time and atomically updates the preference. `applyUSBPreference` at `0x10069daf0` checks the device identity and expiry before applying it. This five-second preference and the address-failure backoff are separate.
+* **USB preference.** The binary also stores a short-lived preference for a verified USB target. The update path checks for HTTP 101 or 200 to 299, adds five seconds to the current time and atomically updates the preference. `applyUSBPreference` at `0x10069daf0` checks the device identity and expiry before applying it. This five-second preference and the address-failure backoff are separate.
 * **Linux implementation.** The Linux transport keeps a connection pool and per-address failure deadlines for the selected device. During backoff it checks the alternate’s identity through `/device.json` before forwarding. The loopback tests exercise the failure deadlines, the five-second USB preference, and an interrupted upload. When the primary returns HTTP 502, it receives the request once.
 
 The arm64 test exercised timing and the Linux loopback tests exercised delivery. Both preserved the physical device’s network configuration.

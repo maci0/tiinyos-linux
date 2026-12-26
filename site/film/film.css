@@ -52,3 +52,6 @@ dd { margin: 0; }
 .banner #title { left: 72px; top: 144px; font-size: 104px; }
 .banner #logo { left: 74px; top: 66px; height: 48px; }
 .banner #unofficial { left: 74px; top: 514px; font-size: 22px; color: var(--ink); }
+
+/* The scene alone, for the pictures behind the page. */
+.poster > :not(#scene) { display: none; }

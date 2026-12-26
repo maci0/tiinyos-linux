@@ -6,11 +6,41 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 )
 
+var reservedExportFlags = []string{
+	"--model-type", "--model-dir", "--project-root",
+	"--work-dir", "--output-dir", "--output-name", "--ui",
+}
+
+func validateExportArgs(kind string, extra []string) ([]string, error) {
+	if len(extra) > 0 && extra[0] == "--" {
+		extra = extra[1:]
+	}
+	if len(extra) == 0 {
+		return nil, nil
+	}
+	if kind == "qwen4_35b_a3b" {
+		return nil, fmt.Errorf("qwen4_35b_a3b does not accept extra tiiny-export flags")
+	}
+	for _, arg := range extra {
+		for _, flag := range reservedExportFlags {
+			if arg == flag || strings.HasPrefix(arg, flag+"=") {
+				return nil, fmt.Errorf("flag %q is managed by tiinyos models export", flag)
+			}
+		}
+	}
+	return extra, nil
+}
+
 // Compile outside the device importer. Only publish complete runtime packages.
-func exportModel(kind, source, output string) error {
-	source, err := filepath.Abs(source)
+func exportModel(kind, source, output string, extra ...string) error {
+	extra, err := validateExportArgs(kind, extra)
+	if err != nil {
+		return err
+	}
+	source, err = filepath.Abs(source)
 	if err != nil {
 		return err
 	}
@@ -31,7 +61,9 @@ func exportModel(kind, source, output string) error {
 		return err
 	}
 	defer os.RemoveAll(stage)
-	cmd := exec.Command("tiiny-export", "--model-type", kind, "--model-dir", source, "--project-root", stage, "--output-name", "package", "--max-concurrent", "2", "--ui", "plain")
+	args := []string{"--model-type", kind, "--model-dir", source, "--project-root", stage, "--output-name", "package", "--max-concurrent", "2", "--ui", "plain"}
+	args = append(args, extra...)
+	cmd := exec.Command("tiiny-export", args...)
 	pkg := filepath.Join(stage, "output", "package")
 	if kind == "qwen4_35b_a3b" {
 		for _, file := range []string{"prepare.py", "export.py", "run.py"} {

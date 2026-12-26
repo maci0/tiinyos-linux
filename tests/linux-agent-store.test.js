@@ -362,7 +362,7 @@ test("Cline requires the desktop and CLI executables and uninstall keeps an exte
 
 test("the Store repairs missing platform types in an older display cache", () => {
   const {mergeLinuxAgents} = require("../linux/agent-store");
-  const platform = {name:"linux-x86-64", version:getReleases().find(r=>r.id==="pi").version, kind:"cli", downloadBytes:42576785};
+  const platform = {name:"linux-x86-64", version:getReleases().find(r=>r.id==="pi").version, kind:"cli", downloadBytes:59087655};
   const app = {id:"pi",platforms:[platform]};
   const release = getReleases([app]).find(r => r.id === "pi");
   for (const [cached, expected] of [[{...platform,kind:undefined}, "cli"], [{...platform,kind:"desktop"},"desktop"],
@@ -373,8 +373,8 @@ test("the Store repairs missing platform types in an older display cache", () =>
 });
 
 for (const [name, oldVersion, currentVersion, relativeEntry] of [
-  ["pi", "v0.84.4", "v1.1.0", "package/pi"],
-  ["oh-my-pi", "19.4.5", "19.8.10", "oh-my-pi"],
+  ["pi", "v0.84.4", "v1.12.0", "package/pi"],
+  ["oh-my-pi", "19.4.5", "19.8.14", "oh-my-pi"],
 ]) test(`a previous ${name} install stays usable through upgrade and uninstall`, t => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(),"tiiny-agent-upgrade-"));
   t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
@@ -428,7 +428,7 @@ test("Pi follows its committed self-update and keeps management commands separat
   const run = (...args)=>invoke("run","pi",...args);
   const identity = () => invoke("inventory","--details").stdout.trimEnd().split("\t")[2];
   const original = identity();
-  assert.match(original,/^1\.1\.0\./);
+  assert.ok(original.startsWith(version.slice(1) + "."));
   assert.equal(fs.existsSync(path.join(pkg,".pi-managed")),false);
   assert.match(run("--version").stdout,/--provider\nhardware-box\n--model\ndefault/);
   const managed = path.join(pkg,".pi-managed");
@@ -759,7 +759,7 @@ test("Memmy uninstall protects replaced services and resumes after a failed syst
   const root = path.join(home, "memmy");
   const units = path.join(home, "units");
   const bin = path.join(home, ".local/bin");
-  const dir = path.join(data, "tiinyos/linux-agents/memmy/1.3.0");
+  const dir = path.join(data, "tiinyos/linux-agents/memmy/1.3.1");
   for (const folder of [dir, units, bin]) fs.mkdirSync(folder, {recursive:true});
   const env = {...process.env, HOME:home, XDG_DATA_HOME:data, MEMMY_INSTALL_ROOT:root, MEMMY_SYSTEMD_USER_DIR:units, PATH:bin+":"+process.env.PATH};
   const originalData = path.join(home, "My 100% Data");

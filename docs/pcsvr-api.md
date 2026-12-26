@@ -36,7 +36,7 @@ settings for it. The Linux rules follow the Windows binary except where noted.
 
 | Step | Rule |
 | --- | --- |
-| Status | `tailscale status --json`, 1.5 s limit, 2 MiB limit, every 2 s |
+| Status | `tailscale status --json`, 1.5 s limit, 2 MiB limit, every 2 s while a Tiiny is reachable or advertised on Tailscale, otherwise every 10 s |
 | Peers | Same `UserID` as this computer. No tags, sharing or expired key. An address claimed by two nodes is dropped |
 | Probe | `GET http://<100.64.0.0/10 address>:39218/device.json`, 3 s limit, four at a time, bound to the local Tailscale address, no redirects |
 | Offline peers | Probed only when a USB or LAN record advertises the address or the peer answered before |
@@ -46,7 +46,8 @@ settings for it. The Linux rules follow the Windows binary except where noted.
 
 Linux accepts `tailscale` from `/usr/bin`, `/usr/sbin`, `/usr/local/bin`, NixOS's
 system profile and Snap, when root owns the file and no one else can write to it.
-Probe retry delays and the 5 s cap for known devices are Linux choices. The file
+The 10 s idle interval, probe retry delays and the 5 s cap for known devices are
+Linux choices. The file
 bridge rejects Tailscale addresses.
 
 ## TiinyOS 1.1.2
@@ -66,7 +67,7 @@ Linux advertises Presenton, title-model routes, HTTP, SSE, WebSocket, and
 streaming upload in `GET /status` `api_capabilities` (proxy capabilities; each
 device reports its own services). On device selection, desktop 1.1.2 reads
 `/version` and `/status` and checks `device-proxy-v1` and `service-paths-v1`
-(missing either triggers “Update Tiiny PC Service to connect to your device”);
+(missing either triggers "Update Tiiny PC Service to connect to your device");
 Linux advertises both.
 
 The Apple Silicon installer ships service build `1.0.91.20261204`.
@@ -438,7 +439,7 @@ the original values and keeps later user edits, including other model choices in
 the same preference.
 
 `POST /agent-model/grants` (macOS handler `0x100377490`, manager `0x100377cd0`,
-build `1.0.91.20261204`) verified against Windows:
+build `1.0.91.20261204`), checked against the Windows service, works as follows:
 
 - `POST /agent-model/grants`: takes account Bearer token and
   `{agentId, deviceId, local}`; returns HTTP 201 `{apiKey, expiresAt}`
@@ -584,7 +585,7 @@ against active local interface subnets, as the macOS `HostIPv4OnLink` function
 does at `0x1007371a0`. A matching subnet alone does not establish a TCP
 connection. An advertised VPN address becomes reachable only after
 [Tailscale discovery](#tailscale-discovery) verifies it. The list excludes
-link-local addresses from this list. Linux ignores the older object-shaped
+link-local addresses. Linux ignores the older object-shaped
 `preferred_endpoints` field and uses the rest of the discovery record. On firmware
 0.1.61 the shipped desktop chose the USB IPv4 address for a physical USB
 selection. The box also advertised Wi-Fi IPv4 on the PC's subnet. A direct check
@@ -768,7 +769,7 @@ The catalog declares no Linux artifact. Both public package origins returned
 HTTP 403 during the initial inspection. A later read retrieved both
 application archives and the native integrations and verified their catalog
 checksums. The compiled app code is shared and both installers supply a
-platform-specific SQLite binding. See the [Meeting package analysis](macos-1.1.2-analysis.md#what-tiinymeeting-would-need-on-linux). [Publisher catalog](https://webagent.tiinycdn.com/apps/metadata)
+platform-specific SQLite binding. See the [Meeting package analysis](macos-1.1.2-analysis.md#tiinymeeting-package-requirements). [Publisher catalog](https://webagent.tiinycdn.com/apps/metadata)
 
 For TiinyMusic (previously TiinySound), the Store sends `{"app_id":"tiinymusic"}` to
 `POST /api/services/download/stream`. An HTTP 502 with
@@ -906,8 +907,8 @@ If an initial Get returns HTTP 504 before sending progress, the Linux desktop
 checks the existing download. This covers HTML gateway timeouts from the box and
 JSON timeouts from the PC proxy. The status and installed inventory reads start
 together. A confirmed installation ends the outstanding status read. While
-confirmation is pending, the Store and Downloads panel show “Checking download on
-device…” and hold the Get action. Two idle observations with empty inventory
+confirmation is pending, the Store and Downloads panel show "Checking download on
+device…" and hold the Get action. Two idle observations with empty inventory
 re-enable Get. The client never resubmits the download automatically.
 
 A transient failure refreshing an open Store keeps the visible catalog for

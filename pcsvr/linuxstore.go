@@ -43,24 +43,24 @@ type linuxArtifact struct {
 
 var linuxArtifacts = []linuxArtifact{
 	{
-		appID: "opencode", bundleVersion: "v1.18.35", version: "v1.18.35", filename: "opencode-linux-x64.tar.gz",
-		url:    "https://github.com/anomalyco/opencode/releases/download/v1.18.35/opencode-linux-x64.tar.gz",
-		sha256: "c8f888b451f5494a18f858fffb0e0b68f4e4baa9c241761c5f206884f0fa640d", size: 60669097,
+		appID: "opencode", bundleVersion: "v1.18.35", version: "v2.6.7", filename: "opencode-linux-x64.tar.gz",
+		url:    "https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz",
+		sha256: "528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217", size: 129773307,
 	},
 	{
-		appID: "pi", bundleVersion: "v1.1.0", version: "v1.1.0", filename: "pi-linux-x64.tar.gz",
-		url:    "https://github.com/earendil-works/pi/releases/download/v1.1.0/pi-linux-x64.tar.gz",
-		sha256: "3faa94666cd3849d37af320ff749407d0271b07a9b94f420c87e30866e10e289", size: 42576785,
+		appID: "pi", bundleVersion: "v1.1.0", version: "v1.12.0", filename: "pi-linux-x64.tar.gz",
+		url:    "https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-linux-x64.tar.gz",
+		sha256: "993e539ef8b49a0b90e6ea2bf343521af1f340917e4bbeef66c30b71711a0966", size: 59087655,
 	},
 	{
-		appID: "goose", bundleVersion: "v1.54.0", version: "v1.54.0", filename: "goose_1.54.0_amd64.deb",
-		url:    "https://github.com/aaif-goose/goose/releases/download/v1.54.0/goose_1.54.0_amd64.deb",
-		sha256: "3ae99baeb83b5544571e4a443952a81a11b27de97964ad5c4dce10334cf83f0a", size: 167300616,
+		appID: "goose", bundleVersion: "v1.54.0", version: "v1.64.0", filename: "goose_1.64.0_amd64.deb",
+		url:    "https://github.com/aaif-goose/goose/releases/download/v1.64.0/goose_1.64.0_amd64.deb",
+		sha256: "86285501db3f937097ed4b2342b6d40ac325ec9701e6ddbd702e6998bf998254", size: 140650656,
 	},
 	{
-		appID: "cline", bundleVersion: "v0.0.48", version: "v0.0.48", filename: "Cline_0.0.48_amd64.deb",
-		url:    "https://github.com/cline/cline/releases/download/desktop-v0.0.48/Cline_0.0.48_amd64.deb",
-		sha256: "72cb599004b4cbba2643b0a0344ddde3fe8d8569b1f59de6f3d559561b42a520", size: 170534396,
+		appID: "cline", bundleVersion: "v0.0.48", version: "v0.0.52", filename: "Cline_0.0.52_amd64.deb",
+		url:    "https://github.com/cline/cline/releases/download/desktop-v0.0.52/Cline_0.0.52_amd64.deb",
+		sha256: "34205134c4afadd080b2d76857f8360860ae5d505e87ec86b205c560b813d38d", size: 192839904,
 	},
 	// The Meeting launcher pairs the shared Electron app with its Linux runtime.
 	{appID: "tiiny-meeting", bundleVersion: "1.1.4", version: "1.1.4", filename: "TiinyMeeting-1.1.4-mac-arm64.zip",

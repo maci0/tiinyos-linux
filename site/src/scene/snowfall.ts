@@ -43,7 +43,7 @@ void main() {
   vAlpha *= mix(0.45, 1.0, exp(-g * 0.45));
   vColor = mix(vec3(0.26, 0.42, 0.50), vec3(0.05, 0.095, 0.12), uNight);
   vColor += uBar * (WARM * (0.95 / (1.0 + g * g * 3.5)) + CORE * 0.9 * exp(-g * 3.5));
-  vColor += ledLight(world, vec3(0.0, 0.0, -1.0)) * 0.9;
+  vColor += ledLight(world) * 0.9;
 }
 `;
 

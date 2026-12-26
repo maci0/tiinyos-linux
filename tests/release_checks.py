@@ -56,7 +56,7 @@ def cli(home: Path, schema: Path):
     assert json.loads(run("doctor", "--json", code=3))["items"]
     assert run("agents", "list") == subprocess.check_output(["sh", "linux/agents.sh", "list"])
     run("--json", "agents", "install", code=2)
-    run("update", "--json", code=2)
+    run("update", "now", "--json", code=2)
     assert not list(home.iterdir())
     assert json.loads(run("doctor", "--fix", "--json", code=3))["items"]
     profile = home / ".local/share/tiinyos"

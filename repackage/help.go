@@ -36,7 +36,7 @@ var helpGroups = []struct {
 		{"support", "Print a JSON report to share"},
 	}},
 	{"Versions", [][2]string{
-		{"update", "Compare with the newest releases"},
+		{"update", "Install the newest launcher"},
 		{"pin", "Stay on an installed desktop version"},
 		{"rollback", "Pin the nearest older desktop"},
 		{"unpin", "Allow automatic desktop updates again"},
@@ -50,12 +50,13 @@ var helpGroups = []struct {
 }
 
 // The overview shows the first of these.
-const overviewExamples = 9
+const overviewExamples = 10
 
 var helpExamples = []struct{ topic, command, note string }{
 	{"desktop", "tiinyos", "Open the desktop"},
 	{"status", "tiinyos status", "See if the box is connected"},
 	{"doctor", "tiinyos doctor --fix", "Repair files, then check"},
+	{"update", "tiinyos update", "Install the newest launcher"},
 	{"update", "tiinyos update --check", "Compare both release channels"},
 	{"agents install", "tiinyos agents install gauntlet --dry-run", "Preview an installation"},
 	{"agents install", "tiinyos agents install gauntlet", "Install an agent"},
@@ -68,6 +69,7 @@ var helpExamples = []struct{ topic, command, note string }{
 	{"pin", "tiinyos pin 1.1.5", "Stay on version 1.1.5"},
 	{"models convert", "tiinyos models convert OWNER/REPO --check", "Compare without importing"},
 	{"models export", "tiinyos models export qwen4_35b_a3b checkpoint package", "Hybrid text generation"},
+	{"models export", "tiinyos models export muse_glimmer_1_5_30b checkpoint package --context-length 128K", "Pass extra flags to tiiny-export"},
 	{"completion", "source <(tiinyos completion bash)", "Load completions in this shell"},
 }
 
@@ -80,7 +82,7 @@ var argHelp = map[string]string{
 	"models export OUTPUT":      "New directory for the compiled package.",
 	"models convert OWNER/REPO": "Repository on Hugging Face.",
 	"pin VERSION":               "An installed desktop version, such as 1.1.5.",
-	"update --check":            "Required. Nothing is installed.",
+	"update --check":            "Compare both release channels. Nothing is installed.",
 }
 
 func (c command) syntax(optional bool) string {

@@ -43,6 +43,77 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-26 (upstream audit, agent pins, catalog refresh and export flags)
+
+- **Owner and reason.** Checked Tiiny's official channels, CDN, Agent Store,
+  Model Store and `Tiiny-AI/tiiny-export` for new TiinyOS changes to reverse
+  and fold in.
+- **TiinyOS desktop and box service.** `help.tiiny.ai` continues to publish
+  TiinyOS 1.1.5 and Service 0.1.64 (`tiinyos-1.1.5-windows-amd64.exe`,
+  147,772,792 bytes). `tiinyos-1.1.6-windows-amd64.exe` and
+  `tiinyos-1.1.7-windows-amd64.exe` on `files.tiinycdn.com/update/blobs/` have
+  older Dec 21 timestamps; inspecting `1.1.6`'s `app.asar` confirmed internal
+  `package.json` version `1.1.5` and zero API path differences from `1.1.5`.
+  `tiiny-upgrade-r34.zip` now ships an official `upgrade-tiiny-linux.sh`.
+- **Agent Store and TiinyMeeting.** Refreshed `pcsvr/store-catalog.json` from
+  `webagent.tiinycdn.com/apps/metadata` (34 publisher listings, adding Pocket
+  web apps `wa-edgeever` and `wa-gameanything`, updating `wa-dailymail`,
+  `wa-deepseekharness`, `wa-tiinystudio`, and `tiiny-meeting`'s 1.1.3
+  integration bundle) and synced the 17 new/updated offline preview images in
+  `linux/agent-previews/` while removing 10 unreferenced orphans. Hardened the
+  Linux `tiiny-meeting` companion handoff in `linux/main.js` and
+  `linux/agent-store.js` with directory symlink checks, `fsync` before atomic
+  rename, and `tiinyOsVersion` format validation.
+- **Agent pins.** Updated 11 upstream Linux agent pins across `linux/agents.sh`,
+  `linux/agent-details.json`, `pcsvr/linuxstore.go` (preserving Tiiny's macOS
+  `bundleVersion` matches), `README.md`, and `site/index.html`: `opencode`
+  v2.6.7, `pi` v1.12.0, `goose` v1.64.0, `cline` v0.0.52, `oh-my-pi` 19.8.14,
+  `gauntlet` 1.71.0, `microagent` 0.71.0, `tradingagents` 1.0.4, `genoffice`
+  0.15.893, `coopanion` 0.2.31, and `memmy` 1.3.1.
+- **Model export.** Updated `tiinyos models export TYPE CHECKPOINT OUTPUT
+  [ARGS...]` in `repackage/export.go` to forward extra `tiiny-export` 0.2.0+
+  flags (such as `--context-length` and `--dflash2` for `muse_glimmer_1_5_30b`)
+  while blocking overrides of wrapper-managed staging flags and rejecting extra
+  flags on `qwen4_35b_a3b`. Checked `Tiiny-AI/tiiny-export` through `cfd57e3`
+  (no Qwen4 profile yet).
+- **Verification.** `go vet` and `go test -count=1 ./...` passed in `fetch`,
+  `pcsvr`, and `repackage`; 16 Python unit tests passed; `site` synced,
+  linted, and built cleanly; `pack/upstream.sh pinned` verified 193 API paths
+  (0 added, 0 removed) and passed the desktop Node test suite with the 1.1.5
+  bundle.
+
+## 2026-12-26 (modeled box, install script, launcher update, text pass)
+
+- **Owner and reason.** The repository owner asked for a website box that looks
+  like the real Tiiny Pocket, an install script for `~/.local/bin`, a launcher
+  that updates itself, and an edit of the documents and website text.
+- **Box.** `site/src/scene/props.ts` models the box in code after photos on
+  tiiny.ai and in Yanko Design's article. The repository includes no photo,
+  render or wordmark from them. The amber light moved from an invented front bar
+  to the power button. `bun film/render.ts posters` draws the website posters;
+  the posters, banner, link preview and tour were rendered again.
+- **Install.** `install.sh` downloads the latest release, checks its SHA-256
+  against `SHA256SUMS` and installs `~/.local/bin/tiinyos`.
+- **Update.** `tiinyos update` and `tiinyos upgrade` replace the launcher after
+  the same checksum check and keep the old file as `tiinyos.previous`. They
+  refuse files under `/usr` except `/usr/local`, and replace an AppImage in place.
+- **Text.** Edited the README, the website, `linux/README.md` and the guides in
+  `docs/`: restored missing subjects, removed bold labels, and changed
+  `./tiinyos` to `tiinyos`. Fixed a dead link and a repeated phrase in
+  `docs/pcsvr-api.md`. Older ledger entries are unchanged.
+- **Verification.** Go vet and tests passed in `fetch`, `pcsvr` and `repackage`,
+  as did 16 Python tests, shellcheck on `install.sh`, and the site's type check,
+  lint and build. `install.sh` installed 0.12.1 from the live release into a
+  scratch home. Chromium screenshots at 1440 and 500 px showed the new box and
+  the install section. In a separate copy, the build was reproducible and the CLI
+  schema, setup screenshot and discovery-disabled idle checks passed.
+- **Failed.** The discovery-enabled idle check read 36 times a second; its limit
+  is 20. Commit 9ba515b reads as often on the same host. That host has Tailscale
+  installed, and the service runs `tailscale status --json` every 2 s. The
+  measured counter includes finished child processes.
+- **Not verified.** `tiinyos update` against a published release, since none
+  contains the command yet. The `install.sh` address works after a push to `main`.
+
 ## 2026-12-25 (new design, website, terminal output)
 
 - **Owner and reason.** The repository owner asked for a redesign of the branding,

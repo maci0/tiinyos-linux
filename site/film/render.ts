@@ -2,6 +2,7 @@
  * Renders the pictures that show the hero scene. Needs Chromium with a GPU, ffmpeg and ImageMagick.
  *
  *   bun film/render.ts preview            site/public/og.jpg
+ *   bun film/render.ts posters            site/img/hero-*.webp
  *   bun film/render.ts banner             docs/img/hero.webp and hero-still.webp
  *   bun film/render.ts film [score.wav]   docs/tiinyos-linux.mp4
  *   bun film/render.ts at 2,6,12 DIR      single frames of the film
@@ -131,6 +132,16 @@ await withPage(async (open, work) => {
     await tab.evaluate("film.layout('preview'); film.still(12, true)");
     await tab.shot(join(work, "og.png"));
     await run("magick", join(work, "og.png"), "-strip", "-quality", "88", join(REPO, "site/public/og.jpg"));
+  } else if (job === "posters") {
+    for (const [name, width, height] of [["", 2400, 1500], ["-portrait", 1080, 2340]] as const) {
+      const tab = await open(width, height);
+      await tab.evaluate("film.layout('poster')");
+      for (const state of ["off", "on"]) {
+        await tab.evaluate(`film.still(20, ${state === "on"})`);
+        await tab.shot(join(work, `${state}.png`));
+        await run("magick", join(work, `${state}.png`), "-strip", "-quality", "80", join(rest[0] ?? join(REPO, "site/img"), `hero-${state}${name}.webp`));
+      }
+    }
   } else if (job === "banner") {
     const rate = 15;
     const from = 3.6;
@@ -159,5 +170,5 @@ await withPage(async (open, work) => {
       await tab.evaluate(`film.frame(${t})`);
       await tab.shot(join(rest[1], `${t}.png`));
     }
-  } else throw new Error("Usage: bun film/render.ts preview | banner | film [score.wav] | at SECONDS,... DIR");
+  } else throw new Error("Usage: bun film/render.ts posters | preview | banner | film [score.wav] | at SECONDS,... DIR");
 });

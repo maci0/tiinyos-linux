@@ -71,10 +71,8 @@
       ],
       "github_url": "",
       "header_pictures": [
-        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/8d8f4a7f43df83216d1aac6b14b555ef09ae27ddd5536f1404b1b0fdef05af14/8d8f4a7f43df83216d1aac6b14b555ef09ae27ddd5536f1404b1b0fdef05af14.png",
-        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/6d4fee77b63976468dc0367fc881d3b56a0fe5fee1cde727938e8063a1ac79b9/6d4fee77b63976468dc0367fc881d3b56a0fe5fee1cde727938e8063a1ac79b9.png",
-        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/35dc360a1ed0fa60912b0bf1d4167b390f872337851fe51939f9cff09597c80d/35dc360a1ed0fa60912b0bf1d4167b390f872337851fe51939f9cff09597c80d.png",
-        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bcecc139994cb486c309a3345e06c9e027b6c0925a6c6c1703385c9e0e7ee634/bcecc139994cb486c309a3345e06c9e027b6c0925a6c6c1703385c9e0e7ee634.png"
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/7a9789b1886836ff6e5e787ece543fa65f0e98a1d911fe3a3d30a01f0ed09074/7a9789b1886836ff6e5e787ece543fa65f0e98a1d911fe3a3d30a01f0ed09074.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/38c75f312f211ffe156c6b0c9509d9196e43d352ed9ceba3a8be011d9c8f56f6/38c75f312f211ffe156c6b0c9509d9196e43d352ed9ceba3a8be011d9c8f56f6.png"
       ],
       "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/b25e66a782bd87ae26755354a3eda68dbe94b42384f8c5e9e5badf5ab0b41c68/tiiny-meeting.png",
       "is_built_in": true,
@@ -97,7 +95,7 @@
           "name": "windows-x86-64",
           "sha256sum": "bee902dcd2dc57c854b0b02bb1651f8f93ca8cfe500bd352e03df41882cce0aa",
           "status": 2,
-          "update_description": "TiinyMeeting now gives you more ways to capture and revisit conversations. Record audio directly in TiinyMeeting with live translation turned off, or upload an audio or video recording you already have.",
+          "update_description": "Recording is now faster and easier with TiinyMeeting. With more ways to add recordings, you can capture audio directly without live translation or upload an existing audio or video file.",
           "update_time": 1797782400
         },
         {
@@ -113,7 +111,7 @@
           "name": "darwin-arm64",
           "sha256sum": "0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879",
           "status": 2,
-          "update_description": "TiinyMeeting now gives you more ways to capture and revisit conversations. Record audio directly in TiinyMeeting with live translation turned off, or upload an audio or video recording you already have.",
+          "update_description": "Recording is now faster and easier with TiinyMeeting. With more ways to add recordings, you can capture audio directly without live translation or upload an existing audio or video file.",
           "update_time": 1797782400
         },
         {
@@ -129,7 +127,7 @@
           "name": "windows-arm",
           "sha256sum": "53501f82837d6d51324121de81b0bbfd5c8e269cc1055c06172e019520b29646",
           "status": 2,
-          "update_description": "TiinyMeeting now gives you more ways to capture and revisit conversations. Record audio directly in TiinyMeeting with live translation turned off, or upload an audio or video recording you already have.",
+          "update_description": "Recording is now faster and easier with TiinyMeeting. With more ways to add recordings, you can capture audio directly without live translation or upload an existing audio or video file.",
           "update_time": 1797782400
         }
       ],
@@ -191,7 +189,7 @@
       "tags": [
         "Automation"
       ],
-      "total_likes": 60
+      "total_likes": 62
     },
     {
       "app_desc": "Work with an AI coding agent directly from your terminal. OpenCode reads your project, explains unfamiliar code, edits files, runs commands, and helps verify the result. Switch between planning and building as your task develops, use models available on Tiiny, and keep complex coding work inside a focused terminal interface.",
@@ -259,7 +257,7 @@
       "tags": [
         "Coding"
       ],
-      "total_likes": 48
+      "total_likes": 52
     },
     {
       "app_desc": "Due to the large app size, first-time installation takes 5–10 minutes after download.\nAn autonomous AI agent by Nous Research. Assign it tasks in plain language: web research,file operations,shell commands,or multi-agent workflows. It builds persistent memory across sessions,creates reusable skills from complex tasks,and improves them through use. Works across Telegram,Discord,WhatsApp,and more.",
@@ -328,7 +326,7 @@
       "tags": [
         "Assistants"
       ],
-      "total_likes": 124
+      "total_likes": 129
     },
     {
       "app_desc": "A self-hosted chat interface for managing and switching between multiple AI models in one place. Upload documents to ground responses in your own files, organize conversations, and extend functionality with community-built tools and plugins.",
@@ -434,7 +432,7 @@
       "tags": [
         "Assistants"
       ],
-      "total_likes": 23
+      "total_likes": 24
     },
     {
       "app_desc": "An open source AI software development platform that lets agents write and modify code, run commands, manage files, debug issues, and complete development tasks using your preferred AI model.",
@@ -487,7 +485,7 @@
       "tags": [
         "Coding"
       ],
-      "total_likes": 14
+      "total_likes": 15
     },
     {
       "app_desc": "OpenClaw is an autonomous AI agent you control through the messaging apps you already use. Send it a task in WhatsApp, Telegram, or Discord, and it executes: browser automation, file operations, shell commands, and scheduled jobs. No separate interface required.",
@@ -616,7 +614,7 @@
       "tags": [
         "Creative"
       ],
-      "total_likes": 3
+      "total_likes": 5
     },
     {
       "app_desc": "Create detailed, character driven conversations with text generation models. SillyTavern lets you configure prompts, personas, character cards, lore, and group chats in one customizable interface. Connect models available on Tiiny, attach documents for retrieval, and extend conversations with image generation, speech, translation, and community extensions.",
@@ -667,7 +665,7 @@
       "tags": [
         "Creative"
       ],
-      "total_likes": 28
+      "total_likes": 30
     },
     {
       "app_desc": "AutoGPT is a platform for building, deploying, and running autonomous AI agents. Describe a goal in plain language, and it breaks the task down into a step-by-step plan built from connected blocks, then builds and runs the agent once you confirm. Agents can also run continuously and respond to external triggers. ",
@@ -774,7 +772,7 @@
       "tags": [
         "Automation"
       ],
-      "total_likes": 24
+      "total_likes": 25
     },
     {
       "app_desc": "Pi is a minimal, extensible terminal coding agent. It reads your project, edits files, and runs commands, while extensions, skills, and themes let you adapt the harness to your workflow, or you can simply ask Pi to customize itself on the fly. It supports 15+ model providers with mid-session switching, plus tree-structured session history you can branch and share.",
@@ -895,7 +893,7 @@
       "tags": [
         "Assistants"
       ],
-      "total_likes": 10
+      "total_likes": 11
     },
     {
       "app_desc": "DeepSeek Harness is an open-source agent framework where every feature, from model providers to tools, is installed as a plugin. Launch it from the terminal to open a local web interface for building, configuring, and running agents, connect external tools through the MCP registry, and extend it with custom plugins.",
@@ -915,10 +913,10 @@
       ],
       "github_url": "https://github.com/deepseek-ai/deepseek-harness",
       "header_pictures": [
-        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/deepseekharness/deepseekharness1.png",
-        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/pictures/deepseekharness/deepseekharness2.png"
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/0f6619a1e0fbf0fa6721be6621221b0c74030479f70daf93d9b37562c4b5d4cf/deepseekharness1.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/d350c6a82377ababec77bcaa9f4aa0f427e2beb216d0d82a098e9f40da247487/deepseekharness2.png"
       ],
-      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/deepseekharness.png",
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/358951a721e79f0d7e75eb4e18edd0222af6bdf9ed214ac6e0e612a76286e683/deepseekharness.png",
       "is_built_in": false,
       "jump_url": "https://www.tiinyverse.com/?source=agent",
       "model_type": [
@@ -927,26 +925,27 @@
       ],
       "platforms": [
         {
-          "app_size": 907583024,
+          "app_size": 1088001989,
           "app_type": "browser",
-          "app_version": "v0.2.2-rc.3-4",
+          "app_version": "0.3.0-rc.1-0.8",
           "auther": "deepseek-ai",
-          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent-author-images/deepseekharness-author.png",
-          "blob": "",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/a200b7e481b8b11715b3dd14667505416a66fef2b92eb06983c2d507c7e10356/deepseekharness-author.png",
+          "blob": "/apps/deepseekharness/download?version=0.3.0-rc.1-0.8",
+          "blob_url": "/apps/deepseekharness/download?version=0.3.0-rc.1-0.8",
           "license": "MIT",
           "name": "web",
-          "sha256sum": "",
+          "sha256sum": "ee3a937b68c052345fa50e90d41f162decb2d97846a0def1a40aabbcdb6c253c",
           "status": 2,
-          "update_description": "Create named subagents that delegate to their own subagents, and review code changes in a separate Git worktree so your main project stays untouched. You can also quote past messages in new prompts and copy entire conversations as Markdown.",
-          "update_time": 1794898842
+          "update_description": "Support for the 'Agent folder' feature in TiinyOS. Use \"/mnt/pc-bridge/pc\" in prompts to access the folder.",
+          "update_time": 1797414689
         }
       ],
       "runtime_platform": "Tiiny Pocket",
-      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_list/deepseekharness_small.png",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/4ee4bf80c128243c89685b00407295ed2323c6e078c44ee2397d30e940c03545/deepseekharness_small.png",
       "tags": [
         "Assistants"
       ],
-      "total_likes": 33
+      "total_likes": 35
     },
     {
       "app_desc": "Cline is an open-source AI coding agent packaged as a standalone desktop app. Point it at a folder and it reads, edits, and runs your code, with checkpoints to rewind any step. Schedule recurring jobs and extend it with skills, plugins, and MCP servers, available for macOS and Windows. Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
@@ -1016,7 +1015,7 @@
       "tags": [
         "Coding"
       ],
-      "total_likes": 11
+      "total_likes": 12
     },
     {
       "app_desc": "TiinyVision is an image and video generation studio. Write a prompt, pick a model, and enhance it in one click before you generate. Edit images by removing backgrounds or objects, upscaling, or filling regions, and turn any image into a video. Search, filter, and download everything from your gallery. ",
@@ -1072,7 +1071,7 @@
       "tags": [
         "Creative"
       ],
-      "total_likes": 12
+      "total_likes": 13
     },
     {
       "app_desc": "TradingAgents is a multi-agent framework for stock market research and trading analysis. It decomposes analysis into specialized roles (fundamentals, sentiment, news, and technical), then aggregates their outputs into a trading decision. It is built for research use, not as financial advice. Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
@@ -1136,7 +1135,7 @@
       "tags": [
         "Data & Finance"
       ],
-      "total_likes": 17
+      "total_likes": 18
     },
     {
       "app_desc": "omp is a terminal coding agent built on Pi, with the IDE wired in. It edits code through language servers so renames update every import, drives debuggers, runs Python and JavaScript in persistent cells, and dispatches parallel subagents. Use it as an interactive TUI, a one-shot command, or through ACP inside your editor, with memory that carries across sessions.  Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
@@ -1292,7 +1291,7 @@
       "tags": [
         "Creative"
       ],
-      "total_likes": 26
+      "total_likes": 29
     },
     {
       "app_desc": "LearnHarness is an AI tutor that adapts lessons to what you know through questions, explanations, and practice. A persistent knowledge graph connects concepts and preserves your progress across sessions. Supported platforms: macOS Apple Silicon (ARM64) and Windows (x64). Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
@@ -1354,7 +1353,7 @@
       "tags": [
         "Learning"
       ],
-      "total_likes": 12
+      "total_likes": 15
     },
     {
       "app_desc": "GenOffice is an open-source AI office suite for Word, Excel, PowerPoint, PDF, Markdown, and HTML files. Its built-in agent edits documents as tracked changes, adds live formulas to sheets, generates slides and web pages from a prompt, and answers questions across your files with citations. Requires TiinyOS v1.0.2 or later and Service v0.1.36 or later.",
@@ -1447,7 +1446,7 @@
       "tags": [
         "Office"
       ],
-      "total_likes": 12
+      "total_likes": 15
     },
     {
       "app_desc": "Open Notebook is a self-hosted research assistant and alternative to Google's NotebookLM. It organizes PDFs, videos, audio, and web pages into notebooks and lets you chat with AI using your content as context. It also generates multi-speaker podcasts from your research materials.",
@@ -1494,7 +1493,7 @@
       "tags": [
         "Knowledge"
       ],
-      "total_likes": 7
+      "total_likes": 8
     },
     {
       "app_desc": "DeerFlow is a long-horizon super agent from ByteDance that researches, codes, and creates. It plans a task, delegates steps to sub-agents, runs code in a sandbox, and keeps memory across sessions, handling jobs that take minutes to hours. Extend it with skills and tools, and receive results through the web interface or messaging apps.",
@@ -1540,7 +1539,7 @@
       "tags": [
         "Knowledge"
       ],
-      "total_likes": 3
+      "total_likes": 4
     },
     {
       "app_desc": "DeepTutor is a personalized AI learning assistant. Ask a question and it solves step by step, generates practice quizzes, runs deep research, and builds guided learning paths with interactive pages. Upload your course materials to a knowledge base, and create tutor bots with their own memory and personality.",
@@ -1588,7 +1587,7 @@
       "tags": [
         "Learning"
       ],
-      "total_likes": 7
+      "total_likes": 10
     },
     {
       "app_desc": "Dossier is a self-hosted job search app that writes tailored resumes and cover letters from your profile. Paste a job posting and it extracts the requirements, shows how your profile matches, and drafts application documents using only facts from your profile. It also searches and scores postings, exports themed PDF resumes, and tracks every application on a board and dashboard.",
@@ -1635,7 +1634,7 @@
       "tags": [
         "Office"
       ],
-      "total_likes": 2
+      "total_likes": 5
     },
     {
       "app_desc": "Tiiny Studio is a community-built media studio that puts every creative model in one place. Generate and edit images, extract text from images and documents, clone voices, transcribe audio, compose music loops and full songs, and turn images into 3D models. A chat assistant with tools ties the workflow together.",
@@ -1664,18 +1663,18 @@
       ],
       "platforms": [
         {
-          "app_size": 39394801,
-          "app_version": "v0.5.1-0.4",
+          "app_size": 39051417,
+          "app_version": "v0.7.4-0.1",
           "auther": "thezolon",
           "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/f348f4a8a598d0eec2eca8372aadddb99d45f7ce049c3f35f42f85daed229920/f348f4a8a598d0eec2eca8372aadddb99d45f7ce049c3f35f42f85daed229920.png",
-          "blob": "/apps/tiinystudio/download?version=v0.5.1-0.4",
-          "blob_url": "/apps/tiinystudio/download?version=v0.5.1-0.4",
+          "blob": "/apps/tiinystudio/download?version=v0.7.4-0.1",
+          "blob_url": "/apps/tiinystudio/download?version=v0.7.4-0.1",
           "license": "Apache-2.0",
           "name": "web",
-          "sha256sum": "59cdef9c17f5caa62a232d8dc9176d6498e733b34510d6ace3b45f54bd51cc70",
+          "sha256sum": "5b59c4dba0ef8cc75e48e326c528981b29ae990f77f650e6d66b5aaca6c17fc7",
           "status": 0,
-          "update_description": "Initial release. Create images, voices, music, and 3D models, extract text, and transcribe audio from one studio, with the models running on your Tiiny.",
-          "update_time": 1796696669
+          "update_description": "This update brings the Tiiny Model Store into the studio: browse, download, update and remove models without opening TiinyOS, with downloads that keep running in the background. It also adds image style presets, song style references, and an optional MCP server so AI agents can create through Tiiny Studio. ",
+          "update_time": 1797843617
         }
       ],
       "runtime_platform": "Tiiny Pocket",
@@ -1683,7 +1682,7 @@
       "tags": [
         "Creative"
       ],
-      "total_likes": 17
+      "total_likes": 20
     },
     {
       "app_desc": "Octop is a self-hosted AI assistant for individuals, families, and small teams. It runs a web dashboard, CLI, IM channels, and cron automation in one process, with multi-user isolation, a knowledge base, connectors, and long-term memory that stay on your own machine.",
@@ -1729,7 +1728,7 @@
       "tags": [
         "Assistants"
       ],
-      "total_likes": 2
+      "total_likes": 4
     },
     {
       "app_desc": "Raven is a self-evolving super-agent and the harness of harnesses. It plans and orchestrates multiple specialized agents for research, coding, design, and unattended workflows, while EverOS memory carries context across sessions and its harness improves itself by proposing, evaluating, and adopting validated changes.",
@@ -1775,7 +1774,7 @@
       "tags": [
         "Assistants"
       ],
-      "total_likes": 2
+      "total_likes": 4
     },
     {
       "app_desc": "Utopia is a self-hosted enterprise world model built by DeepLethe. It turns documents, recordings, and other source material into a bitemporal knowledge graph with built-in ontology and time awareness, combining local full-text and vector search so teams can see what was true, when, and on what evidence.",
@@ -1821,7 +1820,7 @@
       "tags": [
         "Knowledge"
       ],
-      "total_likes": 0
+      "total_likes": 1
     },
     {
       "app_desc": "Daily Mail is your personal AI email assistant: organize your inbox, surface what matters, and draft replies in your voice. Supports Gmail/Outlook one-click sign-in and IMAP/SMTP, full mail actions, undo/schedule/snooze/follow-up, native calendar invites, AI PDF & image summaries, VIP/category/mute guardrails, and the box-local Tiiny model gateway with live model discovery (or any OpenAI-compatible endpoint).",
@@ -1849,26 +1848,115 @@
         {
           "app_size": 111339843,
           "app_type": "browser",
-          "app_version": "1.0.0-0.44",
+          "app_version": "1.0.1",
           "auther": "Jeremy",
           "auther_avator": "https://avatars.githubusercontent.com/u/76689794?v=4",
-          "blob": "/apps/dailymail/download?version=1.0.0-0.44",
-          "blob_url": "/apps/dailymail/download?version=1.0.0-0.44",
+          "blob": "/apps/dailymail/download?version=1.0.1",
+          "blob_url": "/apps/dailymail/download?version=1.0.1",
           "create_time": 1797264000,
           "license": "Apache 2.0",
           "name": "web",
           "sha256sum": "50ba09706392b729710525f77aea5386fb6ed4e9ec4a85f6e425d6b576c07781",
           "status": 1,
-          "update_description": "",
-          "update_time": 1797928947
+          "update_description": "1. Personalized AI Replies: AI remembers contacts, writing preferences, and key facts, and matches the email’s language across eight languages.\n2. Improved Email & Contact Management: Added per-account signatures, rich text editing, quoted replies, and a contact sidebar with conversation history, attachments, and follow-ups.\n3. Easier Setup & Cross-Device Sync: Connect Outlook without manual configuration. Gmail replies and archiving now automatically update tasks in Daily Mail.",
+          "update_time": 1798008834
         }
       ],
       "runtime_platform": "Tiiny Pocket",
-      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/83358b5b323c9ba35499ed731f814dde4daec1cfde79edd63cd10ab28737a85c/wa-dailymail.png",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/2cb6a0f8c1d8c7fc7d3f2038b07a9f9ebf4046ecfdd5e82279eda6528c33b5cb/2cb6a0f8c1d8c7fc7d3f2038b07a9f9ebf4046ecfdd5e82279eda6528c33b5cb.png",
       "tags": [
         "Automation"
       ],
-      "total_likes": 6
+      "total_likes": 8
+    },
+    {
+      "app_desc": "EdgeEver is an open-source, AI-native notes and knowledge base workspace. Keep your notes in a fast three-pane layout with rich notes, whiteboards, mind maps, tables, web clipping, external connectors, and native MCP/ACP agent integration, with sync across devices. Run it self-hosted on your Tiiny, with chat and speech transcription powered by the local Tiiny models.",
+      "app_id": "wa-edgeever",
+      "app_name": "EdgeEver",
+      "built_in_sort_by_id": 33,
+      "categories": [],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "github_url": "https://github.com/tianma-if/edgeever",
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/e35f8929eb854dad70361f0595bcb8b970d458414634725c8fc6b40f43caadd9/e35f8929eb854dad70361f0595bcb8b970d458414634725c8fc6b40f43caadd9.png",
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/445113293d95bb328f3a8f7c8bfe201e6b1c6e6cd3e97d609e9c3762cf4559eb/445113293d95bb328f3a8f7c8bfe201e6b1c6e6cd3e97d609e9c3762cf4559eb.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/815cc2d53121b0f85efffb1ba0932de79167e231375e2010954f747c3b8818f2/815cc2d53121b0f85efffb1ba0932de79167e231375e2010954f747c3b8818f2.png",
+      "is_built_in": false,
+      "jump_url": "https://www.tiinyverse.com/?source=agent",
+      "model_type": [
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 70507499,
+          "app_version": "v2.55.0-0.6",
+          "auther": "tianma-if",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/f94f9a23f6de5a1688395bfd9ac576f24b25c1f159a959fab1a167fc301b29af/wa-edgeever.png",
+          "blob": "/apps/edgeever/download?version=v2.55.0-0.6",
+          "blob_url": "/apps/edgeever/download?version=v2.55.0-0.6",
+          "create_time": 1797943372,
+          "license": "AGPL-3.0",
+          "name": "web",
+          "sha256sum": "01e0900372acc4e607b82db864e81c61bffbaa79a1dd139e4bf526484ae375dc",
+          "status": 2,
+          "update_description": "Capture and organize notes, whiteboards, and web clippings in a self-hosted workspace, with chat and speech transcription powered by the models running on your Tiiny. The initial project directory names retain the original project's naming conventions without any additional translation.",
+          "update_time": 1797943372
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/f15a5d5d15c55cfe2d8fdddf70e15fb30e0da7f0b31738f088673818d3b26164/f15a5d5d15c55cfe2d8fdddf70e15fb30e0da7f0b31738f088673818d3b26164.png",
+      "tags": [
+        "Knowledge"
+      ],
+      "total_likes": 3
+    },
+    {
+      "app_desc": "Game-Anything turns anything you want to learn into an interactive browser game with AI. Play the 21 ready-made learning games on GameHub, or describe a topic in the Create studio and let the agent build and run a new game in your workspace. Generate art, transcribe voice prompts, and copy files to your computer, with the AI powered by the models on your Tiiny.",
+      "app_id": "wa-gameanything",
+      "app_name": "Game-Anything",
+      "built_in_sort_by_id": 34,
+      "categories": [],
+      "coming_soon": false,
+      "default_model": [
+        "Qwen/Qwen3.6-35B-A3B"
+      ],
+      "github_url": "https://github.com/HKUDS/Game-Anything",
+      "header_pictures": [
+        "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/fe9be1bb61e7c242d3d078a6fc23c9f2cfc48daaea374e7733f7cd960ae3faa8/fe9be1bb61e7c242d3d078a6fc23c9f2cfc48daaea374e7733f7cd960ae3faa8.png"
+      ],
+      "icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/fc704b164d4f82a36bbdea43a4878686f661a475249c0cb1b868f52dd4c9b969/wa-gameanything.png",
+      "is_built_in": false,
+      "jump_url": "https://www.tiinyverse.com/?source=agent",
+      "model_type": [
+        "Text Generation"
+      ],
+      "platforms": [
+        {
+          "app_size": 651670108,
+          "app_version": "v0.1.3-0.11",
+          "auther": "HKUDS",
+          "auther_avator": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/869a0617fd2a3ccd6b26ef681e856035d47cbc79207d2cc145eb025d505dafc8/wa-gameanything.png",
+          "blob": "/apps/gameanything/download?version=v0.1.3-0.11",
+          "blob_url": "/apps/gameanything/download?version=v0.1.3-0.11",
+          "create_time": 1797322450,
+          "license": "MIT",
+          "name": "web",
+          "sha256sum": "1d0c19a387169782d76baf6bbd445c8ecdc39848a0c5c294de2cc24d43d4b0f4",
+          "status": 2,
+          "update_description": "Play 21 ready-made learning games or create a new one from a topic, generate art, and transcribe audio, with the models running on your Tiiny. The current version is in English. Language switching is not supported.",
+          "update_time": 1798014824
+        }
+      ],
+      "runtime_platform": "Tiiny Pocket",
+      "small_icon": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/workspace-releases/9fce31e0e007d030e597932aab05e425a07da233587d264ad48c0120c64b1a8c/wa-gameanything.png",
+      "tags": [
+        "Learning"
+      ],
+      "total_likes": 4
     }
   ],
   "categories": [
@@ -1968,9 +2056,9 @@
           "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879/TiinyMeeting-1.1.4-mac-arm64.zip",
           "integration": {
             "artifact_required": true,
-            "bundle_sha256": "3a82ea6cf9610dff9820762fa1d192d6c0a5a5f167835c39a0e06e9452bc8e72",
-            "bundle_size": 5034,
-            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/3a82ea6cf9610dff9820762fa1d192d6c0a5a5f167835c39a0e06e9452bc8e72/tiiny-meeting-macos-1.1.2.zip",
+            "bundle_sha256": "560e7efd4105a977b04bff4ac98ddf0f9230170793cc0c7965532e73427e3cfb",
+            "bundle_size": 6206,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/560e7efd4105a977b04bff4ac98ddf0f9230170793cc0c7965532e73427e3cfb/tiiny-meeting-macos-1.1.3.zip",
             "capabilities": {
               "download": {
                 "pause": true,
@@ -2016,9 +2104,9 @@
           "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/53501f82837d6d51324121de81b0bbfd5c8e269cc1055c06172e019520b29646/TiinyMeeting-1.1.4-windows-arm64.zip",
           "integration": {
             "artifact_required": true,
-            "bundle_sha256": "33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896",
-            "bundle_size": 7580,
-            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896/tiiny-meeting-windows-1.1.2.zip",
+            "bundle_sha256": "6190700a1e9c8d2f978afd4a360570c6145ec9113460b5185c6ebe3578b363f5",
+            "bundle_size": 7876,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/6190700a1e9c8d2f978afd4a360570c6145ec9113460b5185c6ebe3578b363f5/tiiny-meeting-windows-1.1.3.zip",
             "capabilities": {
               "download": {
                 "pause": true,
@@ -2064,9 +2152,9 @@
           "artifact_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/bee902dcd2dc57c854b0b02bb1651f8f93ca8cfe500bd352e03df41882cce0aa/TiinyMeeting-1.1.4-windows-x64.zip",
           "integration": {
             "artifact_required": true,
-            "bundle_sha256": "33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896",
-            "bundle_size": 7580,
-            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/33543162c94776493f8edba6a44e28373d190e996a94c41487f4e46f56156896/tiiny-meeting-windows-1.1.2.zip",
+            "bundle_sha256": "6190700a1e9c8d2f978afd4a360570c6145ec9113460b5185c6ebe3578b363f5",
+            "bundle_size": 7876,
+            "bundle_url": "https://tiiny-agent-store-public.tiiny.cloud/aibox-app/integrations/desktop-releases/6190700a1e9c8d2f978afd4a360570c6145ec9113460b5185c6ebe3578b363f5/tiiny-meeting-windows-1.1.3.zip",
             "capabilities": {
               "download": {
                 "pause": true,

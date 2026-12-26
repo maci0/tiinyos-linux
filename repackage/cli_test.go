@@ -88,7 +88,12 @@ func TestCLI(t *testing.T) {
 }
 
 func TestForwardFlags(t *testing.T) {
-	for _, args := range [][]string{{"agents", "run", "gauntlet", "--help", "--json"}, {"agents", "run", "microagent", "--version"}, {"desktop", "--disable-gpu", "--help"}} {
+	for _, args := range [][]string{
+		{"agents", "run", "gauntlet", "--help", "--json"},
+		{"agents", "run", "microagent", "--version"},
+		{"desktop", "--disable-gpu", "--help"},
+		{"models", "export", "muse_glimmer_1_5_30b", "ckpt", "out", "--context-length", "128K", "--dflash2", "df"},
+	} {
 		if got := parse(args); strings.Join(got, " ") != strings.Join(args, " ") {
 			t.Fatalf("%v became %v", args, got)
 		}
@@ -188,5 +193,14 @@ func TestNativeExport(t *testing.T) {
 	}
 	if err := exportModel("test", dir, dir); err == nil || !strings.Contains(err.Error(), "already exists") {
 		t.Fatalf("existing directory: %v", err)
+	}
+	if got, err := validateExportArgs("muse_glimmer_1_5_30b", []string{"--", "--context-length", "128K", "--dflash2", "/tmp/df"}); err != nil || strings.Join(got, " ") != "--context-length 128K --dflash2 /tmp/df" {
+		t.Fatalf("extra flags: %v, %v", got, err)
+	}
+	if _, err := validateExportArgs("muse_glimmer_1_5_30b", []string{"--output-name=other"}); err == nil {
+		t.Fatal("reserved export flag accepted")
+	}
+	if _, err := validateExportArgs("qwen4_35b_a3b", []string{"--context-length", "128K"}); err == nil {
+		t.Fatal("extra flags accepted for qwen4_35b_a3b")
 	}
 }

@@ -5,10 +5,10 @@ Usage: tiinyos [OPTIONS] [COMMAND]
   status                                      Show installed versions, device connectivity and local services.
   support                                     Print a shareable JSON diagnostic report without logs, addresses or account data.
   doctor [--fix]                              Check runtime and connectivity. --fix repairs local directories and launcher files.
-  models export TYPE CHECKPOINT OUTPUT        Compile a local checkpoint with tiiny-export. Use qwen4_35b_a3b for hybrid NPU and CPU text generation.
+  models export TYPE CHECKPOINT OUTPUT [ARGS...] Compile a local checkpoint with tiiny-export. Use qwen4_35b_a3b for hybrid NPU and CPU text generation.
   models convert OWNER/REPO [--check]         Convert Hugging Face weights with the selected Tiiny. --check compares metadata without importing.
   stores refresh                              Refresh Agent and Model Store overlays for the next launch.
-  update --check                              Check launcher and desktop releases without installing.
+  update [--check]                            Install the newest launcher. --check compares launcher and desktop releases without installing.
   pin VERSION                                 Select an installed desktop and suspend automatic updates.
   rollback                                    Pin the nearest older installed desktop.
   unpin                                       Resume automatic desktop updates.
@@ -36,6 +36,7 @@ Examples:
   tiinyos                       Open the desktop
   tiinyos status --json         Check the running desktop
   tiinyos update --check        Compare both release channels
+  tiinyos update                Install the newest launcher
   tiinyos agents list --json    List releases for a script
   tiinyos agents install gauntlet --dry-run
   tiinyos agents install gauntlet

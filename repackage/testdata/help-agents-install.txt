@@ -14,6 +14,7 @@ Examples:
   tiinyos                       Open the desktop
   tiinyos status --json         Check the running desktop
   tiinyos update --check        Compare both release channels
+  tiinyos update                Install the newest launcher
   tiinyos agents list --json    List releases for a script
   tiinyos agents install gauntlet --dry-run
   tiinyos agents install gauntlet

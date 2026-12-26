@@ -6,7 +6,7 @@
 </h1>
 
 Run Tiiny's official desktop app on x86-64 Linux with a Tiiny box over USB or
-Wi-Fi. Unofficial port; not affiliated with or endorsed by Tiiny AI.
+Wi-Fi. Unofficial port. Not affiliated with or endorsed by Tiiny AI.
 
 [Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 26-second tour](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
 
@@ -29,13 +29,14 @@ Wi-Fi. Unofficial port; not affiliated with or endorsed by Tiiny AI.
 ## Install
 
 ```sh
-curl -fLo tiinyos https://github.com/maci0/tiinyos-linux/releases/latest/download/tiinyos
-chmod +x tiinyos && ./tiinyos
+curl -fsSL https://raw.githubusercontent.com/maci0/tiinyos-linux/main/install.sh | sh
+tiinyos
 ```
 
-Adds TiinyOS to the app menu. On first start, downloads TiinyOS (148 MB) and
-Electron (124 MB) to `~/.local/share/tiinyos`. Checks for updates at startup.
-ARM64 unsupported.
+[install.sh](install.sh) puts the launcher in `~/.local/bin` after checking its
+SHA-256. The first start adds TiinyOS to the app menu and downloads TiinyOS
+(148 MB) and Electron (124 MB) to `~/.local/share/tiinyos`. Later starts update
+TiinyOS; `tiinyos update` updates the launcher. ARM64 computers are unsupported.
 
 ### Compatibility
 
@@ -44,7 +45,7 @@ ARM64 unsupported.
 | TiinyOS desktop | 1.1.5, Windows x64 bundle on Linux | Store, model requirements, offline artwork and sidebar recovery |
 | Electron | 45.2.2, Linux x86-64 | Runtime checks and bundle loading |
 | Tiiny Pocket | USB or Wi-Fi | Discovery and route failover. SSH requires service 0.1.62 or later. Tailscale is tested with a simulated Tiiny only |
-| Gauntlet and Microagent | 1.67.0 and 0.70.0 | Local install, update, rollback and removal. Device installs use separate ARM64 packages |
+| Gauntlet and Microagent | 1.71.0 and 0.71.0 | Local install, update, rollback and removal. Device installs use separate ARM64 packages |
 
 ## Command line
 
@@ -52,37 +53,47 @@ Run `tiinyos` to open the desktop. Help, version, schema, agent lists, and
 previews work offline without the desktop installed.
 
 ```sh
-./tiinyos --help
-./tiinyos status --json
-./tiinyos doctor
-./tiinyos update --check
-./tiinyos stores refresh
-./tiinyos models export --help
-./tiinyos agents list --json
-./tiinyos schema agents install
-./tiinyos agents install gauntlet --dry-run
-./tiinyos agents run gauntlet --help
+tiinyos --help
+tiinyos status --json
+tiinyos doctor
+tiinyos update --check
+tiinyos update
+tiinyos stores refresh
+tiinyos models export --help
+tiinyos agents list --json
+tiinyos schema agents install
+tiinyos agents install gauntlet --dry-run
+tiinyos agents run gauntlet --help
 ```
 
 Run `tiinyos stores refresh` and restart TiinyOS to apply updated listings from
-`main`. Saves both catalogs atomically; keeps the previous pair if either fails
-validation. Model definitions extend the bundled catalog (personal overrides
-Linux). Agent descriptions, categories, and release notes update only for
-matching installer versions. New installers and artwork require a launcher
-update.
+`main`. The command saves both catalogs atomically and keeps the previous pair
+if either fails validation. Model definitions extend the bundled catalog, and
+personal definitions override Linux ones. Agent descriptions, categories, and
+release notes update only for matching installer versions. New installers and
+artwork require a launcher update.
 
 Pipes and files get plain text: agent lists are tab-separated names and
 versions. A terminal gets aligned columns, wrapped to its width. Set `NO_COLOR`
-to turn off color and bold. `--output json` writes data to stdout and a final JSON error to stderr on
-failure. Each command is described by the [CLI Spec](https://clispec.dev/)
-schema. Install/uninstall run without confirmation; preview with `--dry-run`.
-Args after `agents run NAME` go to the agent; desktop switches go after
-`tiinyos --`. Both preserve child output.
+to turn off color and bold. `--output json` writes data to stdout and, on
+failure, a final JSON error to stderr. The [CLI Spec](https://clispec.dev/)
+schema describes each command. Installs and uninstalls run without
+confirmation; preview them with `--dry-run`.
+
+Arguments after `agents run NAME` go to the agent, and those after
+`models export TYPE CHECKPOINT OUTPUT` go to `tiiny-export`. Put desktop
+switches after `tiinyos --`. Desktop and agent runs preserve child output.
 
 `status` reads the local PC service and installed files. `doctor` suggests
 repairs (exit 3 if checks need attention). `update --check` queries GitHub and
-Tiiny independently without installing (exit 4 if either fails). Both print a
-usable report to stdout either way.
+Tiiny independently without installing (exit 4 if either fails). `doctor` and
+`update --check` still print a usable report to stdout when they exit nonzero.
+
+`update` (or `upgrade`) replaces the launcher with the newest release once its
+SHA-256 matches the release's `SHA256SUMS`, and keeps the old file beside it as
+`tiinyos.previous`. To go back, rename that file to `tiinyos`. An AppImage is replaced
+in place. Update a deb or Arch package with your package manager; `update` leaves
+those alone.
 
 Downloads show one progress line on a terminal. When the desktop is opened from
 the app menu, a first start or update sends a desktop notification through
@@ -94,21 +105,21 @@ On auth failure, the Store asks TiinyOS to recheck the active workspace. Sign
 in on the device login screen if prompted, then reopen the agent. Pending
 commands do not run automatically.
 
-- `tiinyos doctor --fix` (desktop closed): creates private app/data dirs,
-  restores owner access, and checks bundled launcher files against the
-  embedded payload. Leaves device and network untouched. Exit 3 means checks
-  still need attention.
-- `tiinyos support > report.json`: version and readiness fields only (no logs,
-  paths, addresses, account records, or device IDs).
-- Version selection (desktop closed): `tiinyos rollback` picks the nearest
-  older installed desktop; `tiinyos pin 1.1.5` picks that installed version.
-  Both suspend desktop updates until `tiinyos unpin`. Launcher, Electron, and
-  user data are unchanged.
+- With the desktop closed, `tiinyos doctor --fix` creates private app and data
+  directories, restores owner access, and checks bundled launcher files against
+  the embedded payload. It leaves the device and network untouched. Exit 3 means
+  checks still need attention.
+- `tiinyos support > report.json` writes version and readiness fields only. The
+  report has no logs, paths, addresses, account records, or device IDs.
+- With the desktop closed, `tiinyos rollback` picks the nearest older installed
+  desktop and `tiinyos pin 1.1.5` picks that installed version. Both suspend
+  desktop updates until `tiinyos unpin`. The launcher, Electron, and user data
+  stay unchanged.
 - `tiinyos agents update microagent` installs the bundled pin;
   `tiinyos agents rollback microagent` runs a verified older local copy
-  (Microagent and Gauntlet only). Update again to resume current. Uninstall
-  removes managed binaries and keeps user data. Local installs need network
-  for downloads and run without the box.
+  (Microagent and Gauntlet only). Update again to return to the current version.
+  Uninstall removes managed binaries and keeps user data. Local installs need
+  the network for downloads and run without the box.
 
 Load completions in the current shell after adding `tiinyos` to your PATH.
 
@@ -123,17 +134,23 @@ Load completions in the current shell after adding `tiinyos` to your PATH.
 - [Model Store overlays](docs/model-store.md) support additional model
   definitions. Source badges distinguish Linux and personal entries.
 - [Compile local checkpoints](docs/model-store.md#compile-a-local-checkpoint-on-linux)
-  for the Pocket NPU with Tiiny Export. The [hybrid exporter](docs/model-store.md#hybrid-text-generation) runs embeddings, attention, long-context selection, residual connections, sparse experts and the output head on the NPU.
-- **Desktop features** include Chat, Model Store, Dashboard, Vault, History,
-  Settings and built-in Tesseract OCR. Update the box OS from Settings.
-- Switch **USB / Wi-Fi** while running. USB setup without NetworkManager
-  prompts once for a password. Detects active NetworkManager VPNs, WireGuard
-  interfaces, and KDE Plasma/GNOME manual proxy settings.
-- Remote access via Tailscale: [Remote access](docs/how-it-works.md#remote-access-with-tailscale)
-- **API access from other programs**: one password prompt adds names such as
-  `openai.api.tiiny` to `/etc/hosts`. [Connection and setup](docs/how-it-works.md#reaching-the-box)
-- **Agent Store**: desktop, terminal, and box apps. Box apps, Hermes Agent,
-  and TiinyMeeting have partial support. [Supported agents, downloads and uninstall](docs/agent-store.md)
+  for the Pocket NPU with Tiiny Export. The
+  [hybrid exporter](docs/model-store.md#hybrid-text-generation) runs embeddings,
+  attention, long-context selection, residual connections, sparse experts and
+  the output head on the NPU.
+- The desktop has Chat, Model Store, Dashboard, Vault, History, Settings and
+  built-in Tesseract OCR. Update the box OS from Settings.
+- You can switch between USB and Wi-Fi while the app runs. USB setup without
+  NetworkManager prompts once for a password. TiinyOS detects active
+  NetworkManager VPNs, WireGuard interfaces, and manual proxy settings in KDE
+  Plasma and GNOME.
+- [Tailscale](docs/how-it-works.md#remote-access-with-tailscale) gives remote
+  access to the box.
+- Other programs can use the box's API. One password prompt adds names such as
+  `openai.api.tiiny` to `/etc/hosts`. See
+  [connection and setup](docs/how-it-works.md#reaching-the-box).
+- The [Agent Store](docs/agent-store.md) has desktop, terminal, and box apps.
+  Box apps, Hermes Agent, and TiinyMeeting have partial support.
 
 ## Uninstall
 
@@ -141,6 +158,7 @@ Quit TiinyOS from its tray icon, then remove its local files.
 
 ```sh
 rm -rf ~/.local/share/tiinyos ~/.tiinyai
+rm -f ~/.local/bin/tiinyos ~/.local/bin/tiinyos.previous
 rm -f ~/.local/share/applications/tiinyos.desktop ~/.config/autostart/tiiny-ai.desktop
 ```
 
@@ -210,7 +228,7 @@ in a temp home (AppImage via extract-and-run; no system install).
 
 Run `pack/hardware.sh` (curl, jq, powered Tiiny) to measure discovery via a
 temporary PC service on an ephemeral loopback port with DNS, SSH, and USB setup
-disabled. Does not sign in or modify the box.
+disabled. The script does not sign in or modify the box.
 
 ### Check an upstream release
 
@@ -241,7 +259,7 @@ version. Rebuild and smoke-test startup, Store, and offline mode.
 
 ## License
 
-This repository uses the [MIT license](LICENSE). TiinyOS remains under Tiiny’s
+This repository uses the [MIT license](LICENSE). TiinyOS remains under Tiiny's
 terms. The executable bundles 7-Zip 26.05 (`7zz`, LGPL-2.1 with BSD parts).
 See `7zz-License.txt` and the [7-Zip source](https://github.com/ip7z/7zip/releases/tag/26.05).
 
@@ -255,9 +273,10 @@ window warns first when stopping a tunnel can end the current session.
 
 Open the Tailscale sign-in URL or enter a private ZeroTier network ID, and
 authorize the Pocket on the desktop's network. Keep Wi-Fi and power connected.
-Confirm reachability to the Pocket's tunnel IPv4 on TCP 39218, 80, and 3588.
+Check that the desktop reaches the Pocket's tunnel IPv4 address on TCP ports
+39218, 80, and 3588.
 
 To override local discovery for one launch, quit TiinyOS and run
-`TIINY_POCKET_IP=10.12.0.2 ./tiinyos` (actual trusted VPN address). Omit the
-variable to restore USB/LAN discovery. Stop tunnels from a local connection to
+`TIINY_POCKET_IP=10.12.0.2 tiinyos` with the Pocket's own trusted VPN address.
+Omit the variable to restore USB and LAN discovery. Stop tunnels from a local connection to
 avoid losing access.

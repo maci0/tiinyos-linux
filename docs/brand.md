@@ -10,7 +10,7 @@ light, on only while the two are connected.
 
 ## Light
 
-Amber means connected, on, active or selected. MUST NOT be used for headings,
+Amber means connected, on, active or selected. It MUST NOT be used for headings,
 plain links, warnings or decoration.
 
 | Token | Value | Use |
@@ -40,6 +40,7 @@ to match the app.
 - State "Unofficial port. Not affiliated with or endorsed by Tiiny AI." on the
   website and README.
 - Do not use Tiiny's pixel wordmark, device photos or renders outside the app.
+- The website's box is modeled in code after the real one, without the wordmark.
 - Keep the mark's proportions and its single bar. The icon is always lit; inside
   an interface, light the bar only while connected.
 
@@ -51,10 +52,11 @@ TIINY_TEST_ASAR=/path/to/app.asar node pack/screenshots.js   # Agent Store
 site/fonts/build.py 'SUSE[wght].ttf' 'SUSEMono[wght].ttf'    # web fonts
 ```
 
-The hero scene draws the README banner, link preview and tour. In `site/`, with
-Chromium on a GPU, ffmpeg and ImageMagick:
+The hero scene draws the website posters, README banner, link preview and tour.
+Run these in `site/` with Chromium on a GPU, ffmpeg and ImageMagick:
 
 ```sh
+bun film/render.ts posters
 bun film/render.ts banner
 bun film/render.ts preview
 film/score.py score.wav && bun film/render.ts film score.wav

@@ -67,8 +67,8 @@
 <p class="lede">TiinyOS ships for Windows and macOS. This runs the official desktop app on <span class="nb">x86-64</span> Linux and connects it to your box over USB or Wi-Fi.</p>
 <div class="get">
 <a class="button" href="https://github.com/maci0/tiinyos-linux/releases/latest/download/tiinyos">Download <span>one file, <span data-fact="launcher-mb">39</span> MB</span></a>
-<div class="cmd"><pre><code><span class="line">curl -fLo tiinyos https://github.com/<wbr>maci0/tiinyos-linux/<wbr>releases/latest/download/tiinyos
-</span><span class="line">chmod +x tiinyos &amp;&amp; ./tiinyos</span></code></pre><button class="copy" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy install command</span></button></div>
+<div class="cmd"><pre><code><span class="line">curl -fsSL https://raw.githubusercontent.com/<wbr>maci0/tiinyos-linux/<wbr>main/install.sh | sh
+</span><span class="line">tiinyos</span></code></pre><button class="copy" type="button"><svg aria-hidden="true"><use href="#i-copy"/></svg><span>Copy install command</span></button></div>
 </div>
 <p class="unofficial">Unofficial port. Not affiliated with or endorsed by Tiiny AI.</p>
 </div>
@@ -86,7 +86,7 @@
 <section class="one" id="one-file" aria-labelledby="one-title">
 <div class="one-intro">
 <h2 id="one-title">The launcher is <span data-fact="launcher-mb">39</span>&nbsp;MB. <br>It contains no <span class="nb">Tiiny code.</span></h2>
-<p>It unpacks the rest into <code>~/.local/share/tiinyos</code>, adds TiinyOS to your app menu, and looks for updates each time it starts.</p>
+<p>On first start it downloads the rest to <code>~/.local/share/tiinyos</code>, adds TiinyOS to your app menu, and looks for updates each time it starts.</p>
 </div>
 <ol class="weights" aria-label="What is downloaded, drawn to scale">
 <li class="ours" data-mb="launcher-mb" style="--mb: 39">
@@ -116,7 +116,7 @@
 <h2 id="app-title">What opens is Tiiny’s <span class="nb">own app</span></h2>
 <div>
 <p>Electron for Linux runs the official TiinyOS desktop. A PC service written for this project does the work of the Windows and macOS one.</p>
-<p class="caption">In the picture: the Agent Store, drawn by the app’s own renderer with the catalog the launcher carries.</p>
+<p class="caption">The picture shows the Agent Store, drawn by the app’s own renderer with the catalog the launcher carries.</p>
 </div>
 </div>
 </section>
@@ -153,7 +153,7 @@
 <article aria-label="opencode"><div>
 <div class="shot" data-agent="opencode"><img src="../linux/agent-previews/catalog-aeaaa812ca3777ea97d50235d73b8fb2dfb6b516d0aa605b5a799af633825991.webp" width="1280" height="800" alt="opencode on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Work with a coding agent from the terminal. It reads the project, edits files, runs commands, and switches between planning and building.</p>
-<dl><div><dt>Version</dt><dd>1.18.35</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div></dl>
+<dl><div><dt>Version</dt><dd>2.6.7</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install opencode</span></code></pre><button class="copy" type="button" aria-label="Copy the opencode install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -162,7 +162,7 @@
 <article aria-label="Pi"><div>
 <div class="shot" data-agent="pi"><img src="../linux/agent-previews/catalog-a3c0e9be1ed02aad43825dda0cab250e60eb26c4c08af9a3fab21fc6f7df3ee3.webp" width="1280" height="800" alt="Pi on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>A minimal terminal coding agent you extend with skills, themes and extensions. Session history is a tree you can branch.</p>
-<dl><div><dt>Version</dt><dd>1.1.0</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div></dl>
+<dl><div><dt>Version</dt><dd>1.12.0</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install pi</span></code></pre><button class="copy" type="button" aria-label="Copy the Pi install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -171,7 +171,7 @@
 <article aria-label="Oh My Pi"><div>
 <div class="shot" data-agent="oh-my-pi"><img src="../linux/agent-previews/oh-my-pi-1.webp" width="1280" height="800" alt="Oh My Pi on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Code from the terminal with an agent that can inspect a repository, edit files, and run tools. Use the integrated debugger and language-server tools to investigate changes.</p>
-<dl><div><dt>Version</dt><dd>19.8.10</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div><div><dt>Download</dt><dd>388 MB</dd></div></dl>
+<dl><div><dt>Version</dt><dd>19.8.14</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div><div><dt>Download</dt><dd>389 MB</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install oh-my-pi</span></code></pre><button class="copy" type="button" aria-label="Copy the Oh My Pi install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -180,7 +180,7 @@
 <article aria-label="Gauntlet"><div>
 <div class="shot" data-agent="gauntlet"><img src="../linux/agent-previews/gauntlet-1.webp" width="1280" height="800" alt="Gauntlet on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Compose a review run for a Git repository. Install OpenCode, then select it in Gauntlet to review with the connected Tiiny model.</p>
-<dl><div><dt>Version</dt><dd>1.67.0</dd></div><div><dt>Runs</dt><dd>In your terminal, or on the Tiiny over SSH</dd></div><div><dt>License</dt><dd>AGPL-3.0-or-later</dd></div><div><dt>Download</dt><dd>21 MB</dd></div></dl>
+<dl><div><dt>Version</dt><dd>1.71.0</dd></div><div><dt>Runs</dt><dd>In your terminal, or on the Tiiny over SSH</dd></div><div><dt>License</dt><dd>AGPL-3.0-or-later</dd></div><div><dt>Download</dt><dd>21 MB</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install gauntlet</span></code></pre><button class="copy" type="button" aria-label="Copy the Gauntlet install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 <div class="cmd"><pre><code><span class="line">tiinyos agents device install gauntlet</span></code></pre><button class="copy" type="button" aria-label="Copy the command that installs Gauntlet on the Tiiny"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
@@ -190,7 +190,7 @@
 <article aria-label="Microagent"><div>
 <div class="shot" data-agent="microagent"><img src="../linux/agent-previews/microagent-1.webp" width="1280" height="800" alt="Microagent on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Work on a codebase in an interactive terminal session using the connected Tiiny’s default model.</p>
-<dl><div><dt>Version</dt><dd>0.70.0</dd></div><div><dt>Runs</dt><dd>In your terminal, or on the Tiiny over SSH</dd></div><div><dt>License</dt><dd>MIT</dd></div><div><dt>Download</dt><dd>2 MB</dd></div></dl>
+<dl><div><dt>Version</dt><dd>0.71.0</dd></div><div><dt>Runs</dt><dd>In your terminal, or on the Tiiny over SSH</dd></div><div><dt>License</dt><dd>MIT</dd></div><div><dt>Download</dt><dd>2 MB</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install microagent</span></code></pre><button class="copy" type="button" aria-label="Copy the Microagent install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 <div class="cmd"><pre><code><span class="line">tiinyos agents device install microagent</span></code></pre><button class="copy" type="button" aria-label="Copy the command that installs Microagent on the Tiiny"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
@@ -200,7 +200,7 @@
 <article aria-label="TradingAgents"><div>
 <div class="shot" data-agent="tradingagents"><img src="../linux/agent-previews/tradingagents-1.webp" width="1280" height="800" alt="TradingAgents on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Coordinate specialist agents to research markets, review news, and debate trading decisions. The lead agent brings their reports together for review.</p>
-<dl><div><dt>Version</dt><dd>1.0.3</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div><div><dt>Download</dt><dd>114 MB</dd></div></dl>
+<dl><div><dt>Version</dt><dd>1.0.4</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div><div><dt>Download</dt><dd>114 MB</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install tradingagents</span></code></pre><button class="copy" type="button" aria-label="Copy the TradingAgents install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -219,7 +219,7 @@
 <div class="shot" data-agent="memmy"><img src="../linux/agent-previews/memmy-1.webp" width="1280" height="800" alt="Memmy CLI on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Connect agents to a shared memory hub. Search conversation history, recall project context, and resume work from the terminal.</p>
 <p class="needs">Installing needs Node.js and npm.</p>
-<dl><div><dt>Version</dt><dd>1.3.0</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div><div><dt>Download</dt><dd>24 MB</dd></div></dl>
+<dl><div><dt>Version</dt><dd>1.3.1</dd></div><div><dt>Runs</dt><dd>In your terminal</dd></div><div><dt>License</dt><dd>MIT</dd></div><div><dt>Download</dt><dd>24 MB</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install memmy</span></code></pre><button class="copy" type="button" aria-label="Copy the Memmy CLI install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -229,7 +229,7 @@
 <li>
 <label><input type="radio" name="agent" value="tiiny-meeting"><img src="../linux/agent-icons/tiiny-meeting.png" width="48" height="48" alt="" loading="lazy" decoding="async"><span class="name">TiinyMeeting</span><span class="partial">partial support</span></label>
 <article aria-label="TiinyMeeting"><div>
-<div class="shot" data-agent="tiiny-meeting"><img src="../linux/agent-previews/catalog-ec93f30e07c7bf035ec346d0be4626425908e21c1711829638209614ca68e431.webp" width="1280" height="800" alt="TiinyMeeting on its Agent Store page" loading="lazy" decoding="async"></div>
+<div class="shot" data-agent="tiiny-meeting"><img src="../linux/agent-previews/catalog-6f2c6a616fcc3f3e9ae5bcfe9168ddc713edbec95c6574b6a3d10da24fa277dd.webp" width="1280" height="800" alt="TiinyMeeting on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Record a meeting, get a transcript as people speak, then let a model on your Tiiny write the minutes.</p>
 <p class="needs">Partial support. Importing audio or video needs FFmpeg. Transcripts and minutes were checked on a physical Tiiny with version 1.1.2, not with this one.</p>
 <dl><div><dt>Version</dt><dd>1.1.4</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>Proprietary</dd></div><div><dt>Download</dt><dd>286 MB</dd></div></dl>
@@ -251,7 +251,7 @@
 <article aria-label="Goose"><div>
 <div class="shot" data-agent="goose"><img src="../linux/agent-previews/catalog-b949cfe2a5b4d79dc59922bc6b4a7d76752e485f1fcb44dc292f8bb9ea26f484.webp" width="1280" height="800" alt="Goose on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>A general-purpose agent for code, research, writing and data work. It takes more tools through the Model Context Protocol.</p>
-<dl><div><dt>Version</dt><dd>1.54.0</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div></dl>
+<dl><div><dt>Version</dt><dd>1.64.0</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install goose</span></code></pre><button class="copy" type="button" aria-label="Copy the Goose install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -261,7 +261,7 @@
 <div class="shot" data-agent="cline"><img src="../linux/agent-previews/catalog-42ec0ae969b68d3b3ec0ce24d97f96ef1780bd1ed176353b6aa24d7ffca909fd.webp" width="1280" height="800" alt="Cline on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>A coding agent in its own window. Point it at a folder; it keeps checkpoints, so any step can be rewound.</p>
 <p class="needs">Needs WebKitGTK 4.1 from your distribution.</p>
-<dl><div><dt>Version</dt><dd>0.0.48</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div></dl>
+<dl><div><dt>Version</dt><dd>0.0.52</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install cline</span></code></pre><button class="copy" type="button" aria-label="Copy the Cline install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -297,7 +297,7 @@
 <article aria-label="GenOffice"><div>
 <div class="shot" data-agent="genoffice"><img src="../linux/agent-previews/genoffice-1.webp" width="1280" height="800" alt="GenOffice on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Create and edit documents, spreadsheets, and slide decks in a desktop office suite. Use its slide editor for charts, equations, and presentation layouts.</p>
-<dl><div><dt>Version</dt><dd>0.15.259</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div><div><dt>Download</dt><dd>212 MB</dd></div></dl>
+<dl><div><dt>Version</dt><dd>0.15.893</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>Apache-2.0</dd></div><div><dt>Download</dt><dd>214 MB</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install genoffice</span></code></pre><button class="copy" type="button" aria-label="Copy the GenOffice install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -306,7 +306,7 @@
 <article aria-label="Coopanion"><div>
 <div class="shot" data-agent="coopanion"><img src="../linux/agent-previews/coopanion-1.webp" width="1280" height="800" alt="Coopanion on its Agent Store page" loading="lazy" decoding="async"></div>
 <p>Keep a companion on your desktop, customize its appearance, and organize activities into separate worlds. Review how each world uses your model budget.</p>
-<dl><div><dt>Version</dt><dd>0.2.30</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>AGPL-3.0</dd></div><div><dt>Download</dt><dd>200 MB</dd></div></dl>
+<dl><div><dt>Version</dt><dd>0.2.31</dd></div><div><dt>Runs</dt><dd>In its own window</dd></div><div><dt>License</dt><dd>AGPL-3.0</dd></div><div><dt>Download</dt><dd>206 MB</dd></div></dl>
 <div class="cmd"><pre><code><span class="line">tiinyos agents install coopanion</span></code></pre><button class="copy" type="button" aria-label="Copy the Coopanion install command"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div></article>
 </li>
@@ -414,18 +414,18 @@
 <tr><th scope="row">TiinyOS desktop</th><td>1.1.5, Windows x64 bundle on Linux</td><td>Store, model requirements, offline artwork and sidebar recovery</td></tr>
 <tr><th scope="row">Electron</th><td>45.2.2, Linux x86-64</td><td>Runtime checks and bundle loading</td></tr>
 <tr><th scope="row">Tiiny Pocket</th><td>USB or Wi-Fi</td><td>Discovery and route failover. SSH requires service 0.1.62 or later. Tailscale is tested with a simulated Tiiny only</td></tr>
-<tr><th scope="row">Gauntlet and Microagent</th><td>1.67.0 and 0.70.0</td><td>Local install, update, rollback and removal. Device installs use separate ARM64 packages</td></tr>
+<tr><th scope="row">Gauntlet and Microagent</th><td>1.71.0 and 0.71.0</td><td>Local install, update, rollback and removal. Device installs use separate ARM64 packages</td></tr>
 </tbody>
 <!-- end compatibility -->
 </table>
 <div class="gaps">
 <h3>Known gaps</h3>
 <ul>
-<li><b>ARM64 computers</b> are unsupported. The launcher is built for x86-64.</li>
-<li><b>TiinyOS <span data-fact="ran-xvfb">1.1.5</span></b> has been started under Xvfb, a virtual display. <span data-fact="ran-wayland">1.1.2</span> also ran on KDE Wayland.</li>
-<li><b>Chat over USB and Wi-Fi</b> was last checked on a real box with TiinyOS <span data-fact="ran-hardware">1.0.3</span> and box OS <span data-fact="ran-box">0.1.39</span>.</li>
-<li><b>Box apps, Hermes Agent and TiinyMeeting</b> have partial support.</li>
-<li><b>Text selection helpers</b> from the Windows and macOS apps are not ported.</li>
+<li>ARM64 computers are unsupported. The launcher is built for x86-64.</li>
+<li>TiinyOS <span data-fact="ran-xvfb">1.1.5</span> has been started under Xvfb, a virtual display. <span data-fact="ran-wayland">1.1.2</span> also ran on KDE Wayland.</li>
+<li>Chat over USB and Wi-Fi was last checked on a real box with TiinyOS <span data-fact="ran-hardware">1.0.3</span> and box OS <span data-fact="ran-box">0.1.39</span>.</li>
+<li>Box apps, Hermes Agent and TiinyMeeting have partial support.</li>
+<li>Text selection helpers from the Windows and macOS apps are not ported.</li>
 </ul>
 <p>The <a href="https://github.com/maci0/tiinyos-linux/blob/main/docs/how-it-works.md#status">full status notes</a> say how each check was made.</p>
 </div>
@@ -434,10 +434,10 @@
 <section class="install" id="install" aria-labelledby="install-title">
 <h2 id="install-title">Install it, <span class="nb">check it,</span> <span class="nb">remove it</span></h2>
 <div class="way single">
-<h3>Single file</h3>
-<p>Runs from wherever you put it and installs into your home directory.</p>
-<div class="cmd"><pre><code><span class="line">curl -fLo tiinyos https://github.com/<wbr>maci0/tiinyos-linux/<wbr>releases/latest/download/tiinyos
-</span><span class="line">chmod +x tiinyos &amp;&amp; ./tiinyos</span></code></pre><button class="copy" type="button" aria-label="Copy the single file commands"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
+<h3>One command</h3>
+<p>The script checks the download and puts <code>tiinyos</code> in <code>~/.local/bin</code>. Run <code class="nb">tiinyos update</code> for new versions.</p>
+<div class="cmd"><pre><code><span class="line">curl -fsSL https://raw.githubusercontent.com/<wbr>maci0/tiinyos-linux/<wbr>main/install.sh | sh
+</span><span class="line">tiinyos</span></code></pre><button class="copy" type="button" aria-label="Copy the install commands"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 </div>
 <div class="packages">
 <p>Or download a package from the <a href="https://github.com/maci0/tiinyos-linux/releases/latest">latest release</a> and run this beside it. Every package holds the same launcher.</p>
@@ -465,15 +465,16 @@
 <div class="way">
 <h3>Remove it</h3>
 <p>Quit TiinyOS from its tray icon first. This deletes the app, its settings and its agent integrations.</p>
-<div class="cmd"><pre><code><span class="line">rm -rf ~/.local/share/tiinyos
+<div class="cmd"><pre><code><span class="line">rm -f ~/.local/bin/tiinyos ~/.local/bin/<wbr>tiinyos.previous
+</span><span class="line">rm -rf ~/.local/share/tiinyos
 </span><span class="line">rm -rf ~/.tiinyai
 </span><span class="line">rm -f ~/.local/share/<wbr>applications/tiinyos.desktop
 </span><span class="line">rm -f ~/.config/<wbr>autostart/tiiny-ai.desktop</span></code></pre><button class="copy" type="button" aria-label="Copy the removal commands"><svg aria-hidden="true"><use href="#i-copy"/></svg></button></div>
 <ul>
-<li>Installed a package? Also run <code class="nb">sudo apt remove tiinyos</code> or <code class="nb">sudo pacman -R tiinyos</code>.</li>
-<li>Set up the API names? Delete the <code class="nb">tiinyos api names</code> block from <code>/etc/hosts</code>.</li>
-<li>Used USB with NetworkManager? Delete the profile whose name starts with <code class="nb">tiiny-usb-</code>.</li>
-<li>Installed agents? Some keep <a href="https://github.com/maci0/tiinyos-linux/blob/main/docs/how-it-works.md#uninstalling-integrations">files of their own</a>.</li>
+<li>If you installed a package, also run <code class="nb">sudo apt remove tiinyos</code> or <code class="nb">sudo pacman -R tiinyos</code>.</li>
+<li>If you set up the API names, delete the <code class="nb">tiinyos api names</code> block from <code>/etc/hosts</code>.</li>
+<li>If you used USB with NetworkManager, delete the profile whose name starts with <code class="nb">tiiny-usb-</code>.</li>
+<li>If you installed agents, some keep <a href="https://github.com/maci0/tiinyos-linux/blob/main/docs/how-it-works.md#uninstalling-integrations">files of their own</a>.</li>
 </ul>
 </div>
 </div>

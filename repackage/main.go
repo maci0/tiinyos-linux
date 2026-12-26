@@ -45,10 +45,10 @@ func main() {
 		}
 	case "models":
 		if len(args) > 1 && args[1] == "export" {
-			if len(args) != 5 {
-				usageError("use tiinyos models export TYPE CHECKPOINT OUTPUT")
+			if len(args) < 5 {
+				usageError("use tiinyos models export TYPE CHECKPOINT OUTPUT [ARGS...]")
 			}
-			if err := exportModel(args[2], args[3], args[4]); err != nil {
+			if err := exportModel(args[2], args[3], args[4], args[5:]...); err != nil {
 				fail(1, "failed", err.Error(), "Check the checkpoint, activate the exporter environment and see tiinyos models export --help.")
 			}
 			if structured {
@@ -66,8 +66,8 @@ func main() {
 		}
 		result = object{"refreshed": true, "restart_required": true}
 	case "update":
-		if len(args) != 2 || args[1] != "--check" {
-			usageError("use tiinyos update --check")
+		if len(args) > 2 || (len(args) == 2 && args[1] != "--check") {
+			usageError("use tiinyos update or tiinyos update --check")
 		}
 	case "version":
 		if len(args) != 1 {
@@ -176,6 +176,10 @@ func main() {
 		}
 		os.Exit(diagnostics(root, osCommand, len(args) == 2))
 	case "update":
+		if len(args) == 1 {
+			updateLauncher()
+			return
+		}
 		os.Exit(checkUpdates(filepath.Join(root, "app")))
 	}
 	launcher := filepath.Join(root, "launcher")
@@ -183,12 +187,9 @@ func main() {
 		fatal(err)
 	}
 	script := filepath.Join(launcher, "linux", "tiinyos.sh")
-	self, err := os.Executable()
+	self, _, err := launcherPath()
 	if err != nil {
 		fatal(err)
-	}
-	if image := os.Getenv("TIINY_APPIMAGE_PATH"); filepath.IsAbs(image) && image == os.Getenv("APPIMAGE") {
-		self = image
 	}
 	env := append(os.Environ(),
 		"TIINY_LAUNCH="+self,

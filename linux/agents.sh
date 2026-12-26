@@ -5,22 +5,22 @@ umask 077
 
 catalog='tiiny-meeting|1.1.4|meeting|https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/desktop-releases/0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879/TiinyMeeting-1.1.4-mac-arm64.zip|0899c8785d6ccfe597732df58db8de336a213fb0f45c1b93d5a127af1842a879
 tiiny-studio|0.7.4|appimage|https://github.com/thezolon/tiiny-studio/releases/download/v0.7.4/Tiiny-Studio_0.7.4_amd64.AppImage|cd70d68d5928dae199b219d1ff7cde2949bbbed3e1ad4de4aeb139de5344b426
-opencode|v1.18.35|tar|https://github.com/anomalyco/opencode/releases/download/v1.18.35/opencode-linux-x64.tar.gz|c8f888b451f5494a18f858fffb0e0b68f4e4baa9c241761c5f206884f0fa640d
-pi|v1.1.0|tar|https://github.com/earendil-works/pi/releases/download/v1.1.0/pi-linux-x64.tar.gz|3faa94666cd3849d37af320ff749407d0271b07a9b94f420c87e30866e10e289
-goose|v1.54.0|deb|https://github.com/aaif-goose/goose/releases/download/v1.54.0/goose_1.54.0_amd64.deb|3ae99baeb83b5544571e4a443952a81a11b27de97964ad5c4dce10334cf83f0a
-cline|v0.0.48|deb|https://github.com/cline/cline/releases/download/desktop-v0.0.48/Cline_0.0.48_amd64.deb|72cb599004b4cbba2643b0a0344ddde3fe8d8569b1f59de6f3d559561b42a520
-oh-my-pi|19.8.10|binary|https://github.com/can1357/oh-my-pi/releases/download/v19.8.10/omp-linux-x64|844408ef5a4cc0c269b20430fd7531d855abd38bc530f31181895330233fbdec
-gauntlet|1.67.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.67.0/gauntlet_1.67.0_linux_amd64|c2494251bf8dec2c9b26027c0a9a5cff341e05661fec85a5699f2fa16300839a
-microagent|0.70.0|binary|https://github.com/maci0/microagent/releases/download/v0.70.0/microagent-v0.70.0-x86_64-linux-musl|147cbe7af09745109331f05ffd8bde36782ffe1a73fa33fb01def19d33126e55
-tradingagents|1.0.3|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.3/tradingagents-linux-x64|51f4dce0aeebd43141ee471a74e9c09455935de0243920fdf068583076937ae5
+opencode|v2.6.7|tar|https://github.com/anomalyco/opencode/releases/download/v2.6.7/opencode-linux-x64.tar.gz|528ca8f31e1260ac12e3a1898227637fec5254fd0286f0b56dbe740b8ba87217
+pi|v1.12.0|tar|https://github.com/earendil-works/pi/releases/download/v1.12.0/pi-linux-x64.tar.gz|993e539ef8b49a0b90e6ea2bf343521af1f340917e4bbeef66c30b71711a0966
+goose|v1.64.0|deb|https://github.com/aaif-goose/goose/releases/download/v1.64.0/goose_1.64.0_amd64.deb|86285501db3f937097ed4b2342b6d40ac325ec9701e6ddbd702e6998bf998254
+cline|v0.0.52|deb|https://github.com/cline/cline/releases/download/desktop-v0.0.52/Cline_0.0.52_amd64.deb|34205134c4afadd080b2d76857f8360860ae5d505e87ec86b205c560b813d38d
+oh-my-pi|19.8.14|binary|https://github.com/can1357/oh-my-pi/releases/download/v19.8.14/omp-linux-x64|91383cac9bee60ff5c4c8434a4121766828c4b1e2639c5ef4e0a85637c6a725a
+gauntlet|1.71.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.71.0/gauntlet_1.71.0_linux_amd64|cd9bb468b01328a3a224545190bd8c8fd7316dc7c4ecb3b4bc90b8547e0eaf2d
+microagent|0.71.0|binary|https://github.com/maci0/microagent/releases/download/v0.71.0/microagent-v0.71.0-x86_64-linux-musl|a580d7d68fe727e06db7ceb491196be75feb1c4973c81a95feff64355a029a1c
+tradingagents|1.0.4|binary|https://github.com/TauricResearch/TradingAgents/releases/download/v1.0.4/tradingagents-linux-x64|b156fbe215a2e2e9767a397389b8849ea4e27046ab7615b4ffa77577f3129269
 decepticon|2.2.2|binary|https://github.com/BitterSecurity/Decepticon/releases/download/v2.2.2/decepticon-linux-amd64|0916498688d10eafd751d1a11a4c153fe01c056c3945d607c06c8e6c6dfd7f93
 zcode|4.2.1|appimage|https://cdn-zcode.z.ai/zcode/electron/releases/4.2.1/linux-x64/ZCode-4.2.1-linux-x64.AppImage|31ae2fe659bd2db4f37b675465b3593f854077613284d9f022c098c146d692cd
 craft-anything|0.7.0|appimage|https://github.com/storytold/craft-anything/releases/download/v0.7.0/craft-anything-0.7.0-linux-x86_64.AppImage|6271cb5260f93c0d1c8e8a78bbf6252347cf73f59e22734c8e1905e482655864
 learnharness|0.9.3|appimage|https://github.com/amosblomqvist/learnharness/releases/download/v0.9.3/LearnHarness-0.9.3-x86_64.AppImage|889c1101ac7a768b6f7902134e6571f448c82038266fb847fea971b6615f27a2
-genoffice|0.15.259|appimage|https://github.com/genspark-ai/genoffice/releases/download/v0.15.259/GenOffice-0.15.259.AppImage|3d73c4b778f25c7542128538195ceea93ad8dd95233abaa464f747e32a3214be
-coopanion|0.2.30|appimage|https://github.com/Pal-AI-Lab/Coopanion/releases/download/v0.2.30/Coopanion-0.2.30-linux-x64.AppImage|cc86aaa0d1afbf00d2ca543a11adc8d0720b8c2437cc7c21e254d8f19bea2f19
+genoffice|0.15.893|appimage|https://github.com/genspark-ai/genoffice/releases/download/v0.15.893/GenOffice-0.15.893.AppImage|5fafb80190368d4d6d07bdd973eb8ca1c1d981642b4534e3498b639be8ccc22e
+coopanion|0.2.31|appimage|https://github.com/Pal-AI-Lab/Coopanion/releases/download/v0.2.31/Coopanion-0.2.31-linux-x64.AppImage|5f8828e4be46f3b84304a0abe720d764f288f0683e47cfc2500776b230adf40b
 hermes|1.0.8|source|https://raw.githubusercontent.com/NousResearch/hermes-agent/a6a705983d77be85fa50121eb5f7768f4f6c321d/scripts/install.sh|4ce214a9ab9b862c1c950f2fa7fc5cb7d8da4e62fae82e3f775e82ce8ed0265c
-memmy|1.3.0|source|https://github.com/MemTensor/memmy-agent/releases/download/v1.3.0/install.sh|2ae91d18ca8ab89695ec0fc903339161ea3e1953b70ad0a4951868ea10098c9d'
+memmy|1.3.1|source|https://github.com/MemTensor/memmy-agent/releases/download/v1.3.1/install.sh|2ae91d18ca8ab89695ec0fc903339161ea3e1953b70ad0a4951868ea10098c9d'
 
 usage() {
     printf '%s\n' 'Usage: tiinyos agents list' '       tiinyos agents device install|uninstall microagent|gauntlet' '       tiinyos agents install|update NAME' '       tiinyos agents rollback microagent|gauntlet' '       tiinyos agents run NAME [ARGS...]' '       tiinyos agents uninstall NAME'
@@ -169,8 +169,8 @@ fi
 arch=$(uname -m)
 case "$arch" in
     aarch64)
-        catalog='microagent|0.70.0|binary|https://github.com/maci0/microagent/releases/download/v0.70.0/microagent-v0.70.0-aarch64-linux-musl|7d050121d640a738b72b7e5c63765a2f185948c9f6adee7c1e8fc36d8d835344
-gauntlet|1.67.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.67.0/gauntlet_1.67.0_linux_arm64|7a8b36acf9531e801c8309914551e8f0732ec509a35013e415c3ccddd9b2e805' ;;
+        catalog='microagent|0.71.0|binary|https://github.com/maci0/microagent/releases/download/v0.71.0/microagent-v0.71.0-aarch64-linux-musl|2d8e07ecfa6f54fc049a526450baf57d522d90f95a0d2089e0a163c403a84e37
+gauntlet|1.71.0|binary|https://github.com/maci0/gauntlet/releases/download/v1.71.0/gauntlet_1.71.0_linux_arm64|eedf0ace4ee03eb21182523d4560ea2d2e81c2aafcb23479c00c581bc5d52a19' ;;
     x86_64) ;;
     *) fail "Unsupported architecture: $arch" ;;
 esac

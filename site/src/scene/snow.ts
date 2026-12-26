@@ -25,21 +25,16 @@ export const BOX_LIGHT = /* glsl */ `
 uniform mat4 uBoxInv;
 uniform vec3 uBoxHalf;
 uniform float uLed;
-const vec3 LED_AT = vec3(0.0, 0.0022, 0.040);
-const float LED_HALF = 0.021;
+// The power button, on top of the box.
+const vec3 LED_AT = vec3(-0.0568, 0.0125, -0.0256);
+const float LED_RADIUS = 0.0062;
 
-vec3 ledLight(vec3 world, vec3 n) {
-  vec3 p = (uBoxInv * vec4(world, 1.0)).xyz;
-  vec3 q = LED_AT; q.x = clamp(p.x, -LED_HALF, LED_HALF);
-  vec3 d = q - p;
-  float r2 = dot(d, d);
-  float r = sqrt(r2);
-  vec3 l = d / r;
-  float front = smoothstep(-0.12, 0.7, -l.z);
-  float lam = clamp((dot(mat3(uBoxInv) * n, l) + 0.35) / 1.35, 0.0, 1.0);
-  float e = front * lam * 0.00125 / (r2 + 0.00022);
-  float bleed = front * 0.05 * exp(-r * 21.0);
-  return uLed * (WARM * e + AMBER * bleed);
+/** Light of the button in the air above the box; the box itself keeps it off the snow. */
+vec3 ledLight(vec3 world) {
+  vec3 d = (uBoxInv * vec4(world, 1.0)).xyz - LED_AT;
+  float r = length(d);
+  float front = smoothstep(0.0, 0.5, d.y / max(r, 1e-4));
+  return uLed * front * (WARM * 0.0006 / (r * r + 0.00022) + AMBER * 0.05 * exp(-r * 21.0));
 }
 
 /** 1 in the open, 0 behind the box, for light from direction l; w widens the penumbra. */
@@ -116,7 +111,6 @@ void main() {
 
   float contact = 0.0, cableShade = 1.0;
   float box = 1.0, boxAo = 1.0;
-  vec3 led = vec3(0.0);
   float rise = sunRise();
   vec3 sun = normalize(vec3(uMon.x, rise, -1.0));
   if (uProps > 0.5) {
@@ -131,7 +125,6 @@ void main() {
     if (bd < 0.6) {
       boxAo = 1.0 - 0.62 * exp(-bd * 55.0) - 0.20 * exp(-bd * 14.0);
       box = boxShadow(vWorld + n * 0.001, sun, 0.10);
-      if (uLed > 0.0) led = ledLight(vWorld, n);
     }
   }
   float shut = clamp(1.0 - contact, 0.0, 1.0) * boxAo;
@@ -177,8 +170,6 @@ void main() {
   }
 
   if (uProps > 0.5) {
-    c += led * mix(0.25, 1.0, clamp(1.0 - contact, 0.0, 1.0)) * mix(0.55, 1.0, ao);
-
     // The pulse and what it leaves: light under the snow, brightest where the cover is thin.
     float at = 1.0 - (uHome.y / depth);
     if (at > -0.06 && uPulse.y + uPulse.z > 0.001) {

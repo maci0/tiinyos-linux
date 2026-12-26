@@ -145,7 +145,7 @@ func (p *page) showUpdates(app string, rows []updateRow) {
 		case r.Available:
 			values = append(values, cell{installed + " to " + latest, p.Bold})
 			if r.Component == "launcher" {
-				values = append(values, plain(releasePage))
+				values = append(values, plain("Run `tiinyos update` to install it."))
 			} else if _, err := os.Lstat(filepath.Join(app, ".pinned")); err == nil {
 				values = append(values, plain("Updates are off. Run `tiinyos unpin` to allow them."))
 			} else {

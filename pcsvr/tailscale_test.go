@@ -157,6 +157,35 @@ func TestTailnetDevice(t *testing.T) {
 	}
 }
 
+func TestTailnetInterval(t *testing.T) {
+	const ip = "100.64.0.2"
+	s := newState(config{DeviceTTL: defaultDeviceTTL})
+	fake, discovery := newFakeTailnet(s, tailnetFixture(tailnetBox("box", ip)), nil)
+	expect := func(when string, want time.Duration) {
+		t.Helper()
+		if got := discovery.interval(); got != want {
+			t.Errorf("%s: interval %v, want %v", when, got, want)
+		}
+	}
+	now := time.Now()
+	discovery.refresh(t.Context(), now)
+	expect("no Tiiny", tailnetIdleEvery)
+
+	fake.devices = map[string]string{ip: "fixture"}
+	now = now.Add(tailnetIdleEvery)
+	discovery.refresh(t.Context(), now)
+	expect("reachable Tiiny", tailnetEvery)
+
+	fake.status = []byte(`{"BackendState":"Stopped"}`)
+	discovery.refresh(t.Context(), now.Add(tailnetEvery))
+	expect("stopped tunnel", tailnetIdleEvery)
+
+	s.mu.Lock()
+	s.found["fixture"] = &device{DeviceID: "fixture", IPv4Addresses: []ipOnIface{{Interface: "tailscale0", Address: ip}}}
+	s.mu.Unlock()
+	expect("advertised by a local Tiiny", tailnetEvery)
+}
+
 func TestTailnetIdentity(t *testing.T) {
 	ctx, now := context.Background(), time.Now()
 	const first, second = "100.64.0.2", "100.64.0.3"

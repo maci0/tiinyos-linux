@@ -11,6 +11,9 @@ import sys
 
 PIN = re.compile(r"([\w-]+)\|(v?\d+\.\d+\.\d+)\|(\w+)\|https://github.com/([\w.-]+/[\w.-]+)/releases/download/([\w.-]+)/([\w.-]+)\|[a-f0-9]{64}")
 
+# Archives that a pinned installer script downloads. The Store shows their size.
+ARCHIVES = {"memmy": "memmy-agent-linux-cli.tar.gz"}
+
 
 def replacements(pins, release):
     name, old, _, repo, tag, _ = pins[0].groups()
@@ -35,6 +38,10 @@ def replacements(pins, release):
             raise ValueError(f"missing asset or digest for {asset_name}")
         size = size or int(asset["size"])
         changes[pin[0]] = "|".join([name, old.replace(number, new), pin[3], url, asset["digest"][7:]])
+    if name in ARCHIVES:
+        size = next((int(a["size"]) for a in release["assets"] if a["name"] == ARCHIVES[name]), None)
+        if not size:
+            raise ValueError(f"missing {ARCHIVES[name]}")
     return changes, (new, size)
 
 

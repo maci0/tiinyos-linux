@@ -22,3 +22,15 @@ class UpdateTest(unittest.TestCase):
         assets.pop()
         with self.assertRaises(ValueError):
             replacements(pins, release)
+
+    def test_installer_reports_archive_size(self):
+        url = "https://github.com/MemTensor/memmy-agent/releases/download/v1.0.0/install.sh"
+        pins = list(PIN.finditer(f"memmy|1.0.0|source|{url}|" + "a" * 64))
+        assets = [{"name": "install.sh", "browser_download_url": url.replace("1.0.0", "1.1.0"),
+                   "size": 12, "digest": "sha256:" + "b" * 64},
+                  {"name": "memmy-agent-linux-cli.tar.gz", "browser_download_url": "", "size": 3400}]
+        release = {"tag_name": "v1.1.0", "assets": assets, "draft": False, "prerelease": False}
+        self.assertEqual(replacements(pins, release)[1], ("1.1.0", 3400))
+        assets.pop()
+        with self.assertRaises(ValueError):
+            replacements(pins, release)

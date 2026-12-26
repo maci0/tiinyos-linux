@@ -8,12 +8,12 @@ export const BOX_HALF = new Vector3(0.071, 0.0125, 0.04);
 const BOX_YAW = 0.50;
 const BOX_POSE = new Matrix4().compose(
   new Vector3(0, 0.0140, 0),
-  new Quaternion().setFromEuler(new Euler(0.10, BOX_YAW, -0.040, "YXZ")),
+  new Quaternion().setFromEuler(new Euler(0.16, BOX_YAW, -0.040, "YXZ")),
   new Vector3(1, 1, 1),
 );
 
-/** Centre of the port opening and the direction it faces, in box space. */
-const PORT = new Vector3(-BOX_HALF.x, 0.0012, 0.004);
+/** Mouth of the data port, the nearer of the two in this end, in box space. */
+const PORT = new Vector3(-BOX_HALF.x, 0, 0.0102);
 
 export const PLUG = {
   /** Metal shell, moulded body and strain relief along the plug's axis, metres. */
@@ -24,7 +24,8 @@ export const PLUG = {
 };
 export const PLUG_LENGTH = PLUG.shell + PLUG.body + PLUG.boot;
 
-const INK: Tint = [0.038, 0.058, 0.068, 0];
+/** The box shader paints its own parts. */
+const BODY: Tint = [0.10, 0.105, 0.112, 1];
 const RUBBER: Tint = [0.022, 0.030, 0.035, 0];
 const STEEL: Tint = [0.52, 0.56, 0.58, 1];
 const VOID: Tint = [0.002, 0.003, 0.004, 0];
@@ -67,11 +68,6 @@ in vec3 vWorld;
 in vec4 vTint;
 layout(location = 0) out vec4 outColor;
 uniform float uFlood;
-#ifdef BOX
-const float SHEEN = 0.75;
-#else
-const float SHEEN = 0.30;
-#endif
 ${NOISE}
 ${WORLD}
 ${FINISH}
@@ -79,6 +75,50 @@ ${TERRAIN_LOOKUP}
 ${BOX_LIGHT}
 
 float pill(vec2 p, float half_, float r) { p.x -= clamp(p.x, -half_ + r, half_ - r); return length(p) - r; }
+
+#ifdef BOX
+/** Distance to a line from a to b. */
+float seg(vec2 p, vec2 a, vec2 b) {
+  vec2 d = b - a;
+  return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0));
+}
+
+float roundRect(vec2 p, vec2 half_, float r) {
+  vec2 q = abs(p) - half_ + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+/** Share of a pixel covered by stripes one unit apart, so fine print fades to grey instead of flickering. */
+float stripes(float at, float share) {
+  float w = max(fwidth(at), 1e-4);
+  vec2 e = at + vec2(0.5, -0.5) * w;
+  vec2 area = floor(e) * share + min(fract(e), share);
+  return clamp((area.x - area.y) / w, 0.0, 1.0);
+}
+
+/** Slanted vent slots between from and to. */
+float slots(vec2 q, float from, float to) {
+  const float PITCH = 0.0029;
+  float x = q.x - q.y * 0.62;
+  float mid = (clamp(floor((x - from) / PITCH), 0.0, floor((to - from) / PITCH) - 1.0) + 0.5) * PITCH + from;
+  return pill(vec2(q.y, (x - mid) * 0.85), 0.0040, 0.00082);
+}
+
+/** The engraved lines of the front panel, in metres from its vented end and its long edge. */
+float engraving(vec2 f) {
+  float d = abs(roundRect(f - vec2(0.1222, 0.0320), vec2(0.0133, 0.0242), 0.0016));
+  d = min(d, seg(f, vec2(0.1065, 0.0080), vec2(0.1065, 0.0330)));
+  d = min(d, seg(f, vec2(0.1065, 0.0330), vec2(0.0750, 0.0690)));
+  d = min(d, seg(f, vec2(0.1050, 0.0690), vec2(0.0560, 0.0690)));
+  d = min(d, seg(f, vec2(0.0560, 0.0690), vec2(0.0530, 0.0735)));
+  d = min(d, seg(f, vec2(0.0530, 0.0735), vec2(0.0235, 0.0735)));
+  d = min(d, seg(f, vec2(0.0235, 0.0735), vec2(0.0235, 0.0260)));
+  d = min(d, seg(f, vec2(0.0075, 0.0400), vec2(0.0400, 0.0070)));
+  d = min(d, seg(f, vec2(0.0075, 0.0280), vec2(0.0270, 0.0075)));
+  d = min(d, seg(f, vec2(0.0075, 0.0400), vec2(0.0075, 0.0650)));
+  return min(d, seg(f, vec2(0.0075, 0.0650), vec2(0.0165, 0.0740)));
+}
+#endif
 
 /** What a satin surface sees along r: sky, lit snow, and the giant bar smeared by roughness. */
 vec3 around(vec3 r, float rough, float power) {
@@ -104,6 +144,7 @@ void main() {
   vec3 glow = vec3(0.0);
   float frost = 0.0;
   float inset = 1.0;
+  float sheen = 0.30;
 
   vec2 huv = worldToWarp(vWorld.xz);
   vec4 ht = texture(uHeight, huv);
@@ -111,55 +152,118 @@ void main() {
 
 #ifdef BOX
   vec3 p = vLocal;
-  // The top is very slightly domed, so reflections slide across it instead of filling it.
-  n = normalize(n + mat3(transpose(uBoxInv)) * vec3(p.x * 1.1, 0.0, p.z * 1.9) * smoothstep(0.7, 1.0, vLocalNormal.y));
   float px = length(fwidth(p));
-  // One seam around the slab.
-  float side = 1.0 - abs(vLocalNormal.y);
-  float seam = smoothstep(px * 0.75 + 0.00022, 0.00018, abs(p.y + 0.0048)) * side;
-  inset *= 1.0 - 0.72 * seam;
-  n = normalize(n + vec3(0.0, 0.25, 0.0) * smoothstep(0.0011, 0.0004, abs(p.y + 0.0056)) * side);
+  float top = smoothstep(0.7, 1.0, vLocalNormal.y);
+  float side = 1.0 - smoothstep(0.02, 0.35, abs(vLocalNormal.y));
+  mat3 turn = mat3(transpose(uBoxInv));
 
-  // Mineral finish: a very fine tooth, no pattern.
+  // Bead-blasted aluminium, polished where the edges are chamfered.
   float tooth = gnoise(p.xz * 900.0 + p.y * 700.0);
   albedo *= 1.0 + 0.10 * tooth * smoothstep(0.0012, 0.0003, px);
+  rough = 0.42;
+  float rim = 1.0 - side;
+  albedo = mix(albedo * 1.25, vec3(0.62, 0.63, 0.64), rim);
+  rough = mix(rough, 0.24, rim);
+  metal = mix(0.72, 0.55, rim);
+  // The snow lights the lower half of the sides, and the overhanging chamfer shades the top of them.
+  inset *= mix(1.0, mix(1.22, 0.86, smoothstep(-uBoxHalf.y, uBoxHalf.y, p.y)), side);
 
-  if (vLocalNormal.z > 0.5) {
-    float d = pill(p.xy - LED_AT.xy, LED_HALF, 0.00155);
-    float lens = smoothstep(px * 0.6, -px * 0.6, d);
-    float rim = smoothstep(px * 0.8 + 0.0004, 0.0, abs(d)) * (1.0 - lens);
-    inset *= 1.0 - 0.5 * rim;
-    albedo = mix(albedo, vec3(0.0016, 0.0030, 0.0036), lens);
-    rough = mix(rough, 0.16, lens);
-    float along = 1.0 - 0.25 * pow(abs(p.x) / LED_HALF, 4.0);
-    float core = smoothstep(0.0, -0.0011, d);
-    glow += uLed * lens * mix(AMBER * 1.3, CORE * 1.7, core) * along;
-    glow += uLed * (1.0 - lens) * (AMBER * 0.55 * exp(-max(d, 0.0) * 620.0) + AMBER * 0.05 * exp(-max(d, 0.0) * 110.0));
+  // The front is one sheet of black glass inside the chamfer.
+  float pane = roundRect(p.xz, uBoxHalf.xz - 0.0017, 0.0110);
+  float glass = smoothstep(px * 0.5, -px * 0.5, pane) * top;
+  if (glass > 0.0) {
+    n = normalize(n + turn * vec3(p.x * 0.35, 0.0, p.z * 0.6) * glass);
+    vec2 f = vec2(uBoxHalf.x - p.x, uBoxHalf.z - p.z);
+    vec3 print = vec3(0.0055, 0.0060, 0.0070);
+
+    // Hatching over the fan, cut to a slanted outline.
+    float cut = max(max(0.0270 - f.x, f.x - 0.1045), max(0.0115 - f.y, f.y - 0.0395));
+    cut = max(cut, max((0.0555 - f.x - f.y) * 0.7071, (f.x + f.y - 0.1300) * 0.7071));
+    float hatch = stripes((f.x + f.y) / 0.0030, 0.42) * smoothstep(px * 0.5, -px * 0.5, cut);
+    print = mix(print, vec3(0.225, 0.235, 0.245), hatch);
+
+    // Grooves catch the sky on one wall and lose it on the other.
+    float groove = smoothstep(0.00045 + px * 0.6, 0.0001, engraving(f)) * 0.0004 / max(0.0004, px * 0.6);
+    print += groove * vec3(0.075, 0.080, 0.086);
+
+    // Raised pill with the microphone and the power button.
+    vec2 b = f - vec2(0.1211, 0.0656);
+    float oval = pill(b, 0.0138, 0.0078);
+    print = mix(print, vec3(0.026, 0.027, 0.029), smoothstep(px * 0.5, -px * 0.5, oval));
+    print += vec3(0.09) * smoothstep(0.0004 + px * 0.6, 0.0, abs(oval));
+    print = mix(print, vec3(0.0), smoothstep(px * 0.5, -px * 0.5, pill(b + vec2(0.0062, 0.0), 0.0017, 0.0004)));
+    float knob = length(p.xz - LED_AT.xz) - LED_RADIUS;
+    print += vec3(0.11) * smoothstep(0.0003 + px * 0.6, 0.0, abs(knob));
+
+    // Screws in the corners.
+    vec2 c4 = abs(p.xz) - uBoxHalf.xz + 0.0062;
+    print += vec3(0.05) * smoothstep(0.0003 + px * 0.6, 0.0, abs(length(c4) - 0.0014));
+
+    float lit = smoothstep(px * 0.6, -px * 0.6, knob);
+    float core = exp(-pow(max(knob + LED_RADIUS, 0.0) / (LED_RADIUS * 0.62), 2.0));
+    glow += glass * uLed * lit * mix(AMBER * 1.1, CORE * 2.2, core);
+    glow += glass * uLed * (1.0 - lit) * (AMBER * 0.60 * exp(-max(knob, 0.0) * 420.0) + AMBER * 0.10 * exp(-max(knob, 0.0) * 90.0));
+
+    albedo = mix(albedo, print, glass);
+    metal = mix(metal, 0.0, glass);
+    rough = mix(rough, 0.05, glass);
+    sheen = mix(sheen, 1.0, glass);
+  }
+
+  float hole = 0.0;
+  if (abs(vLocalNormal.z) > 0.5) {
+    vec2 q = p.xy - vec2(0.0, 0.0010);
+    hole = smoothstep(px * 0.5, -px * 0.5, slots(q, -0.036, 0.014));
+    // The lower lip of each slot shows its thickness.
+    float lip = smoothstep(px * 0.5, -px * 0.5, slots(q - vec2(0.0, 0.0007), -0.036, 0.014));
+    inset *= 1.0 + 0.7 * hole * (1.0 - lip);
+    hole *= mix(0.55, 1.0, lip);
+    // The end cap is plastic, for the antennas, and wraps around the corner.
+    float cap = smoothstep(-px * 0.5, px * 0.5, p.x - 0.049) * side;
+    albedo = mix(albedo, vec3(0.020, 0.021, 0.023), cap);
+    metal *= 1.0 - cap;
+    inset *= 1.0 - 0.6 * smoothstep(0.0003 + px * 0.6, 0.0, abs(p.x - 0.049)) * side;
+  }
+  if (vLocalNormal.x > 0.5) {
+    albedo = mix(albedo, vec3(0.020, 0.021, 0.023), side);
+    metal *= 1.0 - side;
+    hole = smoothstep(px * 0.5, -px * 0.5, slots(p.zy, -0.030, 0.030));
   }
   if (vLocalNormal.x < -0.5) {
-    vec2 q = vec2(p.z - 0.004, p.y - 0.0012);
-    float d = pill(q, 0.0072, 0.0026);
-    float hole = smoothstep(px * 0.5, -px * 0.5, d);
-    float ring = smoothstep(0.0009 + px * 0.5, 0.0007, d) * (1.0 - hole);
+    // Two USB-C ports share a knurled recess.
+    float dish = pill(p.zy, 0.0208, 0.0068);
+    float inside = smoothstep(px * 0.5, -px * 0.5, dish);
+    vec2 knurl = p.zy / 0.0009;
+    float grip = sin((knurl.x + knurl.y) * 3.1416) * sin((knurl.x - knurl.y) * 3.1416) * smoothstep(0.0008, 0.0002, px);
+    albedo = mix(albedo, vec3(0.070, 0.073, 0.078) * (1.0 + 0.5 * grip), inside);
+    metal = mix(metal, 0.35, inside);
+    rough = mix(rough, 0.55, inside);
+    // The upper wall of the recess is in shade; the lower one faces the sky.
+    float wall = smoothstep(0.0009 + px * 0.5, 0.0, abs(dish));
+    n = normalize(n - vec3(0.0, p.y * 90.0, 0.0) * wall);
+    vec2 q = vec2(abs(p.z) - 0.0102, p.y);
+    float d = pill(q, 0.0047, 0.00175);
+    float mouth = smoothstep(px * 0.5, -px * 0.5, d);
+    float shell = smoothstep(0.0006 + px * 0.5, 0.0004, d) * (1.0 - mouth);
+    albedo = mix(albedo, vec3(0.40, 0.42, 0.44), shell);
+    metal = mix(metal, 1.0, shell);
+    rough = mix(rough, 0.3, shell);
+    hole = mouth;
     vec3 rl = normalize(mat3(uBoxInv) * -v);
-    vec2 deep = q + rl.zy / max(rl.x, 0.2) * 0.005;
-    float tongue = smoothstep(px, -px, pill(deep, 0.0046, 0.0007)) * hole;
-    albedo = mix(albedo, vec3(0.40, 0.44, 0.46), ring);
-    metal = mix(metal, 1.0, ring);
-    rough = mix(rough, 0.3, ring);
-    inset *= 1.0 - 0.97 * hole;
-    glow += tongue * vec3(0.012, 0.022, 0.028) * (1.0 - uBar * 0.0);
+    vec2 deep = q + rl.zy / max(rl.x, 0.2) * 0.004;
+    glow += smoothstep(px, -px, pill(deep, 0.0034, 0.0004)) * mouth * vec3(0.012, 0.022, 0.028);
   }
+  inset *= 1.0 - 0.97 * hole;
   // Snow that blew over the sheltered corner and stuck to the edges.
   float up = clamp(n.y, 0.0, 1.0);
   vec2 w = vWorld.xz;
   float drift = gnoise(w / 0.021) * 0.5 + gnoise(w / 0.008 + 5.0) * 0.32 + gnoise(w / 0.003) * 0.2;
-  float corner = p.x * 9.0 - p.z * 11.0 - 0.62;
+  float corner = p.x * 9.0 - p.z * 11.0 - 0.80;
   frost = smoothstep(0.02, 0.34, corner + drift * 0.75) * smoothstep(0.35, 0.85, up);
   float cling = smoothstep(0.0034, 0.0004, above + drift * 0.0022);
   frost = max(frost, cling * 0.92);
   float powder = smoothstep(0.55, 0.9, gnoise(w / 0.0016) * 0.6 + drift * 0.4 + 0.22 * corner) * up;
-  frost = max(frost, powder * 0.75);
+  frost = max(frost, powder * 0.45);
 #endif
 
   float ao = mix(0.35, 1.0, smoothstep(-0.001, 0.016, above));
@@ -176,15 +280,10 @@ void main() {
   band *= 1.0 - 0.24 * uHush;
   vec3 warm = vec3(1.0, 0.62, 0.30) * clamp(dot(n, sun), 0.0, 1.0) * 2.6 * power * shade;
   vec3 diffuse = (sky + band) * ao + warm;
-  vec3 led = vec3(0.0);
-#ifndef BOX
-  led = ledLight(vWorld, n);
-#endif
-  diffuse += led;
 
   vec3 r = reflect(-v, n);
   float f0 = mix(0.045, 0.75, metal);
-  float fres = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * mix(SHEEN, 1.0, metal);
+  float fres = f0 + (1.0 - f0) * pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 5.0) * mix(sheen, 1.0, metal);
   vec3 spec = around(r, rough, power) * fres * mix(vec3(1.0), albedo * 1.6, metal);
   vec3 c = (albedo * diffuse * (1.0 - metal) + spec * mix(ao, 1.0, 0.3)) * inset;
 
@@ -211,7 +310,7 @@ export function propMaterial(uniforms: Record<string, IUniform>, kind: "box" | "
 
 function boxGeometry(): BufferGeometry {
   // The outline lies in plan (x, z) and is extruded along y; (a, b, c) to (a, c, -b) keeps handedness.
-  return new Shape().slab(BOX_HALF.x * 2, BOX_HALF.z * 2, BOX_HALF.y * 2, 0.0135, 0.0046, INK, (a, b, c) => [a, c, -b], 14, 8).build();
+  return new Shape().slab(BOX_HALF.x * 2, BOX_HALF.z * 2, BOX_HALF.y * 2, 0.0125, 0.0013, BODY, (a, b, c) => [a, c, -b], 14, 8).build();
 }
 
 /** The plug points along +x with its tip at the origin. */

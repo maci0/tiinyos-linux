@@ -27,6 +27,9 @@ func TestReadoutChild(t *testing.T) {
 		t.Skip("started by other tests")
 	}
 	serviceURL = os.Getenv("TIINY_TEST_SERVICE")
+	if url := os.Getenv("TIINY_TEST_RELEASES"); url != "" {
+		releases = url
+	}
 	usbState = func() string { return os.Getenv("TIINY_TEST_USB") }
 	if rows := os.Getenv("TIINY_TEST_ROWS"); rows != "" {
 		payload = zipOf(t, map[string]string{"linux/fetch": "#!/bin/sh\ncat <<'ROWS'\n" + rows + "\nROWS\n"})
@@ -198,7 +201,7 @@ func views(t *testing.T) []view {
 		{"unusable", "doctor", empty, noService, nil, 3, []string{
 			"  Desktop            not installed", "                     Launch tiinyos to install the desktop.", "  5 of 6 checks need attention. Run tiinyos, then tiinyos doctor again."}},
 		{"updates", "update --check", empty, noService, []string{"TIINY_TEST_ROWS=" + updateRows}, 4, []string{
-			"  Launcher   " + version + " to 0.12.0", "             " + releasePage, "  Desktop    1.1.2 to 1.1.5", "             Desktop update lookup failed",
+			"  Launcher   " + version + " to 0.12.0", "             Run tiinyos update to install it.", "  Desktop    1.1.2 to 1.1.5", "             Desktop update lookup failed",
 			"  Desktop    1.1.5, current", "  Desktop    not installed, 1.1.5 available", "  Check the network, then run tiinyos update --check again."}},
 		{"agents", "agents list", empty, noService, nil, 0, []string{
 			"  Install one with tiinyos agents install NAME."}},

@@ -13,7 +13,7 @@ The Qwen4 Linux experiment is archived below. The bundled overlay no longer list
 
 With the Tiiny CLI connected, `tiinyos models convert OWNER/REPO --check`
 compares public Hugging Face metadata against `tiiny import --list` without
-downloading weights (preliminary match). Omit `--check` to run Tiiny's
+downloading weights. The match is preliminary. Omit `--check` to run Tiiny's
 interactive importer for final inspection and confirmation. Private repos and
 incomplete cards may skip the metadata check.
 
@@ -41,10 +41,16 @@ directory must be new and its parent must exist.
 
 ```sh
 tiinyos models export qwen3_0.6b ./checkpoint ./runtime
+tiinyos models export muse_glimmer_1_5_30b ./checkpoint ./runtime --context-length 128K --dflash2 ./dflash2
 ```
 
-Stages compilation beside the destination and verifies manifest, graphs, and
-weight packages before publishing; leaves the device catalog unchanged. Copy
+Extra flags after the output directory are forwarded to `tiiny-export` (for
+example `--context-length`, `--dflash2`, `--weight-bits`, or `--act-bits`),
+except flags owned by the staging wrapper (`--model-type`, `--model-dir`,
+`--project-root`, `--work-dir`, `--output-dir`, `--output-name`, `--ui`).
+The command compiles in a staging directory beside the destination and verifies
+the manifest, graphs, and weight packages before publishing. It leaves the
+device catalog unchanged. Copy
 the output directory to the Pocket and run the matching
 [Tiiny runtime demo](https://github.com/Tiiny-AI/tiiny-export/tree/main/tiiny_export/vendor/tiiny_example)
 from the parent of `runtime`:
@@ -56,7 +62,10 @@ LD_LIBRARY_PATH=/data/houmo-sdk/hal/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH} \
 ```
 
 The [tested exporter revision](https://github.com/Tiiny-AI/tiiny-export/blob/46c548e60a206e3381c55d00140760f9fe5672b5/tiiny_export/exporters/registry.py)
-has no Qwen4 profile. The 3.6 graph lacks Qwen4's gated residual connections,
+and `tiiny-export` 0.2.0+ (checked through `cfd57e3` on 2026-12-26, which added
+`qwen3_5_9b_mtp`, `muse_glimmer_1_5_30b` with `--context-length` and
+`--dflash2`, ASR/TTS exporters, and opt-in `O_DIRECT` weight loading) still have
+no Qwen4 profile. The 3.6 graph lacks Qwen4's gated residual connections,
 n-gram embeddings and attention indexer. Using the 3.6 profile for those
 weights would produce an incompatible computation.
 
@@ -234,13 +243,13 @@ file without changing defaults: `TIINY_MODEL_STORE="$PWD/catalog.json" tiinyos`.
 }
 ```
 
-- **Add a card** with a unique `id`, a `name` and a `type`. The desktop adds
+- Add a card with a unique `id`, a `name` and a `type`. The desktop adds
   the type to its filters. Existing device identities and variant IDs win
   collisions. Use a distinct prefix such as `local/`.
-- **Edit a listing** by matching the exact group `id` in the device's
+- Edit a listing by matching the exact group `id` in the device's
   `/api/v1/models/online_models` response. Omitted fields stay unchanged.
   Unknown IDs are ignored. Only the original device variants can be downloaded.
-- **Share definitions** by editing [linux/model-store.json](../linux/model-store.json)
+- Share definitions by editing [linux/model-store.json](../linux/model-store.json)
   before building. Personal entries replace bundled entries with the same
   ID in the same section. Remove the personal file and restart to revert.
 
@@ -249,12 +258,13 @@ Optional text fields: `description`, `model_task`, `params`, `size`,
 `context_window` accepts a positive integer or text. `supported` and
 `capabilities` take up to 32 strings each.
 
-Applies to successful Store directory reads. New cards are metadata only (to
-run, import a supported model or use a device entry); overlays cannot set
+Overlays apply to successful Store directory reads. New cards are metadata only;
+to run a model, import a supported one or use a device entry. Overlays cannot set
 downloads, installed state, online API responses, or workspace access.
 
-Limits: 256 entries/section, 1 MiB JSON (invalid files skipped with a warning).
-Validate from repo root before restarting:
+Each section holds up to 256 entries, and the JSON file up to 1 MiB. Invalid
+files are skipped with a warning. Validate from the repository root before
+restarting:
 
 ```sh
 node -e 'require("./linux/model-store.js").read(process.argv[1])' "$PWD/catalog.json"

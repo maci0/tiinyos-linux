@@ -1,6 +1,6 @@
 # Launcher
 
-`tiinyos.sh` installs/updates official TiinyOS and Electron via `fetch` (Go,
+`tiinyos.sh` installs and updates official TiinyOS and Electron via `fetch` (Go,
 `../fetch/`), unpacking Tiiny's installer with the adjacent `7zz`. It starts
 `pcsvr` on port 60000, runs Electron with `main.js`, writes
 `~/.local/share/applications/tiinyos.desktop` (app menu, icon, `tiinyai://`
@@ -15,7 +15,7 @@ fails, existing installs launch their current version; first installs can fall
 back to the SHA-256-pinned release.
 
 Before activating an unpinned update, the launcher uses Electron (Node mode)
-to apply Linux patches and parse staged scripts. Missing/ambiguous chunks,
+to apply Linux patches and parse staged scripts. Missing or ambiguous chunks,
 changed targets, syntax errors, or a 30 s timeout reject the candidate
 (installer stays cached). On confirmed patch mismatch, repeat extraction is
 skipped for 24 h or until the installer, runtime, or launcher changes; download
@@ -58,7 +58,7 @@ The window uses Wayland when `XDG_SESSION_TYPE` is `wayland` or
 ## Control Center
 
 [PC Service Control Center](http://127.0.0.1:60001/) (loopback, while running)
-inspects devices, network status, and logs. Also at
+inspects devices, network status, and logs. The same page is at
 [60000/webui](http://127.0.0.1:60000/webui). TiinyOS 1.0.x ships none, so
 `pcsvr` serves a small status page of its own (`../pcsvr/webui.html`).
 
@@ -79,7 +79,7 @@ env -u WAYLAND_DISPLAY XDG_SESSION_TYPE=x11 DISPLAY=:99 dist/tiinyos --remote-de
 ```
 
 With no box, `fetch("http://api.tiiny/v1/models")` in the renderer
-returns pcsvr’s 502 `no device`, confirming the name reached the service.
+returns pcsvr's 502 `no device`, confirming the name reached the service.
 
 ## Log lines that remain
 

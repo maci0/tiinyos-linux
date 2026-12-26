@@ -100,6 +100,7 @@ function agents(rows: string[][]): Agent[] {
     if (!name || !description) throw new Error(`Agent ${id} has no name or description for the site`);
     if (!existsSync(new URL(`linux/agent-previews/${preview}`, root))) throw new Error(`Agent ${id} has no preview`);
     const bytes = Number(total) || own?.platform.downloadBytes;
+    if (bytes && bytes < 5e5) throw new Error(`Agent ${id} lists a ${bytes}-byte download, likely only its installer`);
     return {
       id,
       name,

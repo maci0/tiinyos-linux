@@ -24,6 +24,7 @@ import (
 
 const (
 	tailnetEvery       = 2 * time.Second
+	tailnetIdleEvery   = 10 * time.Second
 	tailnetStatusLimit = 2 << 20
 	tailnetProbes      = 4
 )
@@ -253,16 +254,29 @@ func (s *state) fetchTailnetDevice(ctx context.Context, source, ip string) (*dev
 }
 
 func (t *tailnetDiscovery) run(ctx context.Context) {
-	tick := time.NewTicker(tailnetEvery)
-	defer tick.Stop()
 	for {
-		t.refresh(ctx, time.Now())
+		start := time.Now()
+		t.refresh(ctx, start)
 		select {
 		case <-ctx.Done():
 			return
-		case <-tick.C:
+		case <-time.After(time.Until(start.Add(t.interval()))):
 		}
 	}
+}
+
+// interval is longer while no Tiiny is reachable or advertised on Tailscale, since
+// every status read starts a process.
+func (t *tailnetDiscovery) interval() time.Duration {
+	for _, probe := range t.probes {
+		if probe.peer != nil {
+			return tailnetEvery
+		}
+	}
+	if len(t.state.advertisedTailnet()) != 0 {
+		return tailnetEvery
+	}
+	return tailnetIdleEvery
 }
 
 func (t *tailnetDiscovery) note(problem string) {

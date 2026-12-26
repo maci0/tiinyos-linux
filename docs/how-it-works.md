@@ -20,11 +20,11 @@ through unbuffered.
 
 Over USB the box is a network gadget with its own DHCP server. pcsvr watches
 for its link (USB manufacturer `Tiiny`), including hot-plugs. If it lacks an
-address, pcsvr acquires a lease via NetworkManager (passwordless) or opens
-“Connect Tiiny over USB” in the app's style. “Set up USB” runs `pcsvr` once via
-`pkexec` to bring up the link, run DHCP, and set the address (no DHCP client or
-network daemon needed). "Use Wi-Fi instead" or cancel skips USB until next
-plug-in; Wi-Fi needs none of this. With systemd-networkd, install
+address, pcsvr acquires a lease through NetworkManager without a password, or
+opens "Connect Tiiny over USB" in the app's style. "Set up USB" runs `pcsvr` once
+via `pkexec` to bring up the link, run DHCP, and set the address, so no DHCP
+client or network daemon is needed. "Use Wi-Fi instead" or cancel skips USB until
+the next plug-in; Wi-Fi needs none of this. With systemd-networkd, install
 `linux/tiiny-usb.network` once to avoid prompts.
 
 <p>
@@ -37,12 +37,12 @@ External programs use `http://openai.api.tiiny/v1`,
 `http://anthropic.api.tiiny`, and `http://ollama.api.tiiny` (served by the box
 on port 80). pcsvr checks `/etc/hosts` first: if all three are already present
 (any address), TiinyOS leaves them alone and never prompts. Otherwise, once
-connected, it offers setup ("Not now" waits for next start or API Key page;
-"Don't ask again" is final). One `pkexec` prompt writes a marked block pointing
+connected, it offers setup. "Not now" waits for the next start or the API Key
+page; "Don't ask again" is final. One `pkexec` prompt writes a marked block pointing
 to the box's current address. pcsvr rechecks every 2 s against discovery; when
 the address changes (USB is `172.29.41.121`; Wi-Fi is router-assigned), TiinyOS
-offers to update it. Nothing listens on local port 80. Undo by deleting the
-`tiinyos api names` block from `/etc/hosts`.
+offers to update it. Nothing listens on local port 80. To undo the setup, delete
+the `tiinyos api names` block from `/etc/hosts`.
 
 Alternatively, on hosts resolving `.local` (avahi + nss-mdns), the box's mDNS
 names work without setup: `http://openai.api.tiiny.local/v1`,
@@ -73,27 +73,31 @@ TiinyOS 1.1.5 launches under Xvfb and connects to Linux pcsvr; 1.1.2 also ran
 on KDE Wayland. Earlier hardware checks used 1.0.3 / box OS 0.1.39; see
 [box app checks on OS 0.1.61](agent-store.md#box-apps-partial-support).
 
-1.0.3 under Xvfb (mouse/keyboard): streamed chat over USB and Wi-Fi with
-same-session switching within 2 s; model store, dashboard (NPU/SoC/RAM), vault,
-history, agent store with no renderer errors; post-power-up lock state;
-first-start download and update check; USB setup via NetworkManager, in-app
-polkit prompt (no daemon), and `tiiny-usb.network` (networkd in namespace).
-Chat worked under headless KWin; physical Wayland was untested.
+With 1.0.3 under Xvfb, driven by mouse and keyboard, these worked:
 
-Box OS 0.1.33 lacks two app 1.0.3 routes (model update check, agent store list;
-pcsvr serves the latter from the box's app list) and its OS update check takes
-7–14 s vs the app's 5 s limit (pcsvr caches the result for the next poll).
-Updating via Settings fixes the first two (checked on 0.1.39; box asks for
-device password once after update).
+- streamed chat over USB and Wi-Fi, switching within 2 s in the same session
+- model store, dashboard (NPU, SoC, RAM), vault, history and agent store, with no
+  renderer errors
+- the lock state after power-up
+- the first-start download and the update check
+- USB setup through NetworkManager, the in-app polkit prompt (no daemon), and
+  `tiiny-usb.network` (networkd in a namespace)
+
+Chat also worked under headless KWin. 1.0.3 was not tested on physical Wayland.
+
+Box OS 0.1.33 lacks two routes that app 1.0.3 calls: the model update check and
+the agent store list, which pcsvr serves from the box's app list. Its OS update
+check takes 7 to 14 s against the app's 5 s limit, so pcsvr caches the result for
+the next poll. Updating from Settings fixes the two missing routes (checked on
+0.1.39). The box asks for the device password once after the update.
 
 OCR uses built-in Tesseract (`tesseract.js`, Linux default; the
-`@napi-rs/system-ocr` load warning is harmless). Not ported: text selection
-helpers and the Windows auto-update installer (launcher updates instead).
-Image resizing uses sharp's WebAssembly build from npm (native Linux addon
-crashes under Electron). x64 only. Future releases may need new pcsvr routes.
+`@napi-rs/system-ocr` load warning is harmless). The text selection helpers and
+the Windows auto-update installer are not ported; the launcher does the updates.
+Image resizing uses sharp's WebAssembly build from npm because the native Linux
+addon crashes under Electron. The port is x64 only. Future releases may need new pcsvr routes.
 To run an older installed version, point `~/.local/share/tiinyos/app/current`
 at it and launch with `TIINY_APP_UPDATE=0`.
-
 
 ## References
 
@@ -146,7 +150,8 @@ subsequent user edits.
 Install Tailscale, run `tailscale up`, then enable remote access in TiinyOS
 Settings using the same account.
 
-pcsvr runs `tailscale status --json` every 2 s and probes same-account peers
+pcsvr runs `tailscale status --json` every 10 s, or every 2 s while a Tiiny is
+reachable or advertised on Tailscale. It probes same-account peers
 on port 39218 (`/device.json`); tagged, shared, or other-user nodes are never
 contacted. USB/LAN routes take priority. Tailscale requests bind to this host's
 Tailscale address, so they fail when the tunnel is down.

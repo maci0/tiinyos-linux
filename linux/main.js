@@ -486,13 +486,21 @@ async function startLinuxAgent(event, owner, action, name, operation) {
       ready = await require.cache[vendorMain]?.linuxMeetingHandoff?.(event.senderFrame,
         raw => require("./agent-store").matchesLinuxOffer(raw, packaged, name), handoff => {
           if (owner.isDestroyed() || !owner.isFocused() || linuxAgentWindow(event) !== owner) throw Error();
-          const dir = path.join(env.XDG_CONFIG_HOME || path.join(require("node:os").homedir(), ".config"), "tiiny-ai", "companion-bootstrap");
-          fs.mkdirSync(dir, {recursive:true,mode:0o700});
-          const temp = path.join(dir, handoff.handoffId + ".tmp");
+          let dir = env.XDG_CONFIG_HOME || path.join(require("node:os").homedir(), ".config");
+          for (const segment of ["tiiny-ai", "companion-bootstrap"]) {
+            dir = path.join(dir, segment);
+            fs.mkdirSync(dir, {recursive:true,mode:0o700});
+            if (!fs.lstatSync(dir).isDirectory()) throw Error("Invalid Meeting handoff directory");
+          }
+          const temp = path.join(dir, "." + handoff.handoffId + ".tmp");
+          const fd = fs.openSync(temp, "wx", 0o600);
           try {
-            fs.writeFileSync(temp, JSON.stringify(handoff), {flag:"wx",mode:0o600});
+            try {
+              fs.writeFileSync(fd, JSON.stringify(handoff));
+              fs.fsyncSync(fd);
+            } finally { fs.closeSync(fd); }
             fs.renameSync(temp, path.join(dir,"tiiny-meeting.json"));
-          } finally { fs.rmSync(temp, {force:true}); }
+          } catch (error) { fs.rmSync(temp, {force:true}); throw error; }
         });
     } catch { /* A stale selection or incomplete package cannot receive a handoff. */ }
     if (!ready) {

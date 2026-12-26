@@ -41,10 +41,10 @@ var commands = []command{
 	{Name: "status", Description: "Show installed versions, device connectivity and local services.", Effects: "read_only", Kind: "data", Cardinality: "single", Fields: []object{{"name": "launcher", "type": "string"}, {"name": "desktop", "type": "string"}, {"name": "service", "type": "string"}, {"name": "running", "type": "boolean"}, {"name": "connected", "type": "boolean"}, {"name": "usb", "type": "string"}, {"name": "dns", "type": "boolean"}, {"name": "ssh_proxy", "type": "boolean"}, {"name": "electron", "type": "string"}, {"name": "runtime_ready", "type": "boolean"}}},
 	{Name: "support", Description: "Print a shareable JSON diagnostic report without logs, addresses or account data.", Effects: "read_only", Kind: "data", Cardinality: "single", Fields: []object{{"name": "launcher", "type": "string"}, {"name": "desktop", "type": "string"}, {"name": "service", "type": "string"}, {"name": "running", "type": "boolean"}, {"name": "connected", "type": "boolean"}, {"name": "usb", "type": "string"}, {"name": "dns", "type": "boolean"}, {"name": "ssh_proxy", "type": "boolean"}, {"name": "electron", "type": "string"}, {"name": "runtime_ready", "type": "boolean"}}},
 	{Name: "doctor", Description: "Check runtime and connectivity. --fix repairs local directories and launcher files.", Args: []object{{"name": "--fix", "type": "boolean"}}, Effects: "non_idempotent", Kind: "data", Cardinality: "bounded", Fields: []object{{"name": "name", "type": "string"}, {"name": "ok", "type": "boolean"}, {"name": "hint", "type": "string"}}, Outcomes: []string{"attention_needed"}},
-	{Name: "models export", Description: "Compile a local checkpoint with tiiny-export. Use qwen4_35b_a3b for hybrid NPU and CPU text generation.", Effects: "non_idempotent", Args: []object{{"name": "TYPE", "type": "string", "required": true}, {"name": "CHECKPOINT", "type": "string", "required": true}, {"name": "OUTPUT", "type": "string", "required": true}}, Kind: "data", Cardinality: "single", Fields: []object{{"name": "output", "type": "string"}, {"name": "model_type", "type": "string"}}},
+	{Name: "models export", Description: "Compile a local checkpoint with tiiny-export. Use qwen4_35b_a3b for hybrid NPU and CPU text generation.", Effects: "non_idempotent", Args: []object{{"name": "TYPE", "type": "string", "required": true}, {"name": "CHECKPOINT", "type": "string", "required": true}, {"name": "OUTPUT", "type": "string", "required": true}, passArgs}, Kind: "data", Cardinality: "single", Fields: []object{{"name": "output", "type": "string"}, {"name": "model_type", "type": "string"}}},
 	{Name: "models convert", Description: "Convert Hugging Face weights with the selected Tiiny. --check compares metadata without importing.", Effects: "non_idempotent", Args: []object{{"name": "OWNER/REPO", "type": "string", "required": true}, {"name": "--check", "type": "boolean"}}, Kind: "data", Cardinality: "single", Fields: []object{{"name": "repository", "type": "string"}, {"name": "base", "type": "string"}, {"name": "architectures", "type": "array", "items": object{"type": "string"}}, {"name": "imported", "type": "boolean"}}},
 	{Name: "stores refresh", Description: "Refresh Agent and Model Store overlays for the next launch.", Effects: "idempotent", Kind: "data", Cardinality: "single", Fields: []object{{"name": "refreshed", "type": "boolean"}, {"name": "restart_required", "type": "boolean"}}},
-	{Name: "update", Description: "Check launcher and desktop releases without installing.", Args: []object{{"name": "--check", "type": "boolean", "required": true}}, Effects: "read_only", Kind: "data", Cardinality: "bounded", Fields: []object{{"name": "component", "type": "string"}, {"name": "installed", "type": "string"}, {"name": "latest", "type": "string"}, {"name": "available", "type": "boolean"}, {"name": "error", "type": "string", "nullable": true}}, Outcomes: []string{"incomplete_check"}},
+	{Name: "update", Description: "Install the newest launcher. --check compares launcher and desktop releases without installing.", Args: []object{{"name": "--check", "type": "boolean"}}, Effects: "idempotent", Kind: "data", Cardinality: "bounded", Fields: []object{{"name": "component", "type": "string"}, {"name": "installed", "type": "string"}, {"name": "latest", "type": "string"}, {"name": "available", "type": "boolean"}, {"name": "updated", "type": "boolean", "nullable": true}, {"name": "error", "type": "string", "nullable": true}}, Outcomes: []string{"incomplete_check"}},
 	{Name: "pin", Description: "Select an installed desktop and suspend automatic updates.", Args: []object{{"name": "VERSION", "type": "string", "required": true}}, Effects: "non_idempotent", Kind: "data", Cardinality: "single", Fields: []object{{"name": "desktop", "type": "string"}}},
 	{Name: "rollback", Description: "Pin the nearest older installed desktop.", Effects: "non_idempotent", Kind: "data", Cardinality: "single", Fields: []object{{"name": "desktop", "type": "string"}}},
 	{Name: "unpin", Description: "Resume automatic desktop updates.", Effects: "non_idempotent", Kind: "data", Cardinality: "single", Fields: []object{{"name": "desktop", "type": "string"}}},
@@ -137,6 +137,7 @@ Examples:
   tiinyos                       Open the desktop
   tiinyos status --json         Check the running desktop
   tiinyos update --check        Compare both release channels
+  tiinyos update                Install the newest launcher
   tiinyos agents list --json    List releases for a script
   tiinyos agents install gauntlet --dry-run
   tiinyos agents install gauntlet
@@ -194,10 +195,14 @@ func parse(args []string) []string {
 			if len(words) == 0 && (strings.HasPrefix(a, "tiinyai:") || strings.HasPrefix(a, "--remote-debugging-port=")) {
 				words = []string{"desktop"}
 			}
+			if len(words) == 0 && a == "upgrade" {
+				a = "update"
+			}
 			words = append(words, a)
 			desktop := words[0] == "desktop" && len(words) > 1
 			run := len(words) == 3 && words[0] == "agents" && words[1] == "run"
-			if desktop || run {
+			exp := len(words) == 5 && words[0] == "models" && words[1] == "export"
+			if desktop || run || exp {
 				words = append(words, args...)
 				args = nil
 			}

@@ -1158,8 +1158,10 @@ function adaptCliModel(source) {
     module.linuxMeetingHandoff = async (frame, matches, write) => {
       const session = linuxWorkspace(frame);
       if (!session || !(await module.linuxInstallOffer(frame, matches, AbortSignal.timeout(8000))) || !session.current()) return false;
+      const version = String(electron.app.getVersion() || "").trim();
+      const validVersion = /^\d+(?:\.\d+){2,5}$/.test(version) && version.split(".").every(part => Number.isSafeInteger(Number(part)));
       write({appId:"tiiny-meeting",version:1,deviceId:session.authority.id,apiKey:session.authority.key,pcId:options.pcId,
-        tiinyOsVersion:electron.app.getVersion(),handoffId:require("node:crypto").randomUUID(),
+        ...(validVersion ? {tiinyOsVersion:version} : {}),handoffId:require("node:crypto").randomUUID(),
         createdAt:Date.now(), expiresAt:Date.now() + 7*86400000});
       return true;
     };
