@@ -1,11 +1,13 @@
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["numpy", "pillow", "scipy"]
+# dependencies = ["numba", "numpy", "pillow", "scipy"]
 # ///
 """Draw the box's front panel: maps.py OUT_DIR FONT.ttf
 
 Writes panel_print.png (hatching and the button's label), panel_height.png (relief under the glass,
-16 bit) and panel_line.png (the channels between the raised fields). Coordinates were measured off
+16 bit), panel_line.png (the channels between the raised fields), panel_deep.png (how far inside a channel a
+point lies), panel_halo.png (light from the channels that spreads in the glass) and panel_path.png (how far light
+travels along the channels from the button, 65535 at 40 cm). Coordinates were measured off
 the manufacturer's product pictures, in millimetres from the port end and the button's long edge.
 The maker's wordmark is left out.
 """
@@ -14,9 +16,10 @@ import sys
 from pathlib import Path
 
 import numpy as np
+from numba import njit
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import gaussian_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 
 Field = NDArray[np.floating]
 
@@ -65,6 +68,28 @@ def save(name: str, value: Field, deep: bool = False) -> None:
     Image.fromarray((np.clip(value, 0, 1) * top + 0.5).astype(np.uint16 if deep else np.uint8)).save(OUT / name)
 
 
+@njit
+def spread(open_: NDArray[np.bool_], away: Field) -> None:
+    """Shortest way through the open cells, by sweeping until nothing gets shorter."""
+    rows, columns = away.shape
+    changed = True
+    while changed:
+        changed = False
+        for turn in range(4):
+            for n in range(1, rows - 1):
+                i = n if turn & 1 else rows - 1 - n
+                for m in range(1, columns - 1):
+                    j = m if turn & 2 else columns - 1 - m
+                    if not open_[i, j]:
+                        continue
+                    best = away[i, j]
+                    for a in (-1, 0, 1):
+                        for b in (-1, 0, 1):
+                            best = min(best, away[i + a, j + b] + (a * a + b * b) ** 0.5)
+                    if best < away[i, j] - 1e-4:
+                        away[i, j], changed = best, True
+
+
 OUT = Path(sys.argv[1])
 OUT.mkdir(parents=True, exist_ok=True)
 
@@ -109,4 +134,22 @@ printed = gaussian_filter(array(image), 1.0)
 
 save("panel_print.png", printed)
 save("panel_line.png", blur(channel, 0.10))
+# How far inside the channel a point lies, full at 0.9 mm from its edge.
+half = np.asarray(Image.fromarray(channel.astype(np.float32)).resize((SIZE[0] // 2, SIZE[1] // 2), Image.Resampling.BOX))
+save("panel_deep.png", gaussian_filter(np.minimum(distance_transform_edt(half > 0.5).astype(np.float32) / (0.9 * SCALE / 2), 1), 2.0), deep=True)
+halo = 0.6 * blur(channel, 0.45) + 0.4 * blur(channel, 1.5)
+save("panel_halo.png", np.asarray(Image.fromarray(halo.astype(np.float32)).resize((SIZE[0] // 4, SIZE[1] // 4), Image.Resampling.BOX)), deep=True)
 save("panel_height.png", height, deep=True)
+
+# The light enters where the channels pass closest to the button.
+small = np.asarray(Image.fromarray(channel.astype(np.float32)).resize((SIZE[0] // 6, SIZE[1] // 6), Image.Resampling.BOX))
+cell = LENGTH / small.shape[1]
+open_ = small > 0.35
+y, x = np.mgrid[: small.shape[0], : small.shape[1]]
+near = np.hypot((x + 0.5) * cell - (71 - 54.27), (y + 0.5) * cell - (40 - 25.3))
+away = np.where(open_ & (near < near[open_].min() + 0.8), 0.0, 1e6)
+spread(open_, away)
+rows, columns = distance_transform_edt(~(open_ & (away < 1e5)), return_distances=False, return_indices=True)
+away = gaussian_filter(away[rows, columns] * cell / 400, 1.5)
+print("longest way", round(float(away.max()) * 40, 1), "cm")
+save("panel_path.png", np.asarray(Image.fromarray(away.astype(np.float32)).resize((2048, 1154), Image.Resampling.BICUBIC)), deep=True)

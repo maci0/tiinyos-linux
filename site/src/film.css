@@ -56,18 +56,12 @@
   background: var(--ice);
 }
 
-.film-copy {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 27em);
-  gap: 1.75rem var(--gap);
-  margin-top: clamp(2rem, 4vw, 4.5rem);
+.film > .caption {
+  max-width: none;
+  margin-top: 1rem;
   padding-inline: var(--gutter);
-}
-
-@media (max-width: 70rem) {
-  .film-copy {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  color: var(--slate);
+  font-size: 0.9em;
 }
 
 /* A smaller button, so it covers less of a small picture. */

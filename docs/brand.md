@@ -63,9 +63,9 @@ bun film/render.ts preview
 
 ## Film
 
-[`tiinyos-linux.mp4`](tiinyos-linux.mp4) is 1312 frames at 24 fps, 1920x804,
+[`tiinyos-linux.mp4`](tiinyos-linux.mp4) is 1680 frames at 24 fps, 1920x804,
 rendered with Blender Cycles. The amber rule applies: nothing in it is amber
-before the plug seats. `site/film/film.sh` builds it, in this order:
+before the plug seats at frame 380. `site/film/film.sh` builds it, in this order:
 
 ```sh
 site/film/film.sh assets   # 15 GB of sources, checked against pinned hashes and commits
@@ -74,18 +74,32 @@ site/film/film.sh frames   # hours; name a shot to render only that one
 site/film/film.sh cut
 ```
 
-- `scene/shots.py` holds the shots, `scene/grade.py` the exposure and on-screen
-  text, `sound/score.py` the music. Cuts fall on beats at 90 BPM, 16 frames each,
-  so a changed shot length moves the score too.
+- `timeline.json` holds the cuts and cues for the picture, the text and the
+  score. Cuts fall on beats at 72 BPM, 20 frames each. Changing it means
+  rendering the shot and playing the score again.
+- `scene/far.py` holds the shots of the basin and `scene/close.py` those of the
+  box. `scene/grade.py` sets exposure and on-screen text, `sound/score.py` the
+  music.
+- Nine sound effects are generated clips. They are in the film's mix but not in
+  this repository; without them `score` plays synthesized ones.
 - The box is 142 x 80 x 22 mm with 10 mm corners, measured from the maker's
   product pictures.
-- `shots.py` renders `desk` and `agents` on the CPU. Do not move `desk` to the
-  GPU: on an RX 7900 XTX (Blender 5.3.1) it faulted three times, and each driver
-  reset crashed other running programs. The cause is unknown.
+- The ice mark is 234 m tall in the scene and keeps the proportions of
+  `icon.svg`.
+- `kit.py` renders on a Radeon through HIP, or on a GeForce through OptiX if there
+  is no Radeon. For HIP it turns hardware ray tracing (HIP RT) off and caps the
+  size of the batches Cycles hands to the GPU. Keep both. Before, the driver
+  reset the card nine times (RX 7900 XTX, Blender 5.3.1), which crashed other
+  running programs: once with HIP RT off and no cap, twice with HIP RT on and the
+  cap.
 
 | Source | License |
 |---|---|
 | [REMA v2](https://www.pgc.umn.edu/data/rema/) terrain, Polar Geospatial Center | CC BY 4.0: keep the credit on the website |
-| [Poly Haven](https://polyhaven.com/) skies: Winter Lake 01, Qwantani Moonrise | CC0 |
-| [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [VCSL](https://github.com/sgossner/VCSL) instruments | CC0 |
+| [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), NASA/Goddard Space Flight Center Scientific Visualization Studio | free to use with that credit |
+| [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05), Poly Haven | CC0 |
+| [VSCO 2 CE](https://github.com/sgossner/VSCO-2-CE), [VCSL](https://github.com/sgossner/VCSL), [Big Rusty Drums](https://github.com/sfzinstruments/karoryfer.big-rusty-drums) instruments | CC0 |
+| [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html) | free for any project, without restrictions |
 | [MuseScore General](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/) soundfont | MIT |
+| OpenAIR room recordings, University of York: [York Minster](https://www.openair.hosted.york.ac.uk/?p=797) by Damian T. Murphy, [Jack Lyons Concert Hall](https://www.openair.hosted.york.ac.uk/?p=571) | CC BY 4.0: keep the credit on the website |
+| [kbsim](https://github.com/tplai/kbsim) key sounds, Thomas Lai; only heard when the generated ones are missing | MIT |

@@ -6,24 +6,32 @@ from math import cos, pi, sin
 
 import bpy
 import numpy as np
-from kit import AMBER, Graph, Point, add_mesh, grid, place
 from numpy.typing import NDArray
+
+from kit import ASSETS, Graph, Point, add_mesh, grid, place
 
 Field = NDArray[np.float32]
 Surface = Callable[[Field, Field], Field]
 
 
+TURN = np.arange(65536) * np.float32(2 * pi / 65536)
+COS, SIN = np.cos(TURN).astype(np.float32), np.sin(TURN).astype(np.float32)
+
+
 def lattice(x: Field, y: Field, seed: int) -> Field:
     """Gradient noise, about -0.7 to 0.7."""
-    ix, iy = np.floor(x).astype(np.int64), np.floor(y).astype(np.int64)
-    fx, fy = (x - ix).astype(np.float32), (y - iy).astype(np.float32)
+    left, front = np.floor(x), np.floor(y)
+    fx, fy = (x - left).astype(np.float32), (y - front).astype(np.float32)
+    # The hash runs on 32 bits and wraps around.
+    ix = left.astype(np.int64).astype(np.uint32) * np.uint32(374761393)
+    iy = front.astype(np.int64).astype(np.uint32) * np.uint32(668265263) + np.uint32(seed * 1442695041 & 0xFFFFFFFF)
     ux, uy = fx * fx * fx * (fx * (fx * 6 - 15) + 10), fy * fy * fy * (fy * (fy * 6 - 15) + 10)
 
     def corner(dx: int, dy: int) -> Field:
-        h = ((ix + dx) * 374761393 + (iy + dy) * 668265263 + seed * 1442695041) & 0xFFFFFFFF
-        h = ((h ^ (h >> 13)) * 1274126177) & 0xFFFFFFFF
-        angle = ((h ^ (h >> 16)) & 0xFFFF) * np.float32(2 * pi / 65536)
-        return np.cos(angle) * (fx - dx) + np.sin(angle) * (fy - dy)
+        h = ix + iy + np.uint32((dx * 374761393 + dy * 668265263) & 0xFFFFFFFF)
+        h = (h ^ (h >> 13)) * np.uint32(1274126177)
+        h = (h ^ (h >> 16)) & 0xFFFF
+        return COS[h] * (fx - dx) + SIN[h] * (fy - dy)
 
     low = corner(0, 0) * (1 - ux) + corner(1, 0) * ux
     high = corner(0, 1) * (1 - ux) + corner(1, 1) * ux
@@ -48,7 +56,8 @@ def fbm(x: Field, y: Field, seed: int, octaves: int, rough: float = 0.5) -> Fiel
 def sastrugi(x: Field, y: Field, seed: int = 40) -> Field:
     """Wind-cut ridges running along x, sharp on one side."""
     bend = 0.9 * fbm(x * 0.16, y * 0.16, seed, 3)
-    ridge = 1 - np.abs(fbm(x * 0.22 + bend, y * 0.85 + bend * 1.6, seed + 7, 3)) * 2.4
+    # Slightly round at the crest, which a mesh cannot follow when it is a knife edge.
+    ridge = 1 - (np.sqrt(fbm(x * 0.22 + bend, y * 0.85 + bend * 1.6, seed + 7, 3) ** 2 + 0.0012) - 0.0346) * 2.4
     return np.maximum(ridge, 0) ** 2.2
 
 
@@ -57,68 +66,149 @@ def step(value: Field, low: float, high: float) -> Field:
     return t * t * (3 - 2 * t)
 
 
-def ground(half: tuple[float, float] | None = (7.1, 4.0), base: float = -0.80, seed: int = 3) -> Surface:
-    """Snow height over the plane. With `half` the wind has piled it against a box of that size."""
+def ground(half: tuple[float, float] | None = (7.1, 4.0), base: float = -0.80, seed: int = 3, ridges: float = 0.62, planed: float = 0.20) -> Surface:
+    """Snow height over the plane, with wind ridges about `ridges` high and `planed` of that where it is smoothest.
+
+    With `half` the wind has piled it against a box of that size.
+    """
 
     def height(x: Field, y: Field) -> Field:
-        z = base + 1.5 * fbm(x / 26, y / 26, seed, 3) + 0.62 * (sastrugi(x / 7.5, y / 7.5) - 0.35)
-        z += 0.16 * fbm(x / 2.1, y / 2.1, seed + 20, 4) + 0.035 * fbm(x / 0.32, y / 0.32, seed + 30, 3, 0.6)
+        # Some stretches are planed smooth and others are broken.
+        rough = planed + (1 - planed) * step(fbm(x / 21, y / 12, seed + 90, 3), -0.18, 0.22)
+        # Farther out they are long and wide, or the ridges would look the same all the way back.
+        far = np.hypot(x, y)
+        rough *= 1 - 0.80 * step(far, 22, 60) * step(fbm(x / 74, y / 30, seed + 101, 4), -0.06, 0.20)
+        # Between them the wind has packed long stretches hard and nearly smooth.
+        packed = step(far, 11, 30) * step(fbm(x / 34 + 0.5 * fbm(x / 9, y / 9, seed + 112, 3), y / 12, seed + 110, 4), -0.17, 0.08)
+        rough *= 1 - 0.85 * packed
+        # The rows bend and crowd together, or they would lie as evenly as shelves.
+        bent = 1.9 * step(far, 11, 30) * fbm(x / 31, y / 24, seed + 120, 3)
+        z = base + 1.5 * fbm(x / 26, y / 26, seed, 3) + rough * ridges * (sastrugi(x / 7.5 + bent, y / 7.5 + bent) - 0.35)
+        z += 0.13 * (1 - 0.6 * packed) * fbm(x / 2.1, y / 2.1, seed + 20, 4) + 0.20 * packed * fbm(x / 13, y / 3.2, seed + 115, 3)
+        # Grains packed into lumps, finer where the wind has scoured the crust.
+        lumps = np.maximum(fbm(x / 0.62, y / 0.50, seed + 34, 4, 0.62) + 0.06, 0)
+        fine = (
+            (0.045 + 0.085 * rough) * lumps + 0.040 * fbm(x / 0.30, y / 0.30, seed + 30, 4, 0.74) + 0.014 * np.abs(fbm(x / 0.085, y / 0.085, seed + 37, 2, 0.7))
+        )
+        fine *= 1 - 0.62 * packed
+        z += fine
+        # Broken crust: the wind lifts thin layers and leaves their edges.
+        bend = 0.7 * fbm(x / 6, y / 6, seed + 80, 3)
+        layers = 3.4 * fbm(x / 5.2 + bend, y / 2.4 + bend, seed + 84, 5)
+        z += (0.05 + 0.10 * rough) * (1 - 0.55 * packed) * (np.floor(layers) + step(layers - np.floor(layers), 0.80, 0.97))
+        # Farther out lie broad drifts, so the snow does not end in a straight line.
+        z += (0.6 + 0.017 * np.minimum(far, 300)) * step(far, 35, 120) * (fbm(x / 95, y / 60, seed + 97, 3) + 0.15)
         if half is not None:
             d = np.hypot(np.maximum(np.abs(x) - half[0], 0), np.maximum(np.abs(y) - half[1], 0))
             level = base + 0.55 * fbm(x / 3.1, y / 3.1, seed + 50, 3)
             side = np.clip(0.5 + 0.10 * x + 0.10 * y, 0, 1)
-            pile = level + (0.75 * side - 0.15) * np.exp(-d / 1.3) + 0.10 * fbm(x / 0.7, y / 0.7, seed + 60, 3)
-            z = z + (pile - z) * np.exp(-((d / 5.0) ** 2))
+            pile = (
+                level + (0.46 * side - 0.20 + 0.20 * fbm(x / 2.6, y / 2.6, seed + 63, 3)) * np.exp(-d / 1.6) + 0.055 * fbm(x / 0.6, y / 0.6, seed + 60, 4, 0.65)
+            )
+            z = z + (pile + 0.6 * fine - z) * np.exp(-((d / 5.0) ** 2))
             # The mouth of the ports stays clear.
             clear = np.exp(-(((x + 9.4) / 3.6) ** 2) - (((y + 0.9) / 3.4) ** 2))
-            z = z + (np.minimum(z, -1.20 + 0.12 * fbm(x / 1.3, y / 1.3, seed + 70, 3)) - z) * clear
+            z = z + (np.minimum(z, -1.09 + 0.12 * fbm(x / 1.3, y / 1.3, seed + 70, 3) + 0.09 * fbm(x / 0.42, y / 0.42, seed + 71, 5, 0.7)) - z) * clear
         return z
 
     return height
 
 
-def snow(name: str = "snow", sparkle: float = 1.0, scale: float = 1.0) -> bpy.types.Material:
+def snow(
+    name: str = "snow",
+    sparkle: float = 1.0,
+    scale: float = 1.0,
+    thin: bool = False,
+    depth: float = 0.17,
+    glow: Callable[[Graph], dict[str, object]] | None = None,
+) -> bpy.types.Material:
+    """Packed grains; light goes `depth` cm into them. With `thin` the mesh attribute `depth` says how much lies there, and the edge breaks up into specks.
+
+    `glow` adds the shader inputs for light that comes out of the snow.
+    """
     g = Graph(name)
     at = g.coords()
-    fine = g.noise(at, 9 / scale, 5, 0.75)
-    grain = g.noise(at, 34 / scale, 3, 0.7)
-    cells = g.node("ShaderNodeTexVoronoi", {"Vector": at, "Scale": 26 / scale})
-    normal = g.bump(g.math("ADD", fine, g.math("MULTIPLY", grain, 0.6)), 0.05 * scale, 0.75)
-    # A few crystal faces turned at random catch a light as the camera moves.
-    turned = g.node("ShaderNodeVectorMath", {0: cells.outputs["Color"], 1: (0.5, 0.5, 0.5)}, operation="SUBTRACT")
-    facet = g.node("ShaderNodeVectorMath", {0: g.node("ShaderNodeVectorMath", {0: turned, 3: 1.6}, operation="SCALE"),
-                                            1: g.node("ShaderNodeNewGeometry").outputs["Normal"]}, operation="ADD")
-    facet = g.node("ShaderNodeVectorMath", {0: facet}, operation="NORMALIZE")
-    body = g.principled(
-        Base_Color=g.mix(fine, (0.80, 0.86, 0.91), (0.93, 0.955, 0.97)), Roughness=0.62, Normal=normal,
-        Subsurface_Weight=1.0, Subsurface_Radius=(0.35, 0.75, 1.0), Subsurface_Scale=0.42 * scale, Specular_IOR_Level=0.3,
+    broad, fine, grain, dust = (g.noise(at, size / scale, detail, 0.7) for size, detail in ((3.0, 5), (16, 4), (52, 3), (150, 2)))
+    relief = g.math(
+        "ADD", g.math("MULTIPLY", fine, 0.060 * scale), g.math("ADD", g.math("MULTIPLY", grain, 0.034 * scale), g.math("MULTIPLY", dust, 0.012 * scale))
     )
-    glint = g.node("ShaderNodeBsdfGlossy", {"Color": (0.9, 0.95, 1), "Roughness": 0.12, "Normal": facet})
-    chosen = g.math("MULTIPLY", g.math("GREATER_THAN", g.split(cells.outputs["Color"])[0], 0.86), 0.34 * sparkle)
-    return g.surface(g.node("ShaderNodeMixShader", {0: chosen, 1: body, 2: glint}))
-
-
-def ice(name: str = "ice", rough: float = 0.06, tint: Point = (0.93, 0.97, 1.0)) -> bpy.types.Material:
-    g = Graph(name)
-    return g.surface(g.principled(Base_Color=tint, Roughness=rough, IOR=1.31, Transmission_Weight=1.0))
+    normal = g.bump(relief, 1.0, 0.9)
+    body = g.principled(
+        Base_Color=g.mix(broad, (0.82, 0.87, 0.915), (0.93, 0.95, 0.965)),
+        Roughness=0.55,
+        Normal=normal,
+        Specular_IOR_Level=0.35,
+        Subsurface_Weight=0.75,
+        Subsurface_Radius=(0.66, 0.84, 1.0),
+        Subsurface_Scale=depth * scale,
+        **(glow(g) if glow else {}),
+    )
+    # A few crystal faces turned at random catch a light as the camera moves.
+    cells = g.node("ShaderNodeTexVoronoi", {"Vector": at, "Scale": 44 / scale})
+    turned = g.node("ShaderNodeVectorMath", {0: cells.outputs["Color"], 1: (0.5, 0.5, 0.5)}, operation="SUBTRACT")
+    facet = g.node(
+        "ShaderNodeVectorMath",
+        {0: g.node("ShaderNodeVectorMath", {0: turned, 3: 1.6}, operation="SCALE"), 1: g.node("ShaderNodeNewGeometry").outputs["Normal"]},
+        operation="ADD",
+    )
+    facet = g.node("ShaderNodeVectorMath", {0: facet}, operation="NORMALIZE")
+    chosen = g.math("MULTIPLY", g.math("GREATER_THAN", g.split(cells.outputs["Color"])[0], 0.93), 0.30 * sparkle)
+    glint = g.node("ShaderNodeBsdfGlossy", {"Color": g.mix(chosen, (0, 0, 0), (0.9, 0.95, 1)), "Roughness": 0.10, "Normal": facet})
+    # Added to the snow, not mixed with it: a facet that mirrors the dark sky must not leave a dark dot.
+    shade = g.node("ShaderNodeAddShader", {0: body, 1: glint})
+    if not thin:
+        return g.surface(shade)
+    lies = g.math(
+        "ADD", g.node("ShaderNodeAttribute", attribute_name="depth").outputs["Fac"], g.math("MULTIPLY", g.math("SUBTRACT", g.noise(at, 38, 4, 0.75), 0.5), 0.95)
+    )
+    return g.surface(g.node("ShaderNodeMixShader", {0: g.ramp(lies, 0.10, 0.20), 1: g.node("ShaderNodeBsdfTransparent"), 2: shade}))
 
 
 def powder(name: str = "powder") -> bpy.types.Material:
-    """Loose grains: half see-through ice, half bright scatter."""
+    """Loose grains: a little see-through ice, mostly bright scatter."""
     g = Graph(name)
     clear = g.principled(Base_Color=(0.95, 0.975, 1), Roughness=0.16, IOR=1.31, Transmission_Weight=0.75)
     lit = g.node("ShaderNodeBsdfTranslucent", {"Color": (0.88, 0.93, 0.97)})
     white = g.node("ShaderNodeBsdfDiffuse", {"Color": (0.90, 0.94, 0.97)})
     scatter = g.node("ShaderNodeMixShader", {0: 0.45, 1: white, 2: lit})
-    return g.surface(g.node("ShaderNodeMixShader", {0: 0.55, 1: clear, 2: scatter}))
+    grain = g.node("ShaderNodeMixShader", {0: 0.80, 1: clear, 2: scatter})
+    # Ice this small passes most of the light on. With full shadows the grains are dark dots wherever no lamp reaches.
+    passing = g.math("MULTIPLY", g.node("ShaderNodeLightPath").outputs["Is Shadow Ray"], 0.65)
+    return g.surface(g.node("ShaderNodeMixShader", {0: passing, 1: grain, 2: g.node("ShaderNodeBsdfTransparent")}))
 
 
-def field(height: Surface, reach: float = 420, count: int = 1700, near: float = 15, center: tuple[float, float] = (-2, 0), material: bpy.types.Material | None = None) -> bpy.types.Object:
+def field(
+    height: Surface, reach: float = 420, count: int = 1700, near: float = 15, center: tuple[float, float] = (-2, 0), material: bpy.types.Material | None = None
+) -> bpy.types.Object:
     """One mesh, fine around the centre and coarser outward to `reach`."""
     u = np.linspace(-1, 1, count, dtype=np.float32)
     axis = near * u + (reach - near) * np.sign(u) * np.abs(u) ** 6
     x, y = np.meshgrid(axis + center[0], axis + center[1])
     return grid("field", np.stack([x, y, threaded(height, x, y)], -1), [material or snow()])
+
+
+def fan(
+    height: Surface, eye: tuple[float, float], heading: float, spread: float, near: float, reach: float, size: tuple[int, int], material: bpy.types.Material
+) -> bpy.types.Object:
+    """Fine ground fanned out from under the camera; `heading` in degrees, 0 along +X."""
+    r = near * (reach / near) ** np.linspace(0, 1, size[0], dtype=np.float32)
+    a = np.radians(heading + np.linspace(spread / 2, -spread / 2, size[1], dtype=np.float32))
+    r, a = np.meshgrid(r, a, indexing="ij")
+    x, y = eye[0] + r * np.cos(a), eye[1] + r * np.sin(a)
+    return grid("fan", np.stack([x, y, threaded(height, x, y)], -1), [material])
+
+
+def strip(
+    height: Surface, x: tuple[float, float], y: float, near: float, reach: float, size: tuple[int, int], material: bpy.types.Material
+) -> bpy.types.Object:
+    """Fine ground beside a camera that travels along X from `x[0]` to `x[1]` at `y` and looks along +Y, from `near` to `reach` away."""
+    away = near * (reach / near) ** np.linspace(0, 1, size[0], dtype=np.float32)
+    # Far rows are wider, because the view opens.
+    middle, half = (x[0] + x[1]) / 2, (x[1] - x[0]) / 2
+    across = np.linspace(-1, 1, size[1], dtype=np.float32)
+    px, py = middle + across[None] * (half + 0.75 * away[:, None]), np.broadcast_to(y + away[:, None], (size[0], size[1]))
+    px, py = px.astype(np.float32), py.astype(np.float32)
+    return grid("strip", np.stack([px, py, threaded(height, px, py)], -1), [material])
 
 
 def grain_shapes(material: bpy.types.Material, seed: int = 5) -> bpy.types.Collection:
@@ -186,9 +276,17 @@ class Nodes:
         g.feed(self.output, made.outputs[0])
 
 
-def grains(height: Surface, material: bpy.types.Material, center: tuple[float, float], spread: float, count: int,
-           size: tuple[float, float] = (0.03, 0.10), seed: int = 9, keep: Callable[[Field, Field], NDArray[np.bool_]] | None = None) -> bpy.types.Object:
-    """Loose grains lying on the snow, densest at the centre: `count` clumps of three hexagonal stubs, plates or needles.
+def grains(
+    height: Surface,
+    material: bpy.types.Material,
+    center: tuple[float, float],
+    spread: float,
+    count: int,
+    size: tuple[float, float] = (0.03, 0.10),
+    seed: int = 9,
+    keep: Callable[[Field, Field], NDArray[np.bool_]] | None = None,
+) -> bpy.types.Object:
+    """Loose grains lying on the snow, densest at the centre: `count` clumps of two hexagonal stubs, plates or needles.
 
     One static mesh, because Cycles exports geometry-node instances again on every frame.
     """
@@ -199,16 +297,28 @@ def grains(height: Surface, material: bpy.types.Material, center: tuple[float, f
         chosen = keep(x, y)
         x, y = x[chosen], y[chosen]
     scale = size[0] + (size[1] - size[0]) * rng.random(len(x)) ** 3
-    middle = np.repeat(np.stack([x, y, threaded(height, x, y) + scale * 0.12], -1), 3, 0)
-    scale = np.repeat(scale, 3)
+    middle = np.repeat(np.stack([x, y, threaded(height, x, y) + scale * 0.12], -1), 2, 0)
+    scale = np.repeat(scale, 2)
     total = len(scale)
     kind = rng.random(total)
     wide = np.where(kind < 0.72, rng.uniform(0.17, 0.32, total), np.where(kind < 0.90, 0.48, 0.09))
     tall = np.where(kind < 0.72, rng.uniform(0.12, 0.28, total), np.where(kind < 0.90, 0.05, 0.55))
     w, i, j, k = np.moveaxis(rng.normal(size=(total, 4)), 1, 0)
     n = 2 / (w * w + i * i + j * j + k * k)
-    turn = np.stack([1 - n * (j * j + k * k), n * (i * j - k * w), n * (i * k + j * w), n * (i * j + k * w), 1 - n * (i * i + k * k),
-                     n * (j * k - i * w), n * (i * k - j * w), n * (j * k + i * w), 1 - n * (i * i + j * j)], -1).reshape(-1, 3, 3)
+    turn = np.stack(
+        [
+            1 - n * (j * j + k * k),
+            n * (i * j - k * w),
+            n * (i * k + j * w),
+            n * (i * j + k * w),
+            1 - n * (i * i + k * k),
+            n * (j * k - i * w),
+            n * (i * k - j * w),
+            n * (j * k + i * w),
+            1 - n * (i * i + j * j),
+        ],
+        -1,
+    ).reshape(-1, 3, 3)
     around = np.arange(6) * pi / 3
     prism = np.stack([np.tile(np.cos(around), 2), np.tile(np.sin(around), 2), np.repeat([-1.0, 1.0], 6)], -1)
     local = prism[None] * np.stack([wide, wide, tall], -1)[:, None]
@@ -228,15 +338,30 @@ def grains(height: Surface, material: bpy.types.Material, center: tuple[float, f
     return place(mesh, [material], smooth=False)
 
 
-def falling(shapes: bpy.types.Collection, low: Point, high: Point, count: int, wind: Point, size: tuple[float, float], swirl: float = 0.6,
-            seed: int = 21, start: float = 0) -> bpy.types.Object:
+def falling(
+    shapes: bpy.types.Collection,
+    low: Point,
+    high: Point,
+    count: int,
+    wind: Point,
+    size: tuple[float, float],
+    swirl: float = 0.6,
+    seed: int = 21,
+    start: float = 0,
+) -> bpy.types.Object:
     """Flakes that drift through a volume and wrap around, shrinking to nothing at its faces. `wind` is per second."""
     rng = np.random.default_rng(seed)
     low_, span = np.array(low), np.array(high) - np.array(low)
-    made = Nodes("falling", rng.random((count, 3)), {
-        "size": size[0] + (size[1] - size[0]) * rng.random(count) ** 2.5, "turn": rng.random((count, 3)) * 2 * pi,
-        "spin": rng.normal(size=(count, 3)) * 1.6, "speed": 0.7 + 0.6 * rng.random(count),
-    })
+    made = Nodes(
+        "falling",
+        rng.random((count, 3)),
+        {
+            "size": size[0] + (size[1] - size[0]) * rng.random(count) ** 2.5,
+            "turn": rng.random((count, 3)) * 2 * pi,
+            "spin": rng.normal(size=(count, 3)) * 1.6,
+            "speed": 0.7 + 0.6 * rng.random(count),
+        },
+    )
     g = made.graph
     seconds = g.math("ADD", g.node("GeometryNodeInputSceneTime").outputs["Seconds"], start)
 
@@ -262,77 +387,57 @@ def falling(shapes: bpy.types.Collection, low: Point, high: Point, count: int, w
     return made.object
 
 
-def dusting(half: tuple[float, float], top: float, amount: float = 0.5, seed: int = 8, clear: tuple[float, float, float] | None = None) -> bpy.types.Object:
-    """Powder that settled on the lid, thickest at the far corner."""
-    step_ = 0.022
-    x, y = np.meshgrid(np.arange(-half[0], half[0], step_, dtype=np.float32), np.arange(-half[1], half[1], step_, dtype=np.float32))
-    corner = 0.085 * x + 0.13 * y - 0.62 + amount
-    clumps = 0.62 * fbm(x / 1.9, y / 1.9, seed, 4, 0.6) + 0.34 * fbm(x / 0.42, y / 0.42, seed + 9, 3, 0.6) + 0.16 * fbm(x / 0.12, y / 0.12, seed + 14, 2)
-    depth = corner + clumps
-    rim = np.minimum(half[0] - np.abs(x), half[1] - np.abs(y))
-    bend = 1.05 - np.hypot(np.maximum(np.abs(x) - half[0] + 1.05, 0), np.maximum(np.abs(y) - half[1] + 1.05, 0))
-    depth = np.minimum(depth, np.minimum(rim, np.where(bend < 1.05, bend, rim)) * 3)
-    if clear is not None:
-        depth -= 1.6 * np.exp(-((np.hypot(x - clear[0], y - clear[1]) / clear[2]) ** 4))
-    z = top - 0.012 + 0.34 * (1 - np.exp(-np.maximum(depth, 0) * 1.9)) + 0.018 * fbm(x / 0.09, y / 0.09, seed + 30, 2)
-    rows, columns = x.shape
-    keep = depth > 0
-    whole = keep[:-1, :-1] | keep[1:, :-1] | keep[:-1, 1:] | keep[1:, 1:]
-    index = np.arange(rows * columns).reshape(rows, columns)
-    quads = np.stack([index[:-1, :-1], index[:-1, 1:], index[1:, 1:], index[1:, :-1]], -1)[whole]
-    used, faces = np.unique(quads, return_inverse=True)
-    points = np.stack([x, y, np.where(keep, z, top - 0.012)], -1).reshape(-1, 3)[used]
-    return add_mesh("dusting", points.tolist(), faces.reshape(-1, 4).tolist(), [snow("dusting", 0.8)])
+def dusting(
+    half: tuple[float, float],
+    top: float,
+    amount: float,
+    material: bpy.types.Material,
+    loose: int = 60_000,
+    seed: int = 8,
+    clear: tuple[float, float, float] | None = None,
+) -> None:
+    """Powder that settled on the lid, thickest at the far corner: a bed that thins out, and single grains on and around it."""
 
+    def depth(x: Field, y: Field) -> Field:
+        # The wind has drawn it out along x.
+        value = 0.085 * x + 0.13 * y - 0.62 + amount
+        value = value + 0.50 * fbm(x / 3.4, y / 1.5, seed, 4, 0.55) + 0.16 * fbm(x / 0.7, y / 0.30, seed + 9, 4, 0.6)
+        # Its edge breaks up into clumps before single grains.
+        value = value + 0.30 * np.maximum(fbm(x / 0.24, y / 0.17, seed + 21, 3, 0.65), -0.1)
+        rim = np.minimum(half[0] - np.abs(x), half[1] - np.abs(y))
+        bend = 1.05 - np.hypot(np.maximum(np.abs(x) - half[0] + 1.05, 0), np.maximum(np.abs(y) - half[1] + 1.05, 0))
+        value = np.minimum(value, np.minimum(rim, np.where(bend < 1.05, bend, rim)) * 2.5)
+        if clear is not None:
+            value = value - 1.6 * np.exp(-((np.hypot(x - clear[0], y - clear[1]) / clear[2]) ** 4))
+        return value
 
-def crystal(radius: float, material: bpy.types.Material, seed: int = 2) -> bpy.types.Object:
-    """A stellar snow crystal: six ridged arms with side branches on a hexagonal plate, lying in the XY plane."""
+    def height(x: Field, y: Field) -> Field:
+        d = np.maximum(depth(x, y) + 0.12, 0)
+        return top + 0.30 * (1 - np.exp(-(d**1.5) * 1.3)) + np.minimum(d, 0.3) * (0.05 * fbm(x / 0.16, y / 0.16, seed + 14, 3, 0.6) + 0.02)
+
+    x, y = np.meshgrid(np.arange(-half[0], half[0], 0.012, dtype=np.float32), np.arange(-half[1], half[1], 0.012, dtype=np.float32))
+    level = threaded(depth, x, y)
+    made = grid("dusting", np.stack([x, y, np.where(level > -0.5, threaded(height, x, y), top - 0.03)], -1), [snow("dusting", 0.7, 0.8, True)])
+    made.data.attributes.new("depth", "FLOAT", "POINT").data.foreach_set("value", level.astype(np.float32).reshape(-1))
     rng = np.random.default_rng(seed)
-    vertices: list[Point] = []
-    faces: list[tuple[int, ...]] = []
 
-    def bar(ax: float, ay: float, bx: float, by: float, wide: float, thick: float, taper: float) -> None:
-        length = np.hypot(bx - ax, by - ay)
-        ux, uy = (bx - ax) / length, (by - ay) / length
-        first = len(vertices)
-        for along, scale in ((0, 1), (0.86, taper), (1, 0.12)):
-            px, py = ax + (bx - ax) * along, ay + (by - ay) * along
-            w, h = wide * scale, thick * (0.45 + 0.55 * scale)
-            for side, up in ((-1, 0), (-0.45, 0.75), (0, 1), (0.45, 0.75), (1, 0), (0.45, -0.6), (-0.45, -0.6)):
-                vertices.append((px - uy * w * side, py + ux * w * side, h * up))
-        for ring in range(2):
-            for k in range(7):
-                a, b = first + ring * 7 + k, first + ring * 7 + (k + 1) % 7
-                faces.append((a, b, b + 7, a + 7))
-        faces.extend([tuple(reversed(range(first, first + 7))), tuple(range(first + 14, first + 21))])
+    def settled(x: Field, y: Field) -> NDArray[np.bool_]:
+        inside = (np.abs(x) < half[0]) & (np.abs(y) < half[1])
+        return inside & (rng.random(len(x)) < np.clip(depth(x, y) * 1.6 + 0.42, 0.004, 1) ** 2)
 
-    spots = [(0.20, 0.20), (0.32, 0.17), (0.44, 0.34), (0.55, 0.30), (0.66, 0.27), (0.76, 0.17), (0.86, 0.09)]
-    spots = [(at + rng.normal() * 0.008, size * rng.uniform(0.85, 1.1)) for at, size in spots]
-    for arm in range(6):
-        a = arm * pi / 3
-        bar(0, 0, radius * cos(a), radius * sin(a), radius * 0.030, radius * 0.022, 0.7)
-        for at, size in spots:
-            for side in (-1, 1):
-                b = a + side * pi / 3
-                px, py = radius * at * cos(a), radius * at * sin(a)
-                reach = radius * size * rng.uniform(0.95, 1.05)
-                bar(px, py, px + reach * cos(b), py + reach * sin(b), radius * 0.021, radius * 0.016, 0.65)
-                if size > 0.25:
-                    for t in (0.42, 0.68):
-                        qx, qy = px + reach * t * cos(b), py + reach * t * sin(b)
-                        bar(qx, qy, qx + reach * 0.26 * cos(a), qy + reach * 0.26 * sin(a), radius * 0.014, radius * 0.011, 0.6)
-    for size, thick in ((0.17, 0.020), (0.11, 0.030), (0.055, 0.038)):
-        first = len(vertices)
-        for z in (-thick * 0.5, thick):
-            for k in range(6):
-                a = k * pi / 3 + pi / 6
-                vertices.append((radius * size * cos(a), radius * size * sin(a), radius * z))
-        faces.extend((first + k, first + (k + 1) % 6, first + 6 + (k + 1) % 6, first + 6 + k) for k in range(6))
-        faces.extend([tuple(reversed(range(first, first + 6))), tuple(range(first + 6, first + 12))])
-    return add_mesh("crystal", vertices, faces, [material], smooth=False)
+    grains(height, material, (0, 0), 9, loose * 3, (0.010, 0.040), seed + 1, settled)
 
 
-def ember() -> bpy.types.Material:
-    """Grains thrown up by the light glow faintly."""
-    g = Graph("ember")
-    return g.surface(g.node("ShaderNodeEmission", {"Color": AMBER, "Strength": 6.0}))
+def crystal(radius: float, material: bpy.types.Material) -> bpy.types.Object:
+    """The snow crystal from flake.py, lying in the XY plane."""
+    data = np.load(ASSETS / "flake.npz")
+    points, faces = data["vertices"] * radius, data["faces"]
+    mesh = bpy.data.meshes.new("crystal")
+    mesh.vertices.add(len(points))
+    mesh.vertices.foreach_set("co", points.reshape(-1))
+    mesh.loops.add(faces.size)
+    mesh.loops.foreach_set("vertex_index", faces.reshape(-1))
+    mesh.polygons.add(len(faces))
+    mesh.polygons.foreach_set("loop_start", np.arange(0, faces.size, 4, dtype=np.int32))
+    mesh.update(calc_edges=True)
+    return place(mesh, [material], True)

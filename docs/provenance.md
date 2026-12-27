@@ -43,6 +43,55 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-27 (second film: new scenes, edit and score)
+
+- **Owner and reason.** The repository owner asked for a more ambitious and more
+  realistic film with a new score, revised against an outside critic's notes on
+  stills, clips and sound.
+- **Film.** `docs/tiinyos-linux.mp4` is now 1680 Cycles frames, 70 s at 24 fps.
+  It replaces the 1312-frame film of the entry below, scenes and score included.
+  `site/film/timeline.json` holds the cuts and cues for picture, text and music.
+  The only words are the name at the start and the end card.
+- **Landscape.** REMA v2 elevation data as before. The wall behind the mark is
+  resampled to 1.5 m with added rock relief, textured from an 8k rock scan (Poly
+  Haven, CC0). The stars are NASA's Deep Star Maps 2020. The snow crystal comes
+  from a growth model and the aurora from a simulated volume. The Poly Haven
+  skies are no longer used.
+- **Score.** `sound/score.py` writes 1035 notes on 43 tracks at 72 BPM. The
+  sampled instruments and room recordings are listed in `docs/brand.md`; the
+  website carries the credits that their licenses ask for.
+- **Generated effects.** Nine sound effects are generated clips. They are in the
+  film's mix and not in the repository; the website says that they are generated.
+- **Website.** The film section has no visible heading or story text; screen
+  readers get both. Captions describe the sounds. The hero posters, the social
+  preview and the README banner were rendered again with the box at its measured
+  size.
+- **Rendering.** 520 frames were rendered on the owner's RX 7900 XTX and 1160 on
+  rented RTX 4090s, up to eight at a time, for $5.46 with all revisions. Three
+  frames of `join` rendered on both differ by at most 3 of 255 in any broad area.
+- **GPU faults.** The driver reset the card six more times on 2026-12-27: four
+  times between 00:53 and 01:00, then at 13:50 and 14:08, again crashing other
+  running programs. The first four came before `kit.py` capped the Cycles batches,
+  which had run longer than the 2 s the driver allows. The last two came with the
+  cap, while HIP RT was starting; `kit.py` now turns it off. Why HIP RT faulted
+  is unknown. With both changes no render has reset the card. No shot renders on
+  the CPU any more.
+- **Critic.** It never ran out of notes. In the last round it gave the stills of
+  the whole film 79 for realism, 83 for impact and 86 for craft, and the five
+  clips it saw between 61 and 87. It had two serious notes. One was that no shot
+  showed the light leaving the box: `launch` (frames 960 to 999) was added for
+  that. The other rested on an old cue in its brief. `hero` and `status` were
+  reframed after smaller notes. These three shots were not reviewed again, because
+  the critic's account ran out of credit.
+- **Verification.** The encoded film has 1680 frames, 70.0 s, bt709, -14.2 LUFS
+  and a -1.1 dB true peak. Every shot was checked for flicker, and the key sounds
+  are within 2 ms of their frames. `bun run check`, `bun run build`, biome, ruff
+  and black pass, as do the 115 JavaScript tests and five Python test modules. In
+  Chrome the page loads the film only on play, and mouse, keyboard and captions
+  work. `ty` finds nothing but missing Blender and numeric modules; with type
+  stubs for Blender it reports about 300 mismatches, which are open. The mix was
+  judged only by measurements and by the critic.
+
 ## 2026-12-27 (new film, score, website film section, box size)
 
 - **Owner and reason.** The repository owner asked for a photorealistic Blender

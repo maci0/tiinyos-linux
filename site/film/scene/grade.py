@@ -4,10 +4,11 @@
 # ///
 """Turn the linear EXR frames into the finished picture: glow, tone curve, words and grain.
 
-grade.py OUT_DIR FRAME... writes one PNG per frame; `0-1311` names a range.
+grade.py OUT_DIR FRAME... writes one PNG per frame; `0-1679` names a range.
 """
 
 import argparse
+import json
 import os
 import subprocess
 from concurrent.futures import ProcessPoolExecutor
@@ -19,33 +20,45 @@ import numpy as np
 import OpenEXR
 from numpy.typing import NDArray
 from PIL import Image, ImageDraw, ImageFont
-from scipy.ndimage import gaussian_filter, zoom
+from scipy.ndimage import gaussian_filter, median_filter, zoom
 
 CACHE = Path(os.environ.get("TIINY_FILM", "~/.cache/tiiny-film")).expanduser()
 REPO = Path(__file__).resolve().parents[3]
 FONTS = CACHE / "assets/font"
-SIZE, LAST = (1920, 804), 1311
+TIMELINE = json.loads((Path(__file__).resolve().parents[1] / "timeline.json").read_text())
+SHOTS, MARK = TIMELINE["shots"], TIMELINE["marks"]
+SIZE, LAST = (1920, 804), TIMELINE["frames"] - 1
 Picture = NDArray[np.floating]
 WEIGHTS = np.array([0.2126, 0.7152, 0.0722], np.float32)
 
-# Exposure in stops for each shot, by its first frame.
-STOPS = {0: 0.35, 128: 0.75, 224: 0.6, 320: 0.85, 384: 0.6, 448: 0.8, 512: 0.4, 608: 0.35, 768: 0.9, 896: 0.15, 1024: 0.6, 1088: 1.0}
+# Exposure in stops.
+STOPS = {
+    "wide": 0.4,
+    "crystal": 0.9,
+    "glide": 0.9,
+    "seat": 0.9,
+    "wake": 0.6,
+    "hero": 0.6,
+    "desk": 0.6,
+    "agents": 0.6,
+    "status": 0.4,
+    "launch": 0.3,
+    "flight": 0.1,
+    "climb": 0.0,
+    "join": 0.0,
+    "night": 0.0,
+}
+MIXED = ("wake", "hero", "desk", "agents", "launch", "climb", "join", "night")
+"""Shots where amber light falls on blue snow and ice."""
 
-MIXED = ((384, 512), (1024, 1088))
-"""Shots of the lit box close up."""
-
-SNOW, HAZE = (0.933, 0.957, 0.969), (0.70, 0.80, 0.86)
-# first frame, last frame, left edge or None for centred, baseline, font, size, color, text
+SNOW, HAZE = (0.933, 0.957, 0.969), (0.76, 0.85, 0.90)
+# first frame, the cut it leaves with, left edge or None for centred, baseline, font, size, color, text
 WORDS = (
-    (30, 116, 110, 150, "suse-medium", 46, SNOW, "TiinyOS on Linux"),
-    (650, 760, 110, 190, "suse-bold", 92, SNOW, "Plug your Tiiny"),
-    (650, 760, 110, 288, "suse-bold", 92, SNOW, "into Linux."),
-    (784, 888, 1080, 132, "suse-medium", 46, SNOW, "The TiinyOS desktop app"),
-    (956, 1020, 110, 132, "suse-medium", 46, SNOW, "18 agents for Linux"),
-    (1226, LAST, None, 284, "mono", 32, SNOW, "github.com/maci0/tiinyos-linux"),
-    (1238, LAST, None, 334, "suse", 25, HAZE, "Unofficial port. Not affiliated with or endorsed by Tiiny AI."),
+    (28, SHOTS["wide"][1], 110, 150, "suse-medium", 46, SNOW, "TiinyOS on Linux"),
+    (MARK["logo"] + 14, LAST, None, 240, "mono", 38, SNOW, "github.com/maci0/tiinyos-linux"),
+    (MARK["logo"] + 26, LAST, None, 298, "suse", 32, HAZE, "Unofficial port. Not affiliated with or endorsed by Tiiny AI."),
 )
-LOGO = (1214, LAST, 122, 600)
+LOGO = (MARK["logo"], LAST, 74, 600)
 """First frame, last frame, top edge and width of the wordmark."""
 
 
@@ -80,15 +93,26 @@ def wordmark(width: int) -> Picture:
 
 
 def shown(frame: int, first: int, last: int) -> float:
-    """Fades in over 14 frames and out over 10. Lines that run to the end stay."""
-    into = np.clip((frame - first) / 14, 0, 1)
-    out = 1.0 if last == LAST else np.clip((last - frame) / 10, 0, 1)
-    t = float(min(into, out))
+    """Fades in over 14 frames, stays, and leaves with the cut at `last`."""
+    t = float(np.clip((frame - first) / 14, 0, 1)) if frame < last or last == LAST else 0.0
     return t * t * (3 - 2 * t)
 
 
 def words(picture: Picture, frame: int) -> None:
-    w = picture.shape[1]
+    h, w = picture.shape[:2]
+    first, last, top, width = LOGO
+    level = shown(frame, first, last)
+    if level > 0:
+        # The sky dims behind the last card, so the aurora does not run through the letters.
+        y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+        away = ((x - w / 2) / 560) ** 2 + ((y - top - 105) / 185) ** 2
+        behind = level * np.exp(-(away**1.4))
+        picture *= (1 - 0.46 * behind)[..., None]
+        # The brightest rays give way most, or the thin letters on the right would lie on a lighter ground than those on the left.
+        light = (picture * WEIGHTS).sum(-1)
+        picture *= (1 - 0.75 * behind * np.maximum(light - 0.13, 0) / np.maximum(light, 1e-6))[..., None]
+        mark = wordmark(width)
+        stamp(picture, mark[..., 3], (w - width) // 2, top, mark[..., :3], level)
     for first, last, left, base, font, size, color, text in WORDS:
         level = shown(frame, first, last)
         if level == 0:
@@ -96,11 +120,6 @@ def words(picture: Picture, frame: int) -> None:
         cover = written(font, size, text)
         x = (w - cover.shape[1]) // 2 if left is None else left - 4
         stamp(picture, cover, x, base - size * 2, color, level)
-    first, last, top, width = LOGO
-    level = shown(frame, first, last)
-    if level > 0:
-        mark = wordmark(width)
-        stamp(picture, mark[..., 3], (w - width) // 2, top, mark[..., :3], level)
 
 
 def stamp(picture: Picture, cover: Picture, x: int, y: int, color: object, level: float) -> None:
@@ -111,7 +130,10 @@ def stamp(picture: Picture, cover: Picture, x: int, y: int, color: object, level
     top, left = max(y - pad, 0), max(x - pad, 0)
     part = shade[top - (y - pad) :, left - (x - pad) :]
     area = picture[top : top + part.shape[0], left : left + part.shape[1]]
-    area *= 1 - np.minimum(part[: area.shape[0], : area.shape[1]], 0.5)[..., None] * level
+    part = part[: area.shape[0], : area.shape[1], None]
+    # A star between two letters would read as a full stop.
+    area += (np.minimum(area, median_filter(area, (13, 13, 1))) - area) * np.minimum(part * 4, 1) * level
+    area *= 1 - np.minimum(part, 0.5) * level
     spot = picture[y : y + h, x : x + w]
     alpha = cover[..., None] * level
     spot[:] = spot * (1 - alpha) + np.asarray(color, np.float32) * alpha
@@ -127,13 +149,13 @@ def spread(picture: Picture, down: float, across: float) -> Picture:
 
 
 def bloom(picture: Picture) -> Picture:
-    """Light that scatters in the lens: three widths and a faint horizontal streak."""
+    """Light that scatters in the lens: four widths and a faint horizontal streak."""
     h, w, _ = picture.shape
     excess = np.maximum(picture - 0.9, 0)
     excess = excess / (1 + excess.max(-1, keepdims=True) * 0.10)
     out = np.zeros_like(picture)
     unit = w / 1920
-    for factor, width, gain in ((2, 5.0, 0.16), (4, 20.0, 0.12), (8, 75.0, 0.10)):
+    for factor, width, gain in ((1, 1.3, 0.20), (2, 5.0, 0.16), (4, 20.0, 0.12), (8, 75.0, 0.10)):
         soft = spread(small(excess, factor), width * unit / factor, width * unit / factor)
         out += gain * grow(soft, h, w)
     streak = spread(small(excess, 4), 3.5 * unit, 95.0 * unit)
@@ -177,27 +199,40 @@ def encode(linear: Picture) -> Picture:
 def finish(frame: int, folder: Path) -> Picture:
     picture = read(frame, folder)
     h, w, _ = picture.shape
-    first = max(k for k in STOPS if k <= frame)
-    picture *= 2.0 ** STOPS[first]
+    shot = next(name for name, (first, last) in SHOTS.items() if first <= frame < last)
+    picture *= 2.0 ** STOPS[shot]
     picture += bloom(picture)
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     away = ((x / w - 0.5) / 0.5) ** 2 + 0.55 * ((y / h - 0.5) / 0.5) ** 2
     picture *= (1 - 0.30 * np.clip(away / 1.55, 0, 1) ** 1.4)[..., None]
+    if shot == "crystal":
+        # The lid's edge shines out of focus in the lower left corner, brighter than the crystal.
+        corner = np.clip(1.25 - np.hypot(x / w, (h - y) / w) / 0.20, 0, 1)
+        picture *= (1 - 0.48 * corner * corner * (3 - 2 * corner))[..., None]
+    if shot in ("desk", "agents"):
+        # A flag at the left edge, where bare snow would be the brightest thing in the picture.
+        side = np.clip(1 - x / w / 0.24, 0, 1)
+        picture *= (1 - 0.42 * side * side * (3 - 2 * side))[..., None]
     toned = tone(picture)
-    if any(start <= frame < end for start, end in MIXED):
-        # Amber light on blue snow averages to green. Hold green near the mean of the other two, except in the amber itself.
+    if shot in MIXED:
+        # Amber light on blue snow averages to green. Hold green near the mean of the other two. Dim amber leans to red, or it looks like mustard.
         red, green, blue = np.moveaxis(toned, -1, 0)
         cool = np.clip((blue / np.maximum(red, 1e-6) - 0.45) / 0.3, 0, 1)
-        toned[..., 1] = green - cool * np.maximum(green - 0.51 * (red + blue), 0)
+        light = (toned * WEIGHTS).sum(-1)
+        share = 0.47 - 0.12 * (1 - cool) * np.clip((0.44 - light) / 0.30, 0, 1)
+        cool = np.maximum(cool, np.clip((0.60 - light) / 0.2, 0, 1))
+        # Aurora is green in its own right and holds almost no red.
+        cool *= np.clip((red / np.maximum(green, 1e-6) - 0.45) / 0.25, 0, 1)
+        toned[..., 1] = green - cool * np.maximum(green - share * red - 0.55 * blue, 0)
     out = full(encode(toned))
     words(out, frame)
     # Fade in from black, and out to it at the end.
-    out *= min(1.0, (frame + 1) / 14, max(LAST - frame, 0) / 16)
+    out *= min(1.0, (frame + 1) / 14, max(LAST - frame, 0) / 28)
     h, w, _ = out.shape
     rng = np.random.default_rng(frame)
-    grain = gaussian_filter(rng.normal(size=(h, w)).astype(np.float32), 0.6)
+    grain = gaussian_filter(rng.normal(size=(h, w)).astype(np.float32), 0.45)
     light = (out * WEIGHTS).sum(-1)
-    out += (grain * 0.017 * (0.35 + 2.2 * light * (1 - light)))[..., None]
+    out += (grain * 0.009 * (0.35 + 2.2 * light * (1 - light)))[..., None]
     return out.clip(0, 1)
 
 
@@ -211,7 +246,7 @@ def make(task: tuple[int, Path, Path]) -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
-    parser.add_argument("frames", nargs="+", help="numbers and ranges such as 0-1311")
+    parser.add_argument("frames", nargs="+", help="numbers and ranges such as 0-1679")
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--folder", type=Path, default=CACHE / "frames")
     options = parser.parse_args()

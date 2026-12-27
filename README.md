@@ -8,7 +8,7 @@
 Run Tiiny's official desktop app on x86-64 Linux with a Tiiny box over USB or
 Wi-Fi. Unofficial port. Not affiliated with or endorsed by Tiiny AI.
 
-[Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 55-second film](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
+[Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 70-second film](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
 
 <table>
   <tr>

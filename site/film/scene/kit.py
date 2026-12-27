@@ -1,5 +1,6 @@
 """Shared helpers for the film's Blender scenes: device setup, shader graphs, meshes and keyframes."""
 
+import fcntl
 import os
 from collections.abc import Callable, Sequence
 from math import cos, pi, sin
@@ -23,17 +24,29 @@ Point = tuple[float, float, float]
 
 
 def reset() -> bpy.types.Scene:
-    """An empty scene that renders with Cycles on the discrete AMD GPU."""
+    """An empty scene that renders with Cycles on the discrete AMD GPU, or on an NVIDIA one where there is no AMD."""
+    # Ask an AMD card whether a batch is done instead of sleeping until it says so: on a busy machine frames take half the time.
+    os.environ.setdefault("HSA_ENABLE_INTERRUPT", "0")
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.render.engine = "CYCLES"
     prefs = bpy.context.preferences.addons["cycles"].preferences
-    prefs.compute_device_type = "HIP"
-    prefs.use_hiprt = True
-    prefs.get_devices()
-    found = [d for d in prefs.devices if d.type == "HIP" and "Radeon" in d.name]
+    # Hardware ray tracing took up to four times the memory and more time per frame here, and the card was reset twice while it started.
+    prefs.use_hiprt = False
+    found = []
+    for kind, brand in (("HIP", "Radeon"), ("OPTIX", "GeForce")):
+        prefs.compute_device_type = kind
+        prefs.get_devices()
+        found = [d for d in prefs.devices if d.type == kind and brand in d.name]
+        if found:
+            break
     if not found:
-        raise SystemExit("No Radeon HIP device")
+        raise SystemExit("No Radeon HIP or GeForce OptiX device")
+    if prefs.compute_device_type == "HIP":
+        # The driver resets the card when the desktop waits more than 2 s for it. With batches of this size it waited 0.07 s at most.
+        for name in ("MAX", "BASELINE"):
+            os.environ.setdefault(f"CYCLES_CONCURRENT_STATES_{name}", "524288")
+        os.environ.setdefault("CYCLES_CONCURRENT_STATES_MIN", "16384")
     for device in prefs.devices:
         device.use = device in found
     scene.cycles.device = "GPU"
@@ -63,6 +76,12 @@ def reset() -> bpy.types.Scene:
     scene.render.motion_blur_shutter = 0.5
     scene.view_settings.view_transform = "Raw"
     return scene
+
+
+def hold_gpu() -> None:
+    """Wait for the lock that lets one render at a time use the GPU, and keep it until the program ends. Building a scene does not need it."""
+    lock = os.open(Path("~/.cache/gpu-render.lock").expanduser(), os.O_RDWR | os.O_CREAT, 0o644)
+    fcntl.flock(lock, fcntl.LOCK_EX)
 
 
 class Graph:
@@ -143,6 +162,15 @@ class Graph:
             self.feed(out.inputs["Volume"], volume)
         return self.material
 
+    def dim(self) -> None:
+        """Leave this material's glow out of the lamps Cycles samples. It is still seen and still lights what a ray runs into, and
+        a mesh of a million glowing faces costs neither memory nor time."""
+        self.material.cycles.emission_sampling = "NONE"
+
+    def near(self, detailed: object, plain: object) -> bpy.types.NodeSocket:
+        """The detailed shader where the camera sees it, directly or in a mirror, and the plain one for light bouncing off."""
+        return self.node("ShaderNodeMixShader", {0: self.node("ShaderNodeLightPath").outputs["Is Diffuse Ray"], 1: detailed, 2: plain}).outputs[0]
+
     def principled(self, **inputs: object) -> bpy.types.Node:
         return self.node("ShaderNodeBsdfPrincipled", {k.replace("_", " "): v for k, v in inputs.items()})
 
@@ -205,12 +233,18 @@ def rounded(half_x: float, half_y: float, radius: float, steps: int = 20) -> lis
 Axes = Callable[[float, float, float], Point]
 
 
-def loft(name: str, rings: Sequence[tuple[Sequence[tuple[float, float]], float]], materials: Sequence[bpy.types.Material],
-         axes: Axes = lambda a, b, c: (a, b, c), caps: tuple[bool, bool] = (True, True), smooth: bool = True) -> bpy.types.Object:
+def loft(
+    name: str,
+    rings: Sequence[tuple[Sequence[tuple[float, float]], float]],
+    materials: Sequence[bpy.types.Material],
+    axes: Axes = lambda a, b, c: (a, b, c),
+    caps: tuple[bool, bool] = (True, True),
+    smooth: bool = True,
+) -> bpy.types.Object:
     """Skin outlines with equal point counts, each at its own depth."""
     vertices = [axes(a, b, depth) for ring, depth in rings for a, b in ring]
     count = len(rings[0][0])
-    faces = [
+    faces: list[tuple[int, ...]] = [
         (r * count + i, r * count + (i + 1) % count, (r + 1) * count + (i + 1) % count, (r + 1) * count + i)
         for r in range(len(rings) - 1)
         for i in range(count)
@@ -320,6 +354,7 @@ def blend(a: Sequence[float], b: Sequence[float], t: float) -> Vector:
 def world(path: Path, strength: float, turn: float = 0, tint: Color = (1, 1, 1), contrast: float = 1) -> Graph:
     """Light the scene with an HDRI, multiplied by a tint."""
     made = bpy.data.worlds.new("world")
+    made.cycles.sampling_method, made.cycles.sample_map_resolution = "MANUAL", 1024
     bpy.context.scene.world = made
     made.use_nodes = True
     graph = Graph("world", made.node_tree)

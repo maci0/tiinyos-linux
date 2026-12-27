@@ -18,22 +18,8 @@
 
 .app-copy {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 27em);
-  gap: 1.75rem var(--gap);
+  max-width: 34em;
   margin-top: clamp(-5rem, -4vw, -1rem);
-}
-
-.caption {
-  margin-top: 0.8em;
-  color: var(--slate);
-  font-size: 0.9em;
-}
-
-@media (max-width: 70rem) {
-  .app-copy {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /* A phone gets a window it can read: the middle of the page, near its real size. */

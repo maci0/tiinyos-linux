@@ -6,7 +6,7 @@
 
 The survey has 2 m cells, which leaves cliffs smooth. This resamples the wall behind the monument to 1.5 m and moves each
 point along its own normal by jointed, ledged relief where the ground is too steep for snow. Writes wall.npz: points
-(rows, columns, 3) in the scene's metres and how much snow lies on each.
+(rows, columns, 3) in the scene's metres, how much snow lies on each, and `around`, the same for every third survey cell.
 """
 
 import sys
@@ -20,7 +20,7 @@ from scipy.ndimage import gaussian_filter, map_coordinates
 Field = NDArray[np.float32]
 ASSETS = Path(sys.argv[1])
 BACK, SIDE, CELL, LIFT = 1400, 4400, 2.0, 1.15
-LEFT, RIGHT, FRONT, REAR, STEP = -800.0, 2900.0, 950.0, 4300.0, 1.5
+LEFT, RIGHT, FRONT, REAR, STEP = -800.0, 2600.0, 950.0, 3500.0, 1.5
 
 
 @njit(fastmath=True)
@@ -117,6 +117,18 @@ def patchy(points: Field, size: float, octaves: int) -> Field:
     return out
 
 
+def lay(points: Field, cell: float) -> tuple[Field, Field]:
+    """The points with their hollows levelled by snow, and how much lies on each. It gathers in hollows of 10 to 30 m and slides off ribs and steep faces."""
+    calm, wide = (np.stack([gaussian_filter(points[..., i], size / cell) for i in range(3)], -1) for size in (10, 26))
+    broad = normals(calm)
+    near, far = (((soft - points) * broad).sum(-1) for soft in (calm, wide))
+    rest = 0.76 * broad[..., 2] + 0.24 * normals(points)[..., 2] + 0.050 * np.clip(near, -4, 5) + 0.022 * np.clip(far, -9, 11)
+    # Wind packs it on faces turned to the left.
+    snow = step(rest + 0.10 * patchy(points, 90, 4) - 0.05 * broad[..., 0], 0.60, 0.70)
+    fill = np.clip(near, 0, 4) * gaussian_filter(snow, 1.5)
+    return (points + 0.8 * broad * fill[..., None]).astype(np.float32), snow.astype(np.float32)
+
+
 def main() -> None:
     set_num_threads(10)
     data = np.load(ASSETS / "land.npy")
@@ -130,15 +142,13 @@ def main() -> None:
     rim = np.minimum(np.minimum(x - LEFT, RIGHT - x), np.minimum(y - FRONT, REAR - y))
     steep *= step(rim, 5, 60)
     moved = points + normal * (relief(points) * steep)[..., None]
-    fine = normals(moved)
-    height = moved[..., 2]
-    hollow = gaussian_filter(height, 5) - height
-    drift = patchy(moved, 34, 5)
-    # Snow holds on ledges and in gullies, and wind packs it on faces turned to the left.
-    rest = fine[..., 2] + 0.045 * np.clip(hollow, -3, 4) + 0.13 * drift - 0.10 * fine[..., 0]
-    snow = step(rest, 0.60, 0.72)
+    moved, snow = lay(moved, STEP)
     snow = np.maximum(snow, 1 - step(steep, 0.0, 0.25))
-    np.savez(ASSETS / "wall.npz", points=moved.astype(np.float32), snow=snow.astype(np.float32))
+    # The rest of the survey, at a third of its cells.
+    coarse = data[::3, ::3].astype(np.float32)
+    x, y = np.meshgrid((np.arange(coarse.shape[1]) + 0.5) * 3 * CELL - SIDE, (np.arange(coarse.shape[0]) + 0.5) * 3 * CELL - BACK)
+    _, around = lay(np.stack([x, y, (coarse - base) * LIFT], -1).astype(np.float32), 3 * CELL)
+    np.savez(ASSETS / "wall.npz", points=moved, snow=snow, around=around)
     print(moved.shape, f"moved up to {np.abs(moved - points).max():.1f} m, snow on {snow.mean():.2f}")
 
 
