@@ -225,7 +225,7 @@ class TekkenTokenizer:
     def encode_text(self, text: str) -> list[int]:
         return [tok + self.num_special for tok in self._enc.encode(text, disallowed_special=())]
 
-    def encode_chat(self, prompt: str, system: str | None = None) -> list[int]:
+    def encode_chat(self, prompt: str, system: str | None = None, *, no_think: bool = False) -> list[int]:
         ids = [self.bos_id]
         if system:
             sys_start = self.special_by_str.get("[SYSTEM_PROMPT]")
@@ -237,6 +237,11 @@ class TekkenTokenizer:
         ids.append(self.inst_start)
         ids.extend(self.encode_text(prompt))
         ids.append(self.inst_end)
+        if no_think:
+            t_start = self.special_by_str.get("[THINK]")
+            t_end = self.special_by_str.get("[/THINK]")
+            if t_start is not None and t_end is not None:
+                ids.extend((t_start, t_end))
         return ids
 
     def decode(self, ids: list[int], skip_special: bool = True) -> str:

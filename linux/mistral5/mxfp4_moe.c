@@ -361,6 +361,7 @@ typedef struct {
     const __fp16 *df_logits;
     float (*df_topv)[MAX_DF_TOPK];
     int32_t (*df_topi)[MAX_DF_TOPK];
+    uint64_t prewake_start_ns;
     uint64_t prewake_end_ns;
     uint64_t stay_hot_ns;
 } JobSpec;
@@ -737,6 +738,10 @@ static void *helper_main(void *arg) {
         if (atomic_load_explicit(&g_job_active, memory_order_seq_cst) &&
             atomic_load_explicit(&g_job_gen, memory_order_seq_cst) == cur) {
             if (g_job.type == JOB_PREWAKE) {
+                uint64_t start_ns = g_job.prewake_start_ns;
+                while (!atomic_load_explicit(&g_cancel_prewake, memory_order_relaxed) && now_ns() < start_ns) {
+                    usleep(250);
+                }
                 uint64_t end_ns = g_job.prewake_end_ns;
                 volatile uint64_t acc = 1;
                 while (!atomic_load_explicit(&g_cancel_prewake, memory_order_relaxed)) {
@@ -883,14 +888,17 @@ int mxfp4_uclamp_enabled(void) {
     return g_uclamp_ok;
 }
 
-void mxfp4_prewake(int warmup_us, int hot_us) {
+void mxfp4_prewake_delayed(int delay_us, int warmup_us, int hot_us) {
     if (!g_pool_ready || g_helpers <= 0) return;
     wait_in_flight_idle();
     uint64_t t = now_ns();
+    uint64_t s = t + (uint64_t)(delay_us > 0 ? delay_us : 0) * 1000ULL;
+    uint64_t e = s + (uint64_t)(warmup_us > 0 ? warmup_us : 0) * 1000ULL;
     g_job.type = JOB_PREWAKE;
-    g_job.prewake_end_ns = t + (uint64_t)(warmup_us > 0 ? warmup_us : 0) * 1000ULL;
+    g_job.prewake_start_ns = s;
+    g_job.prewake_end_ns = e;
     atomic_store_explicit(&g_cancel_prewake, 0, memory_order_release);
-    atomic_store_explicit(&g_hot_until_ns, t + (uint64_t)(hot_us > 0 ? hot_us : 0) * 1000ULL, memory_order_release);
+    atomic_store_explicit(&g_hot_until_ns, hot_us > 0 ? (e + (uint64_t)hot_us * 1000ULL) : 0, memory_order_release);
     atomic_store_explicit(&g_job_active, 1, memory_order_seq_cst);
     atomic_fetch_add_explicit(&g_job_gen, 1, memory_order_seq_cst);
     if (atomic_load_explicit(&g_sleeping_threads, memory_order_seq_cst) > 0) {
@@ -898,6 +906,10 @@ void mxfp4_prewake(int warmup_us, int hot_us) {
         pthread_cond_broadcast(&g_cv);
         pthread_mutex_unlock(&g_mtx);
     }
+}
+
+void mxfp4_prewake(int warmup_us, int hot_us) {
+    mxfp4_prewake_delayed(0, warmup_us, hot_us);
 }
 
 void mxfp4_cooldown(void) {
@@ -1184,6 +1196,8 @@ void mxfp4_moe_submit_fp16(
 
 void mxfp4_moe_wait_fp16(__fp16 *out_fp16) {
     if (!g_async_pending) return;
+    /* NPU call already returned: cpu0 (2.6 GHz) joins the 7 big-core workers as worker #8! */
+    execute_moe_work();
     const int T = g_async_T;
     const int K_top = g_async_K_top;
     const int L = g_async_L;
@@ -1262,6 +1276,7 @@ void dsa_quant_batch_submit(
 }
 
 void dsa_quant_batch_wait(void) {
+    execute_moe_work();
     while (atomic_load_explicit(&g_multi_done_tasks, memory_order_acquire) < g_job.n_dsa) {
         __asm__ volatile("yield" ::: "memory");
     }
@@ -1421,7 +1436,7 @@ void dflash2_select_viterbi_fp16(
 ) {
     if (K > MAX_DF_K) K = MAX_DF_K;
     if (topk > MAX_DF_TOPK) topk = MAX_DF_TOPK;
-    ensure_pool(g_pool_n > 0 ? g_pool_n : 7);
+    ensure_pool_ex(g_pool_n > 0 ? g_pool_n : 7, 1);
     wait_in_flight_idle();
 
     g_job.type = JOB_TOPK_FP16;
@@ -1436,7 +1451,7 @@ void dflash2_select_viterbi_fp16(
     atomic_store_explicit(&g_multi_done_tasks, 0, memory_order_relaxed);
 
     if (g_helpers > 0) wakeup_pool();
-    if (!g_async_mode) execute_moe_work();
+    execute_moe_work();
     while (atomic_load_explicit(&g_multi_done_tasks, memory_order_acquire) < K) {
         __asm__ volatile("yield" ::: "memory");
     }

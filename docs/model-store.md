@@ -82,26 +82,29 @@ and optional `--mtp` (native 3-token MTP):
 tiinyos models export mistral5_nano ./mistral5-nano ./m5 --dflash2 ./dflash2 --mtp
 ```
 
-Pareto mixed quantization for 47.875 GiB Houmo XH2A NPU DDR (1400 MHz) and 31 GiB
-host RAM: 7 super-graphs (`seg_0a`..`seg_3`) + `seg_tail` hold 26×512 W4A8 SSFP4
-routed experts (`clamped_relu2(16.0)` LUT), W4A8 GDP/shared/head/DFlash2, and W8A8
-DSA/dense/router/latent weights (`45.41 GiB` plain / `45.85 GiB` DFlash2 / `47.12 GiB`
-MTP, 100% DDR-resident, zero PCIe weight streaming). Blocks 36 and 37 keep native
-packed OCP MXFP4 experts (`3.19 GiB`) in host RAM, executing via `mxfp4_moe.c`
-(`vqtbl1q_s8` + `vdotq_s32`, barrier-free big-core pthread pool, `uclamp_min=1024`)
-overlapped with `cpu0`-pinned NPU execution. `pos <= 2048` uses on-NPU `KVCache(2048)`
-+ `FlashAttention` with zero-copy `DeviceTensor` chaining (`57.6–58.5 ms/tok`,
-`17.1–18.5 tok/s` plain `T=1`); `pos > 2048` up to `1,048,576` lazily switches to
-shared-weight sparse-DSA graphs backed by the 5.20 GiB host INT8 Lightning Indexer
-cache (`~91–95 ms/tok`, `0.14 ms` tracking overhead).
+Pareto mixed quantization (Roofline v3) for 47.875 GiB Houmo XH2A NPU DDR (1400 MHz)
+and 31 GiB host RAM: 5 super-graphs (`seg_0`..`seg_4`) + `seg_tail` hold 26×512 W4A8
+SSFP4 routed experts (`clamped_relu2(16.0)` LUT), W4A8 fused GDP/dense/shared/`HeadSplit2`/DFlash2,
+and W8A8 DSA/router/latent weights (`45.25 GiB` plain / `45.70 GiB` DFlash2 / `46.96 GiB`
+MTP, 100% DDR-resident, zero PCIe weight streaming). Blocks 36 and 37 keep native packed
+OCP MXFP4 experts (`3.19 GiB`) in host RAM, executing via `mxfp4_moe.c` (`vqtbl1q_s8` +
+`vdotq_s32`, zero-GIL big-core async pool + `cpu0` work-stealing assist, delayed DVFS
+pre-wake, `uclamp_min=1024`) overlapped with `cpu0`-pinned NPU execution. `pos <= 2048`
+uses on-NPU `KVCache(2048)` + `FlashAttention`, odd-width (`T=3`/`T=7`) verification,
+per-segment zero-weight on-device GDP commit (`3.57 ms`), and a zero-DDR 128K draft head
+with 8-big-core NEON Viterbi selection (**`17.2–25.3 tok/s`** adaptive DFlash2,
+**`18.6–19.6 tok/s`** MTP, **`17.3–19.0 tok/s`** plain `T=1`); `pos > 2048` up to
+`1,048,576` lazily switches to shared-weight sparse-DSA graphs backed by the 5.20 GiB
+host INT8 Lightning Indexer cache (`10.9–12.0 tok/s`).
 
 ```sh
 python m5/run.py --model-dir ./m5 --context 1048576 --max-tokens 128 'Write a Python Fibonacci function.'
 ```
 
-Plain `T=1` is the default fastest mode; pass `--dflash2` for DFlash2 (`T=8` verify)
-or `--mtp` for native 3-token MTP. See [mistral5.md](mistral5.md) for the 80 GB memory
-split, active weight shapes, LPDDR5X bandwidth roofline, and on-device benchmarks.
+Adaptive DFlash2 (`--verify-width auto` over `{3, 7}`) is enabled by default when
+present; pass `--no-dflash2` for plain `T=1`, `--mtp` for native MTP, or `--no-think`
+for direct answers. See [mistral5.md](mistral5.md) for the 80 GB memory split, active
+weight shapes, XH2A odd-width MoE findings, bandwidth roofline, and on-device benchmarks.
 
 ### Qwen4-35B-A3B (`qwen4_35b_a3b`)
 

@@ -1,46 +1,56 @@
 # Mistral 5 Nano on Tiiny Pocket Lab
 
-Hardware topology, weight/shape breakdown, memory-bandwidth roofline, and measured performance for `mistralai/NemoChonk-Nano-95B-A7B-Preview` (`95.19B` total, `5.954B` active matmul params, `1,048,576` max context) in [linux/mistral5/](../linux/mistral5/).
+Hardware topology, weight/shape breakdown, memory-bandwidth roofline, XH2A compiler/silicon findings, and measured Roofline v3 performance for `mistralai/NemoChonk-Nano-95B-A7B-Preview` (`95.19B` total, `5.954B` active matmul params, `1,048,576` max context) in [linux/mistral5/](../linux/mistral5/).
 
 ## Hardware Memory Topology
 
 Verified on-device via `/proc/meminfo`, `/sys/bus/pci`, `lscpu`, and `hm_smi -a -vvv`:
 
-- **Total system RAM (`80 GB`, non-unified)**: physically split across PCIe Gen4 ×4 (`16.0 GT/s × 4`, ~`6–7 GB/s` usable).
-- **Discrete NPU (`0001:91:00.0`, PCI `1f6b:0c00`, Houmo XH2A `LQ50-48GB`)**: `3 × 16 GB` (`48 GB` raw, `49,024 MB` / `47.875 GiB` usable), 192-bit LPDDR5X bus (`24 B/transfer`), 2 IPU cores SKU-capped at `1400 MHz` (`1700 MHz` rejected by firmware).
+- **Total system RAM (`80 GB`, non-unified)**: split across PCIe Gen4 ×4 (`16.0 GT/s × 4`, ~`6–7 GB/s` usable).
+- **Discrete NPU (`0001:91:00.0`, PCI `1f6b:0c00`, Houmo XH2A `LQ50-48GB`)**: `3 × 16 GB` (`48 GB` raw, `49,024 MB` / `47.875 GiB` usable), 192-bit LPDDR5X (`24 B/transfer`), 2 IPU cores SKU-capped at `1400 MHz` (`1700 MHz` rejected by firmware).
 - **Host ARM64 SoC (`Cix Sky1`)**: `32 GB` (`32,560,856 kB` / `31.05 GiB` usable), 128-bit LPDDR5X, 8× Cortex-A720 (4 cpufreq domains `policy0/5/7/9`, `2.20–2.60 GHz`) + 4× Cortex-A520 (`1.80 GHz`).
 
-Measured sustained on-chip GEMV ceilings (`LQ50-48GB` at `1400 MHz`, isolated `[262144 × 3072]` `lm_head`):
+Measured sustained on-chip GEMV ceilings (`LQ50-48GB` at `1400 MHz`, `[262144 × 3072]` `lm_head`):
 - **NPU W8A8**: `127.2 GB/s` peak (`126.3 GB/s` sustained; `843.3 MB` in `6.63 ms`).
-- **NPU W4A8 SSFP4**: `95.8 GB/s` peak (`440.7 MB` in `4.60 ms`; capped by 4-bit nibble unpack + group-32 dequant).
-- **Host CPU MXFP4 (`7` Cortex-A720 big cores)**: `33.6 GB/s` peak (`1.012 ms` min for 10 active experts = `33.97 MB`).
+- **NPU W4A8 SSFP4**: `101.5 GB/s` peak with 2-way split (`2 × [131072 × 3072]`, `4.244 ms` min / `4.343 ms` p50 vs `4.626 ms` monolithic and `4.674 ms` 4-way split).
+- **Host CPU MXFP4 (`8` Cortex-A720 big cores)**: `37.5 GB/s` peak (`0.903 ms` min / `0.924 ms` p50 for 10 active experts = `33.97 MB`).
 
 ## Active Weight Size, Shapes, and 80 GB Placement
 
-The `6.76B` active parameters comprise **`5.954B` active matmul parameters** plus `0.805B` `tok_embeddings` (`6 KB` single-row lookup per token).
+`6.76B` active params = **`5.954B` active matmuls** + `0.805B` `tok_embeddings` (`6 KB` single-row lookup/token).
 
 | Component | Count | Matrix Shapes (`out × in`) | Active Params | Raw 4-bit (`0.500 B/p`) | Houmo SSFP4 (`0.547 B/p`) | W8A8 (`1.047 B/p`) |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
-| GDP mixers | 32 | `18432×3072`, `96×3072`, `3072×1536` + conv | 1,974.5M | 987.3 MB | 1,080.5 MB | 2,067.7 MB |
+| GDP mixers | 32 | `18560×3072` (fused QKV+gate+decay+beta), `3072×1536` + conv | 1,974.5M | 987.3 MB | 1,080.5 MB | 2,067.7 MB |
 | MoE routed (`10/512`) | 28 | `10 × (4096×768 + 768×4096)` | 1,761.6M | 880.8 MB | 964.0 MB | 1,844.8 MB |
-| `lm_head` | 1 | `262144×3072` | 805.3M | 402.7 MB | 440.7 MB | 843.3 MB |
+| `lm_head` (`HeadSplit2`) | 1 | `2 × (131072×3072)` | 805.3M | 402.7 MB | 440.7 MB | 843.3 MB |
 | MoE shared | 28 | `4096×3072`, `3072×4096` | 704.6M | 352.3 MB | 385.6 MB | 737.9 MB |
 | Dense FFN | 4 | `12288×3072`, `3072×12288` | 302.0M | 151.0 MB | 165.2 MB | 316.2 MB |
 | DSA + Indexer | 8 | `4608×3072`, `3072×4096`, `644×3072` | 229.7M | 114.9 MB | 125.7 MB | 240.6 MB |
 | MoE router + latent | 28 | `1280×3072`, `3072×768` | 176.2M | 88.1 MB | 96.4 MB | 184.5 MB |
 | **Total active matmuls** | **40 blocks** | — | **5,953.9M** | **2,977.0 MB** | **3,258.3 MB** | **6,235.0 MB** |
 
-Additional per-token state traffic: `32×` GDP `s` (`[24, 128, 64]` fp16) + `h` (`[16896, 3]` fp16) R/W = **`31.7 MB/tok`**; `8×` INT8 `KVCache(2048)` up to **`8.9 MB/tok`** at `pos = 2048`.
+Additional per-token state traffic: `32×` GDP `s` (`[24, 128, 64]` fp16) + `h` (`[1, 3, 16896]` fp16) R/W = **`31.7 MB/tok`**; `8×` INT8 `KVCache(2048)` up to **`8.9 MB/tok`** at `pos = 2048`.
 
-Because the full model (`~50.2 GiB` / `~53.9 GB` with group-32 scales, W8A8 sensitive layers, and FP16 embeddings) exceeds `47.875 GiB` NPU DDR, weights split across both memory pools with **zero PCIe weight streaming**:
+Because the full model (`~50.0 GiB` with group-32 scales, W8A8 sensitive layers, and FP16 embeddings) exceeds `47.875 GiB` NPU DDR, Roofline v3 splits weights across both memory pools with **zero PCIe weight streaming**:
 
-- **NPU DDR (`45.41 GiB` plain / `45.85 GiB` DFlash2 / `47.12 GiB` MTP, 100% resident)**: 7 super-graphs (`seg_0a`..`seg_3`) + `seg_tail` holding `26/28` MoE layers (`W4A8` SSFP4 `clamped_relu2(16.0)` LUT), `W4A8` GDP/shared/`lm_head`/DFlash2, and `W8A8` DSA/dense/router/latent (`2,802.0 MB` W4 + `741.3 MB` W8 active per token).
-- **Host RAM (`4.80 GiB` weights + up to `5.20 GiB` 1M-ctx cache)**: `3.19 GiB` native packed OCP MXFP4 routed experts for blocks 36–37 (`66.8 MB` active per token) + `1.61 GiB` contiguous FP16 `tok_embeddings`, plus INT8 per-128-block KV + Lightning Indexer caches.
-- **Shortcut-MoE overlap**: blocks 36 and 37 execute on `7` Cortex-A720 big cores (`{11, 9, 10, 5, 6, 7, 8}`) concurrently with `cpu0`-pinned NPU `b36_body`/`b37_body` (`~0.95 ms`), combining NPU + Host LPDDR5X buses (`~129.4 GB/s` W4 combined during overlap). Spilling more layers to host RAM serializes behind the `33.6 GB/s` CPU bus.
+- **NPU DDR (`45.25 GiB` plain / `45.70 GiB` DFlash2 / `46.96 GiB` MTP, 100% resident)**: 5 balanced super-graphs (`seg_0`..`seg_4`) + `seg_tail` holding `26/28` MoE layers (`W4A8` SSFP4 `clamped_relu2(16.0)` LUT), `W4A8` fused GDP / Dense FFN / shared / `HeadSplit2` / DFlash2, and `W8A8` DSA / router / latent (`2,967 MB` W4 + `425 MB` W8 active/token).
+- **Host RAM (`4.80 GiB` weights + `128 MiB` DFlash2 codebooks + up to `5.20 GiB` 1M-ctx cache)**: `3.19 GiB` native packed OCP MXFP4 routed experts for blocks 36–37 (`66.8 MB` active/token) + `1.61 GiB` FP16 `tok_embeddings`, plus INT8 per-128-block KV + Lightning Indexer caches.
+- **Shortcut-MoE overlap**: blocks 36–37 run on `7` dedicated Cortex-A720 big cores (`{11, 9, 10, 5, 6, 7, 8}`) concurrently with `cpu0`-pinned NPU `b36_body`/`b37_body`, and `cpu0` (2.6 GHz) joins the lock-free work-stealing queue as worker #8 the instant `model.run()` returns (`~139 GB/s` combined W4+MXFP4 during overlap).
 
-## Theoretical Bandwidth Ceiling vs. Measured `T=1` Speed
+## XH2A Silicon & Compiler Findings (Roofline v3)
 
-Plain `T=1` decode before speculative decoding:
+Measured via isolated on-chip ablations on `LQ50-48GB` at `1400 MHz`:
+
+1. **Odd-vs-Even `T` MoE Sharding Cliff**: `hmcc` token-shards even `T` (`2, 4, 6, 8`) across the 2 IPU cores into a slower `moe_loop`, while odd `T` (`1, 3, 7`) replicates `TopK` and weight-shards `moe_loop` across both cores (bit-exact `cos = 1.000000`, `max_diff = 0.0`):
+   - Isolated 512-expert MoE layer: `T=1: 0.748 ms`, `T=2: 1.184 ms`, **`T=3: 0.752 ms distinct / 0.667 ms 50%-shared` (1.47× faster than `T=2`, 1.93× faster than `T=4`)**, `T=4: 1.570 ms`, `T=6: 2.723 ms`, **`T=7: 1.304 ms distinct / 0.934 ms 50%-shared` (2.55× faster than `T=8` at `3.323 ms`)**.
+   - Full 40-layer forward pass: `T=1: 55.35 ms`, **`T=3: 63.97 ms` (`60.44 ms` min — only `+8.6 ms` for `3×` tokens!)**, **`T=7: 86.60 ms` min** (vs `~198 ms` for v2 `T=8`).
+2. **Fused W4 GDP (`gdp_v3_o3_fusedw4`)**: merging `w_decay`/`w_beta` into `wqkv_gate_db [18560, 3072]` W4 (`cos = 0.999943`), contiguous `(1, 3, 16896)` `qkv_hist`, hardware LUT `silu`/`sigmoid`/`softplus`, pre-baked `WideRead`/`WideWrite` & `-exp(A_log)`, and native `RMSNorm(64)` cuts per-layer GDP barriers from `160 -> 128` (`0.613 ms` min / `0.692 ms` p50). `o_norm.weight` (`[-0.367, +9.375]`) stays post-norm to preserve accuracy.
+3. **Per-Segment Zero-Weight On-Device GDP Commit**: 6 zero-weight `DynamicSlice` graphs (`seg_0..4_commit_w{3,7}` + `tail_commit_w{3,7}`, `weights.bin = 0 B`) replace `67.6 ms` CPU de-tiling with **`3.57 ms` (`3.09 ms` min)** on-device commit (**19× faster**; a single 32-layer graph was slower at `7.27 ms`).
+4. **Zero-Extra-DDR 128K Draft Head + 8-Big-Core NEON Viterbi Selector**: NPU RVV `TopK(32)` over 64K vocab took `15.09 ms`. Sharing `HeadSplit2.h0` (`0..131071`, `0 B` extra NPU DDR) outputs raw FP16 logits (`5.21 ms` incl. PCIe D2H) into parallel ARMv9 NEON `dflash2_select_viterbi_fp16` (`0.53–0.64 ms`, exact `CandidateSelector` Viterbi DP matching PyTorch).
+5. **Zero-GIL C Async Pool + Delayed DVFS Pre-Wake**: persistent `mxfp4_moe.c` pool (`uclamp_min=1024`), `mxfp4_prewake_delayed` waking big cores right before `seg_4` completes (`stay_hot_us=2500` across `b36_fin`), multi-token MXFP4 expert deduplication (`matvec_mxfp4_q8_batch`, `max_abs_diff = 0.0`), and inline `15 us` NEON `dsa_quant_packed_fp16` for `T=1`.
+
+## Theoretical Bandwidth Ceiling vs. Measured Speed
 
 | Regime | Bandwidth / Constraint | Ideal 4-bit (`2,977 MB`) | Real SSFP4 + State (`3,290 MB`) |
 | --- | ---: | ---: | ---: |
@@ -48,31 +58,30 @@ Plain `T=1` decode before speculative decoding:
 | 192-bit LPDDR5X-7500 (raw pin spec) | 180.0 GB/s | 16.54 ms (60.5 tok/s) | 18.28 ms (54.7 tok/s) |
 | 192-bit LPDDR5X-6400 (raw pin spec) | 153.6 GB/s | 19.38 ms (51.6 tok/s) | 21.42 ms (46.7 tok/s) |
 | Measured XH2A `1400 MHz` W8A8 peak | 127.2 GB/s | 23.40 ms (42.7 tok/s) | 25.86 ms (38.7 tok/s) |
-| Measured XH2A `1400 MHz` W4A8 peak (GEMV+state) | 95.8 GB/s | — | 34.26 ms (29.2 tok/s) |
-| Pareto mixed (`2,802 MB` W4 + `773 MB` W8+state, GEMV-only) | 95.8 / 126.3 GB/s | — | 35.37 ms (28.3 tok/s) |
-| + Non-GEMV op floor (`~11.5–13 ms`) | 96 GDR scans, 32 conv, 26 TopK, 8 FA, launches | — | ~46.9–48.5 ms (~20.6–21.3 tok/s) |
-| **Measured live runtime ([run.py](../linux/mistral5/run.py))** | **Full 1M-ctx, 100% DDR-resident** | — | **57.6 ms p50 / 54.05 ms min (17.1–18.5 tok/s)** |
+| Measured XH2A `1400 MHz` W4A8 peak (`HeadSplit2`) | 101.5 GB/s | — | 32.41 ms (30.9 tok/s) |
+| v3 Pareto mixed (`2,967 MB` W4 + `457 MB` W8+state, GEMV-only) | 101.5 / 126.3 GB/s | — | 32.85 ms (30.4 tok/s) |
+| + Non-GEMV op floor (`~12–14 ms`) | 96 GDR scans, 32 conv, 26 TopK, 8 FA, launches | — | ~45–47 ms (~21.3–22.2 tok/s) |
+| **Measured v3 Plain `T=1` (`2K`-ctx)** | **100% DDR-resident** | — | **55.35 ms p50 / 52.61 ms min (18.07–19.01 tok/s)** |
+| **Measured v3 Adaptive DFlash2 (`auto` `{3,7}`)** | **Default fastest mode (`+0.45 GiB` DDR)** | — | **39.56–58.16 ms eff. (17.19–25.28 tok/s)** |
 
-Why real `T=1` speed sits at `~17.1–18.5 tok/s` (`~85–90%` of the practical `~21 tok/s` XH2A silicon floor):
-1. **DRAM efficiency + `1400 MHz` SKU lock**: LPDDR5X refresh/precharge/ECC plus `1400/1700 MHz` (`82.4%`) caps isolated W8A8 GEMV at `127.2 GB/s` (`82.8%` of `153.6 GB/s`).
-2. **W4 unpack limit**: XH2A's 4-bit SSFP4 unpack path caps isolated `[262144 × 3072]` GEMV at `95.8 GB/s`, and group-32 scales add `9.4%` bytes (`0.547` vs `0.500 B/p`).
-3. **Pareto W8A8 cost is minimal (`+1.11 ms`)**: keeping DSA, dense FFN, and MoE routers/latents in W8A8 runs at `126.3 GB/s` instead of `95.8 GB/s`, trading `<1 tok/s` for higher attention and routing accuracy.
-4. **Shape & non-GEMV ops**: `1.76B` active MoE weights split into `560` narrow `[4096×768]`/`[768×4096]` dynamic expert GEMVs (`~65–75 GB/s` vs `lm_head`'s `95.8 GB/s`), alongside `96` sequential Householder GDR scans across 32 GDP layers, `b36`/`b37` overlap/bridge tail (`~1.5–2 ms`), and 11 graph launches.
+## Live On-Device Benchmarks (`/data/mistral5/pkg_v3`)
 
-## Runtime Optimizations and Live Benchmarks
-
-Key optimizations in [mxfp4_moe.c](../linux/mistral5/mxfp4_moe.c) and [run.py](../linux/mistral5/run.py):
-- Zero-oversubscription persistent `pthread` pool pinned to `7` Cortex-A720 big cores (`cpu0` reserved at `2.6 GHz` for `AsyncNpuWorker` + PCIe IRQs), eliminating PyTorch `libgomp` contention.
-- Unprivileged `uclamp_min=1024` (`sched_setattr`) + `200 us` `mxfp4_prewake()` before `seg_3` (`5.1 ms < 10 ms` `schedutil/rate_limit_us`) keeping all 4 big-core cpufreq domains at `2.2–2.6 GHz`.
-- Activation de-interleaving (`quant_block32`) eliminating `vzipq_s8` from the inner NEON `vqtbl1q_s8 + vdotq_s32` loop, branchless `e8m0_to_f32`, fused W1 `clamped_relu2` + Q8 quantization, and barrier-free per-expert atomic work-stealing (`cos = 1.0000000` vs FP32 ref).
-- Pre-converted FP16 `tok_embeddings` (`0.989 ms -> 0.016 ms`), shared `valid` `DeviceTensor`, GDP ping-pong `DeviceTensor`s (`0.13 ms`), and NEON `dsa_quant_packed_fp16` (`max_abs_diff = 0.000000`) overlapped with `tail_head` (`0.14 ms` 1M-ctx tracking overhead).
-
-Measured on-device results (`/data/mistral5/pkg_v2`):
+All measurements on Pocket Lab (`LQ50-48GB` at `1400 MHz`, `format_version: 3`, 61 graphs, 100% DDR-resident):
 
 | Mode | NPU DDR | Latency / Token | Throughput | Notes |
 | --- | ---: | ---: | ---: | --- |
-| **Plain `T=1` (1M-ctx default)** | 45.41 GiB | 57.96 ms p50 / 58.54 ms mean (54.05 ms min) | **17.08–17.25 tok/s (18.50 peak)** | Default fastest mode; `0.14 ms` 1M-ctx tracking overhead |
-| **Plain `T=1` (`2K`-ctx)** | 45.41 GiB | 57.57 ms p50 / 58.39 ms mean (54.59 ms min) | **17.13–17.37 tok/s (18.32 peak)** | — |
-| **Sparse-DSA (`pos > 2048`)** | 45.41 GiB (+0) | 90.8–95.5 ms steady | **~10.8 tok/s** | Lazy switch verified `pos=2047->2054`; needle at `900,123/1,048,576` found in `256.9 ms` |
-| **DFlash2 (`--dflash2`, `T=8`)** | 45.85 GiB | 81.89–87.49 ms eff. | **11.43–12.21 tok/s** | `mean_accept=2.48–2.90 tok/rd` (up to `6/8`); `T=8` 512-expert MoE expansion (`~138 ms`) + 32-layer tiled `h`/`s` commit (`67.6 ms`) exceeds plain `T=1` below `~3.8 tok/rd` |
-| **Native MTP (`--mtp`)** | 47.12 GiB | 118.61 ms eff. | **8.43 tok/s** | 3-token drafter (`mean_accept=1.95–2.17 tok/rd`), 100% DDR-resident |
+| **Adaptive DFlash2 (`auto` `{3,7}`, default)** | 45.70 GiB | 39.56–58.16 ms eff. | **17.19–25.28 tok/s** | Beats Plain `T=1` on **10/10** direct & thinking prompts (`1.02×–1.47×`); up to **`2.2×` faster** than v2 DFlash2 (`11.4–12.2 tok/s`) |
+| **Native MTP (`--mtp`, `T=3` verify)** | 46.96 GiB | 51.08–53.66 ms eff. | **18.64–19.58 tok/s** | `2.32×` faster than v2 MTP (`8.43 tok/s`); 100% DDR-resident (`mean_accept = 1.70–1.76`) |
+| **Plain `T=1` (`--no-dflash2`, `2K`-ctx)** | 45.25 GiB | 55.35 ms p50 / 52.61 ms min | **18.07 tok/s (19.01 peak)** | `seg_0..4: 43.9 ms`, `b36/b37+fin: 3.6 ms`, `tail_head: 7.0 ms` |
+| **Plain `T=1` (`--no-dflash2`, `1M`-ctx)** | 45.25 GiB | 57.89 ms p50 / 54.79 ms min | **17.28 tok/s (18.25 peak)** | Full 1M-ctx INT8 KV + Indexer tracking active |
+| **Sparse-DSA (`pos > 2048` to `1M`)** | 45.25 GiB (+0) | 91.92 ms p50 / 83.17 ms min | **10.88–12.02 tok/s** | Lazy switch verified `pos=2046->2054` (`459 ms` one-time graph load, `0 B` extra weight DDR) |
+
+Per-workload Adaptive DFlash2 (`--verify-width auto`, `E_w / C_w` routing over `{3, 7}`) vs Plain `T=1` (`200` new tokens):
+
+| Workload | Plain `T=1` (Direct) | DFlash2 `auto` (Direct) | Plain `T=1` (Thinking) | DFlash2 `auto` (Thinking) |
+| --- | ---: | ---: | ---: | ---: |
+| Python Fibonacci (`code_fib`) | 16.73 tok/s | **23.20 tok/s** (`1.39×`, `acc=2.24`) | 16.98 tok/s | **20.83 tok/s** (`1.23×`, `acc=1.97`) |
+| JSON Capitals (`json_cap`) | 16.64–17.21 tok/s | **22.64–25.28 tok/s** (`1.36–1.47×`, `acc=2.11–2.37`) | 16.93 tok/s | **21.67 tok/s** (`1.28×`, `acc=1.97`) |
+| Python Binary Search (`code_bs`) | 16.95 tok/s | **19.82 tok/s** (`1.17×`, `acc=1.81`) | 17.04 tok/s | **17.66 tok/s** (`1.04×`, `acc=1.58`) |
+| Step-by-step Math (`math`) | 17.00 tok/s | **18.34 tok/s** (`1.08×`, `acc=1.69`) | 17.09 tok/s | **19.83 tok/s** (`1.16×`, `acc=1.84`) |
+| Technical Prose (`prose`) | 16.81 tok/s | **17.19 tok/s** (`1.02×`, `acc=1.57`) | 16.90 tok/s | **23.02 tok/s** (`1.36×`, `acc=2.21`) |

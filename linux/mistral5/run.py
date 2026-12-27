@@ -285,6 +285,7 @@ class CPUMxfp4MoE:
         self.lib = ctypes.CDLL(str(so_path))
         self.lib.mxfp4_init_async_pool.argtypes = [ctypes.c_int]
         self.lib.mxfp4_prewake.argtypes = [ctypes.c_int, ctypes.c_int]
+        self.lib.mxfp4_prewake_delayed.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int]
         self.lib.mxfp4_cooldown.argtypes = []
         self.lib.dsa_quant_packed_fp16.argtypes = [
             ctypes.c_int, ctypes.c_void_p,
@@ -354,6 +355,9 @@ class CPUMxfp4MoE:
 
     def prewake(self, warmup_us: int = 200, hot_us: int = 0):
         self.lib.mxfp4_prewake(warmup_us, hot_us)
+
+    def prewake_delayed(self, delay_us: int, warmup_us: int = 400, hot_us: int = 4000):
+        self.lib.mxfp4_prewake_delayed(delay_us, warmup_us, hot_us)
 
     def cooldown(self):
         self.lib.mxfp4_cooldown()
@@ -535,7 +539,7 @@ class Mistral5NanoRuntime:
             self.mtp_post = NpuGroup(self.root / "mtp_post", ["mtp_post"], tr)
             total_dev_bytes += self.mtp_pre.manager.total_device_bytes + self.mtp_post.manager.total_device_bytes
             self.mtp_cache = DSACache(max_ctx)
-            self._ensure_tw_loaded(VERIFY_WIDTH)
+            self._ensure_tw_loaded(3)
 
         self.dsa_caches: dict[int, DSACache] = {
             s.block_idx: DSACache(max_ctx) for s in self.all_specs if s.mixer_type == "dsa"
@@ -760,7 +764,7 @@ class Mistral5NanoRuntime:
         for seg_name in SEG_NAMES[1:-1]:
             self.seg_groups[seg_name][f"{seg_name}_t1"].model.run()
 
-        self.cpu_moe.prewake(200, 0)
+        self.cpu_moe.prewake_delayed(5200, 400, 3500)
         g_last = self.seg_groups[SEG_NAMES[-1]][f"{SEG_NAMES[-1]}_t1"]
         g_last.model.run()
 
@@ -768,7 +772,7 @@ class Mistral5NanoRuntime:
         sc36 = g_last.get_np("scores_36")
         lat36 = g_last.get_np("latent_36")
         b36_body = self.tail["b36_body_t1"]
-        self.cpu_moe.submit_async(36, sc36, lat36, stay_hot_us=600)
+        self.cpu_moe.submit_async(36, sc36, lat36, stay_hot_us=2500)
         b36_body.model.run()
         routed_36 = self.cpu_moe.wait_async()
 
@@ -785,25 +789,18 @@ class Mistral5NanoRuntime:
         b37_body.model.run()
         routed_37 = self.cpu_moe.wait_async()
 
-        # 5. Tail + Dense b38,b39 (W4+LUT) + HeadSplit2 || parallel NEON DSA KV quant
-        kv_items = None
+        # 5. Tail + Dense b38,b39 (W4+LUT) + HeadSplit2; inline 15 us NEON DSA KV quant for T=1
+        th = self.tail["tail_head_t1"]
+        th.set_np("routed_latent", routed_37)
+        th.model.run()
+        next_tok = int(th.get_np("tokens").reshape(-1)[0])
         if self.track_long_ctx:
-            kv_items = []
+            qfn = self.cpu_moe.lib.dsa_quant_packed_fp16
             for seg_name in SEG_NAMES:
                 gs = self.seg_groups[seg_name][f"{seg_name}_t1"]
                 for bi in self.seg_dsa_ids[seg_name]:
-                    kv_items.append((self.dsa_caches[bi], gs.get_np(f"kv{bi}")[0]))
-            kv_items.append((self.dsa_caches[36], b36_body.get_np("kv36")[0]))
-
-        th = self.tail["tail_head_t1"]
-        th.set_np("routed_latent", routed_37)
-        if kv_items is not None:
-            self.cpu_moe.submit_dsa_quant(kv_items)
-            th.model.run()
-            self.cpu_moe.wait_dsa_quant()
-        else:
-            th.model.run()
-        next_tok = int(th.get_np("tokens").reshape(-1)[0])
+                    self.dsa_caches[bi].append_packed_np(gs.get_np(f"kv{bi}")[0], qfn)
+            self.dsa_caches[36].append_packed_np(b36_body.get_np("kv36")[0], qfn)
 
         self._apply_t1_pingpong(1 - self._pp_parity)
         self.pos += 1
@@ -869,14 +866,14 @@ class Mistral5NanoRuntime:
                 else:
                     prev_routed = None
 
-        g_last = self.seg_groups[SEG_NAMES[-1]][f"{SEG_NAMES[-1]}_sp1_t1"]
+        g_last = self.seg_groups[SEG_NAMES[-1]][f"{SEG_NAMES[-1]}_sp{len(self.seg_dsa_ids[SEG_NAMES[-1]])}_t1"]
         sc36 = g_last.get_np("scores_36")
         lat36 = g_last.get_np("latent_36")
 
         b36_pre = self.tail["b36_sp_pre_t1"]
         for xk, xd in zip(STREAM_KEYS, x_devs, strict=True):
             b36_pre.set_dev(xk, xd)
-        self.cpu_moe.submit_async(36, sc36, lat36, stay_hot_us=600)
+        self.cpu_moe.submit_async(36, sc36, lat36, stay_hot_us=2500)
         b36_pre.model.run()
         routed_36 = self.cpu_moe.wait_async()
 
@@ -954,14 +951,14 @@ class Mistral5NanoRuntime:
         for seg_name in SEG_NAMES[1:-1]:
             self.seg_groups[seg_name][f"{seg_name}_t{width}"].model.run()
 
-        self.cpu_moe.prewake(200, 0)
+        self.cpu_moe.prewake_delayed(8800 if width >= 7 else 5400, 400, 4500)
         g_last = self.seg_groups[SEG_NAMES[-1]][f"{SEG_NAMES[-1]}_t{width}"]
         g_last.model.run()
 
         sc36 = g_last.get_np("scores_36")
         lat36 = g_last.get_np("latent_36")
         b36_body = self.tail[f"b36_body_t{width}"]
-        self.cpu_moe.submit_async(36, sc36, lat36, stay_hot_us=600)
+        self.cpu_moe.submit_async(36, sc36, lat36, stay_hot_us=2500)
         b36_body.model.run()
         routed_36 = self.cpu_moe.wait_async()
 
@@ -1092,17 +1089,21 @@ class Mistral5NanoRuntime:
             return 7
         if self.verify_width_mode == "3":
             return 3
-        # Adaptive width based on calibrated Viterbi confidence:
-        # T=7 (~74 ms) beats T=3 (~60 ms) whenever P(accept >= 3) is high; T=3 beats T=1 whenever P(accept >= 2) >= 0.30.
-        if exp_accept >= 2.25 or float(probs[0] * probs[1] * probs[2]) >= 0.25:
-            return 7
-        if exp_accept >= 1.30 or float(probs[0]) >= 0.30:
-            return 3
-        return 1
+        # Maximize calibrated expected tok/s between odd verify widths T=3 (79.5 ms) and T=7 (105.5 ms).
+        # Never fall back to T=1 after paying ~13 ms to draft: T=3 adds only ~8 ms over T=1 + draft.
+        del exp_accept
+        p = np.clip(probs.astype(np.float64) * 0.85, 0.0, 1.0)
+        e3 = 1.0 + p[0] + p[0] * p[1]
+        e7 = e3
+        cum = p[0] * p[1]
+        for j in range(2, len(p)):
+            cum *= p[j]
+            e7 += cum
+        return 7 if (e7 / 105.5) > (e3 / 79.5) else 3
 
-    def generate(self, prompt: str, *, max_new_tokens: int = 128, system: str | None = None) -> tuple[str, dict]:
+    def generate(self, prompt: str, *, max_new_tokens: int = 128, system: str | None = None, no_think: bool = False) -> tuple[str, dict]:
         self.reset()
-        prompt_ids = self.tok.encode_chat(prompt, system=system)
+        prompt_ids = self.tok.encode_chat(prompt, system=system, no_think=no_think)
         t_start = time.perf_counter()
 
         # Prefill: fast T=7 odd-width chunks while pos + 7 <= 2048, T=1 otherwise
@@ -1241,18 +1242,19 @@ def main():
     ap.add_argument("--model-dir", type=Path, default=Path(__file__).resolve().parent)
     ap.add_argument("--max-tokens", type=int, default=128)
     ap.add_argument("--context", type=int, default=MAX_CONTEXT)
-    ap.add_argument("--dflash2", action="store_true", help="Enable adaptive DFlash2 speculative decoding")
+    ap.add_argument("--dflash2", action="store_true", help="Enable adaptive DFlash2 speculative decoding (default when present)")
     ap.add_argument("--no-dflash2", action="store_true", help="Disable DFlash2 (plain T=1 decode)")
     ap.add_argument("--verify-width", choices=("auto", "3", "7"), default="auto", help="DFlash2 verify width mode")
     ap.add_argument("--mtp", action="store_true", help="Enable native MTP speculative decoding")
     ap.add_argument("--cpu-threads", type=int, default=7)
+    ap.add_argument("--no-think", action="store_true", help="Skip thinking preamble for direct answers")
     ap.add_argument("--lines", action="store_true")
     args = ap.parse_args()
 
     rt = Mistral5NanoRuntime(
         args.model_dir,
         max_ctx=args.context,
-        use_dflash2=args.dflash2 and not args.no_dflash2,
+        use_dflash2=(not args.no_dflash2) and (not args.mtp),
         use_mtp=args.mtp,
         verify_width=args.verify_width,
         cpu_threads=args.cpu_threads,
@@ -1263,11 +1265,11 @@ def main():
                 line = line.strip()
                 if not line:
                     continue
-                text, stats = rt.generate(line, max_new_tokens=args.max_tokens)
+                text, stats = rt.generate(line, max_new_tokens=args.max_tokens, no_think=args.no_think)
                 print(text, flush=True)
                 print(f"[stats] {json.dumps(stats)}", file=sys.stderr, flush=True)
         else:
-            text, stats = rt.generate(args.prompt, max_new_tokens=args.max_tokens)
+            text, stats = rt.generate(args.prompt, max_new_tokens=args.max_tokens, no_think=args.no_think)
             print(text)
             print(f"[stats] {json.dumps(stats)}", file=sys.stderr)
     finally:
