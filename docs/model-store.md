@@ -75,29 +75,32 @@ weights would produce an incompatible computation.
 ### Mistral 5 Nano (`mistral5_nano`, 95.2B-A7B, 1M context, DFlash2 / MTP)
 
 The Linux launcher adds `mistral5_nano` (`mistralai/NemoChonk-Nano-95B-A7B-Preview`)
-using `tiiny-export` 0.2.0+. Export with `--dflash2` (`TensorFold/NemoChonk-Nano-95B-A7B-DFlash2`,
-recommended) and optional `--mtp` (native 3-token MTP fallback):
+using `tiiny-export` 0.2.0+. Export with `--dflash2` (`TensorFold/NemoChonk-Nano-95B-A7B-DFlash2`)
+and optional `--mtp` (native 3-token MTP):
 
 ```sh
 tiinyos models export mistral5_nano ./mistral5-nano ./m5 --dflash2 ./dflash2 --mtp
 ```
 
-Pareto mixed quantization for the Pocket's 47.875 GiB Houmo XH2A NPU DDR and 31 GiB
-host RAM: 4 fused NPU super-graphs (`seg_0`..`seg_3`) + `seg_tail` hold 26×512 W4A8
-SSFP4 routed experts (`clamped_relu2(16.0)` LUT), W4A8 GDP/shared/head/DFlash2, and
-W8A8 DSA/dense/router/latent weights (`~45.3 GiB`, 100% DDR-resident, zero PCIe weight
-streaming). Blocks 36 and 37 keep native packed OCP MXFP4 experts (`3.00 GiB`) in host
-RAM and run via the ARMv9 NEON kernel (`mxfp4_moe.c`) on 8 Cortex-A720 big cores
-overlapped with NPU execution. `pos <= 2048` runs on-NPU `KVCache(2048)` + `FlashAttention`
-with zero-copy `DeviceTensor` state chaining; `pos > 2048` up to `1,048,576` seamlessly
-switches to shared-weight sparse-DSA graphs backed by the 5.20 GiB host INT8 Lightning
-Indexer cache.
+Pareto mixed quantization for 47.875 GiB Houmo XH2A NPU DDR (1400 MHz) and 31 GiB
+host RAM: 7 super-graphs (`seg_0a`..`seg_3`) + `seg_tail` hold 26×512 W4A8 SSFP4
+routed experts (`clamped_relu2(16.0)` LUT), W4A8 GDP/shared/head/DFlash2, and W8A8
+DSA/dense/router/latent weights (`45.41 GiB` plain / `45.85 GiB` DFlash2 / `47.12 GiB`
+MTP, 100% DDR-resident, zero PCIe weight streaming). Blocks 36 and 37 keep native
+packed OCP MXFP4 experts (`3.19 GiB`) in host RAM, executing via `mxfp4_moe.c`
+(`vqtbl1q_s8` + `vdotq_s32`, barrier-free big-core pthread pool, `uclamp_min=1024`)
+overlapped with `cpu0`-pinned NPU execution. `pos <= 2048` uses on-NPU `KVCache(2048)`
++ `FlashAttention` with zero-copy `DeviceTensor` chaining (`57.6–58.5 ms/tok`,
+`17.1–18.5 tok/s` plain `T=1`); `pos > 2048` up to `1,048,576` lazily switches to
+shared-weight sparse-DSA graphs backed by the 5.20 GiB host INT8 Lightning Indexer
+cache (`~91–95 ms/tok`, `0.14 ms` tracking overhead).
 
 ```sh
 python m5/run.py --model-dir ./m5 --context 1048576 --max-tokens 128 'Write a Python Fibonacci function.'
 ```
 
-Pass `--no-dflash2 --mtp` for native 3-token MTP or `--no-dflash2` for plain decoding.
+Plain `T=1` is the default fastest mode; pass `--dflash2` for DFlash2 (`T=8` verify)
+or `--mtp` for native 3-token MTP.
 
 ### Qwen4-35B-A3B (`qwen4_35b_a3b`)
 

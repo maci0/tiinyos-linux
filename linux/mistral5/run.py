@@ -1,16 +1,16 @@
 """Max-bandwidth Mistral 5 Nano (NemoChonk-Nano-95B-A7B) runtime for Tiiny Pocket NPU.
 
-Features:
-  - 100% NPU-DDR-resident super-graphs (seg_0..seg_3 + seg_tail + dflash2, ~45.3 GiB / 47.875 GiB)
-  - Zero-copy on-device DeviceTensor chaining + GDP state ping-pong + in-place KVCache(2048) FlashAttention
-  - Hardware-overlapped ARMv9 NEON MXFP4 Shortcut-MoE for blocks 36 & 37 (8x Cortex-A720, ~1.09 ms / 30.6 GB/s)
-  - Full 1M-token (1,048,576) context via lazy shared-weight sparse-DSA graphs + Host RAM INT8 Lightning Indexer
-  - DFlash2 parallel block-diffusion speculative decoding (T=8 lossless target verify) + optional native MTP
+- 100% NPU-DDR-resident super-graphs (seg_0a..seg_3 + seg_tail, 45.41 GiB / 47.875 GiB)
+- Zero-copy DeviceTensor chaining, GDP ping-pong, and in-place KVCache(2048) FlashAttention
+- Overlapped ARMv9 NEON MXFP4 Shortcut-MoE for blocks 36 & 37 (7x Cortex-A720 + cpu0 NPU worker)
+- 1M-token (1,048,576) context via lazy shared-weight sparse-DSA graphs + Host INT8 Lightning Indexer
+- Opt-in DFlash2 (T=8 lossless verify) and native 3-token MTP speculative decoding
 """
 
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import ctypes
 import json
 import os
@@ -82,7 +82,10 @@ class BoundGraph:
         g_out = list(ports["graph_results"])
         self.in_map: dict[str, str] = dict(zip(g_in, raw_in[: len(g_in)], strict=True))
         self.out_map: dict[str, str] = dict(zip(g_out, raw_out[: len(g_out)], strict=True))
-        self.cache_in: list[str] = sorted(ports.get("cache_layouts", {}).keys())
+        self.cache_in: list[str] = sorted(
+            ports.get("cache_layouts", {}).keys(),
+            key=lambda s: int(s[3:]) if s.startswith("arg") and s[3:].isdigit() else 0,
+        )
         self.all_inputs: list[str] = list(raw_in)
         for p in raw_in:
             self.model.zero_input(p)
@@ -150,6 +153,8 @@ class NpuGroup:
         for g in self.graphs.values():
             g.close()
         self.graphs.clear()
+        if self.manager is not None and hasattr(self.manager, "close"):
+            self.manager.close()
         self.manager = None
 
 
@@ -201,6 +206,23 @@ class DSACache:
     def _dequant_kv(q: torch.Tensor, s: torch.Tensor) -> torch.Tensor:
         return (q.view(-1, 2, 128).to(torch.float16) * s.unsqueeze(-1)).view(-1, 256)
 
+    def append_packed_np(self, arr_fp16: np.ndarray, quant_fn=None):
+        """Append packed [T, 640] fp16 array using NEON C quantizer when available."""
+        t = arr_fp16.shape[0]
+        self._ensure(self.pos + t)
+        if quant_fn is not None:
+            buf = np.ascontiguousarray(arr_fp16, dtype=np.float16)
+            p = self.pos
+            quant_fn(
+                t, buf.ctypes.data,
+                self.k_q[p].data_ptr(), self.k_s[p].data_ptr(),
+                self.v_q[p].data_ptr(), self.v_s[p].data_ptr(),
+                self.ik_q[p].data_ptr(), self.ik_s[p].data_ptr(),
+            )
+            self.pos = p + t
+        else:
+            self.append_packed(torch.from_numpy(arr_fp16))
+
     def append_packed(self, kv_kidx: torch.Tensor):
         """Append packed [T, 640] = concat(k[256], v[256], k_idx[128])."""
         t = kv_kidx.shape[0]
@@ -248,11 +270,20 @@ class CPUMxfp4MoE:
         so_path = self._ensure_so(root)
         self.lib = ctypes.CDLL(str(so_path))
         self.lib.mxfp4_pin_big_cores.argtypes = [ctypes.c_int]
-        self.lib.mxfp4_moe_forward.argtypes = [
-            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        self.lib.mxfp4_pin_npu_thread.argtypes = []
+        self.lib.mxfp4_prewake.argtypes = [ctypes.c_int, ctypes.c_int]
+        self.lib.mxfp4_cooldown.argtypes = []
+        self.lib.dsa_quant_packed_fp16.argtypes = [
+            ctypes.c_int, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+            ctypes.c_void_p, ctypes.c_void_p,
+        ]
+        self.lib.mxfp4_moe_route_and_forward_fp16.argtypes = [
+            ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_float,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
             ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_void_p,
-            ctypes.c_void_p, ctypes.c_int,
+            ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
         ]
         self.lib.mxfp4_pin_big_cores(n_threads)
 
@@ -266,54 +297,55 @@ class CPUMxfp4MoE:
                     "w2_s": np.ascontiguousarray(f.get_tensor(f"b{bidx}.w2_s")),
                     "router_biases": np.ascontiguousarray(f.get_tensor(f"b{bidx}.router_biases"), dtype=np.float32),
                 }
-        # Preallocated scratch buffers (zero per-token allocations!)
-        self._out1 = np.empty((1, MOE_LATENT), dtype=np.float32)
-        self._out8 = np.empty((VERIFY_WIDTH, MOE_LATENT), dtype=np.float32)
+        self._out1 = np.empty((1, 1, MOE_LATENT), dtype=np.float16)
+        self._out8 = np.empty((1, VERIFY_WIDTH, MOE_LATENT), dtype=np.float16)
 
     @staticmethod
     def _ensure_so(root: Path) -> Path:
-        for candidate in (root / "libmxfp4_moe.so", root.parent / "libmxfp4_moe.so"):
-            if candidate.is_file():
-                return candidate
         c_src = root / "mxfp4_moe.c"
         if not c_src.is_file():
             c_src = Path(__file__).resolve().parent / "mxfp4_moe.c"
         so_out = root / "libmxfp4_moe.so"
+        if so_out.is_file() and (not c_src.is_file() or so_out.stat().st_mtime >= c_src.stat().st_mtime):
+            return so_out
+        if not c_src.is_file():
+            fallback = root.parent / "libmxfp4_moe.so"
+            if fallback.is_file():
+                return fallback
         subprocess.run(
-            ["gcc", "-O3", "-shared", "-fPIC", "-march=armv8.2-a+dotprod+fp16+i8mm", "-fopenmp", str(c_src), "-lm", "-o", str(so_out)],
+            ["gcc", "-O3", "-shared", "-fPIC", "-march=armv8.2-a+dotprod+fp16+i8mm", "-pthread", str(c_src), "-lm", "-o", str(so_out)],
             check=True,
         )
         return so_out
 
-    def run(self, bidx: int, scores_fp16: np.ndarray, latent_fp16: np.ndarray) -> np.ndarray:
-        """Compute top-10 routing + MXFP4 routed experts -> fp16 [1, T, 768]."""
+    def prewake(self, warmup_us: int = 150, hot_us: int = 0):
+        self.lib.mxfp4_prewake(warmup_us, hot_us)
+
+    def cooldown(self):
+        self.lib.mxfp4_cooldown()
+
+    def run(self, bidx: int, scores_fp16: np.ndarray, latent_fp16: np.ndarray, *, stay_hot_us: int = 0) -> np.ndarray:
+        """Fused C top-10 routing + NEON MXFP4 routed experts -> fp16 [1, T, 768]."""
         layer = self.layers[bidx]
         t = scores_fp16.shape[1]
-        scores = scores_fp16[0].astype(np.float32, copy=False)  # [T, 512]
-        keys = scores + layer["router_biases"][None, :]
-        # Exact top-10 per row via argpartition
-        part = np.argpartition(keys, -MOE_TOPK, axis=-1)[:, -MOE_TOPK:]
-        part_vals = np.take_along_axis(keys, part, axis=-1)
-        order = np.argsort(-part_vals, axis=-1)
-        ids = np.ascontiguousarray(np.take_along_axis(part, order, axis=-1), dtype=np.int32)
-        w = np.take_along_axis(scores, ids, axis=-1)
-        w = np.ascontiguousarray((w / np.maximum(w.sum(axis=-1, keepdims=True), 1e-8)) * MOE_ROUTED_SCALE, dtype=np.float32)
-        lat = np.ascontiguousarray(latent_fp16[0], dtype=np.float32)
-        out = self._out1 if t == 1 else self._out8[:t]
-        self.lib.mxfp4_moe_forward(
-            t, MOE_TOPK, MOE_LATENT, MOE_HIDDEN,
-            lat.ctypes.data, ids.ctypes.data, w.ctypes.data,
+        sc = np.ascontiguousarray(scores_fp16, dtype=np.float16)
+        lat = np.ascontiguousarray(latent_fp16, dtype=np.float16)
+        out = self._out1 if t == 1 else self._out8[:, :t, :]
+        self.lib.mxfp4_moe_route_and_forward_fp16(
+            t, MOE_EXPERTS, MOE_TOPK, MOE_LATENT, MOE_HIDDEN, MOE_ROUTED_SCALE,
+            sc.ctypes.data, layer["router_biases"].ctypes.data, lat.ctypes.data,
             layer["w1_q"].ctypes.data, layer["w1_s"].ctypes.data,
             layer["w2_q"].ctypes.data, layer["w2_s"].ctypes.data,
-            out.ctypes.data, self.n_threads,
+            out.ctypes.data, self.n_threads, stay_hot_us,
         )
-        return np.ascontiguousarray(out[None, :, :], dtype=np.float16)
+        return out
 
 
 class AsyncNpuWorker:
-    """Persistent worker thread so NPU graph execution overlaps in hardware parallelism with CPU MXFP4 MoE."""
+    """Persistent worker thread pinned to cpu0 (2.6 GHz, uclamp_min=1024) for NPU||CPU MoE overlap."""
 
-    def __init__(self):
+    def __init__(self, pin_fn=None):
+        self._pin_fn = pin_fn
         self._go = threading.Event()
         self._done = threading.Event()
         self._stop = False
@@ -323,13 +355,15 @@ class AsyncNpuWorker:
         self._th.start()
 
     def _loop(self):
+        if self._pin_fn is not None:
+            self._pin_fn()
         while True:
             self._go.wait()
             self._go.clear()
             if self._stop:
                 return
             try:
-                self._graph.run_sync()
+                self._graph.model.run()
                 self._err = None
             except BaseException as exc:
                 self._err = exc
@@ -366,13 +400,14 @@ class Mistral5NanoRuntime:
         root: Path,
         *,
         max_ctx: int = MAX_CONTEXT,
-        use_dflash2: bool = True,
+        use_dflash2: bool = False,
         use_mtp: bool = False,
-        cpu_threads: int = 8,
+        cpu_threads: int = 7,
     ):
         import tiiny_runtime as tr
 
         _try_unlock_max_clock()
+        torch.set_num_threads(1)
         self.root = Path(root)
         self.max_ctx = max_ctx
         self.all_specs = build_block_specs()
@@ -384,46 +419,49 @@ class Mistral5NanoRuntime:
         self.track_long_ctx = self.has_sparse and (max_ctx > DSA_TOPK)
 
         t0 = time.time()
-        print("[load] loading BF16 tok_embeddings + ARMv9 NEON MXFP4 CPU experts ...", flush=True)
+        print("[load] loading FP16 tok_embeddings + ARMv9 NEON MXFP4 CPU experts ...", flush=True)
         with safe_open(self.root / "tok_embeddings.safetensors", framework="pt") as f:
-            self.embed = f.get_tensor("tok_embeddings.weight")
+            self.embed_f16 = np.ascontiguousarray(f.get_tensor("tok_embeddings.weight").to(torch.float16).numpy())
+        self._streams1 = np.empty((1, 1, NUM_RESIDUALS, DIM), dtype=np.float16)
+        self._streams8 = np.empty((1, VERIFY_WIDTH, NUM_RESIDUALS, DIM), dtype=np.float16)
         self.cpu_moe = CPUMxfp4MoE(self.root, n_threads=cpu_threads)
-        self.npu_worker = AsyncNpuWorker()
+        self.npu_worker = AsyncNpuWorker(pin_fn=self.cpu_moe.lib.mxfp4_pin_npu_thread)
+        self._commit_pool = ThreadPoolExecutor(max_workers=6) if (self.use_dflash2 or self.use_mtp) else None
 
-        print("[load] installing 45.3 GiB super-graphs into Houmo XH2A DDR ...", flush=True)
+        print("[load] installing 45.4 GiB super-graphs into Houmo XH2A DDR ...", flush=True)
+        self._t8_loaded = False
+        eager_t8 = self.use_dflash2 or self.use_mtp
         self.seg_groups: dict[str, NpuGroup] = {}
         self.seg_gdp_ids: dict[str, list[int]] = {}
         self.seg_dsa_ids: dict[str, list[int]] = {}
         total_dev_bytes = 0
         for seg_name, b_indices, _ in SEGMENTS:
-            grp = NpuGroup(self.root / seg_name, [f"{seg_name}_t1", f"{seg_name}_t{VERIFY_WIDTH}"], tr)
+            graphs = [f"{seg_name}_t1", f"{seg_name}_t{VERIFY_WIDTH}"] if eager_t8 else [f"{seg_name}_t1"]
+            grp = NpuGroup(self.root / seg_name, graphs, tr)
             self.seg_groups[seg_name] = grp
             total_dev_bytes += grp.manager.total_device_bytes
             self.seg_gdp_ids[seg_name] = [bi for bi in b_indices if self.all_specs[bi].mixer_type == "gdp"]
             self.seg_dsa_ids[seg_name] = [bi for bi in b_indices if self.all_specs[bi].mixer_type == "dsa"]
-            # Share in-place KVCache DeviceTensors between t8 and t1 (zero KV copy across prefill->decode!)
-            g1, g8 = grp[f"{seg_name}_t1"], grp[f"{seg_name}_t{VERIFY_WIDTH}"]
-            for p_t1, p_t8 in zip(g1.cache_in, g8.cache_in, strict=True):
-                g1.model.set_dev_input(p_t1, g8.model.get_dev_input(p_t8))
 
-        tail_eager = [
-            "b36_body_t1", f"b36_body_t{VERIFY_WIDTH}",
-            "b36_fin_b37_route_t1", f"b36_fin_b37_route_t{VERIFY_WIDTH}",
-            "b37_body_t1", f"b37_body_t{VERIFY_WIDTH}",
-            "tail_head_t1", f"tail_head_t{VERIFY_WIDTH}",
-        ]
+        tail_eager = ["b36_body_t1", "b36_fin_b37_route_t1", "b37_body_t1", "tail_head_t1"]
+        if eager_t8:
+            tail_eager.extend([
+                f"b36_body_t{VERIFY_WIDTH}",
+                f"b36_fin_b37_route_t{VERIFY_WIDTH}",
+                f"b37_body_t{VERIFY_WIDTH}",
+                f"tail_head_t{VERIFY_WIDTH}",
+            ])
         if self.use_dflash2:
             tail_eager.append(f"draft_head_t{VERIFY_WIDTH - 1}")
         if self.use_mtp:
             tail_eager.append("draft_head_t1")
         self.tail = NpuGroup(self.root / "seg_tail", tail_eager, tr)
         total_dev_bytes += self.tail.manager.total_device_bytes
-        for p_t1, p_t8 in zip(self.tail["b36_body_t1"].cache_in, self.tail[f"b36_body_t{VERIFY_WIDTH}"].cache_in, strict=True):
-            self.tail["b36_body_t1"].model.set_dev_input(p_t1, self.tail[f"b36_body_t{VERIFY_WIDTH}"].model.get_dev_input(p_t8))
 
-        # Wire static zero-copy inter-segment streams & shared DeviceTensor links for BOTH T=1 and T=8!
+        # Wire static zero-copy inter-segment streams & shared DeviceTensor links for T=1 (and T=8 if eager).
         self._wire_zero_copy_links(1)
-        self._wire_zero_copy_links(VERIFY_WIDTH)
+        if eager_t8:
+            self._bind_t8_shared_kv_and_links()
 
         # Capture ping-pong DeviceTensor pairs for all 32 GDP layers in T=1 mode (0.000 ms state update!)
         self._setup_t1_pingpong()
@@ -460,6 +498,21 @@ class Mistral5NanoRuntime:
             flush=True,
         )
 
+    def _bind_t8_shared_kv_and_links(self):
+        """Share t1's primary in-place KVCache DeviceTensors with t8 and wire t8 inter-segment links."""
+        for seg_name, _, _ in SEGMENTS:
+            grp = self.seg_groups[seg_name]
+            g1 = grp[f"{seg_name}_t1"]
+            g8 = grp.load_graph(f"{seg_name}_t{VERIFY_WIDTH}")
+            for p_t1, p_t8 in zip(g1.cache_in, g8.cache_in, strict=True):
+                g8.model.set_dev_input(p_t8, g1.model.get_dev_input(p_t1))
+        for name in ("b36_body", "b36_fin_b37_route", "b37_body", "tail_head"):
+            self.tail.load_graph(f"{name}_t{VERIFY_WIDTH}")
+        for p_t1, p_t8 in zip(self.tail["b36_body_t1"].cache_in, self.tail[f"b36_body_t{VERIFY_WIDTH}"].cache_in, strict=True):
+            self.tail[f"b36_body_t{VERIFY_WIDTH}"].model.set_dev_input(p_t8, self.tail["b36_body_t1"].model.get_dev_input(p_t1))
+        self._wire_zero_copy_links(VERIFY_WIDTH)
+        self._t8_loaded = True
+
     def _wire_zero_copy_links(self, seq: int):
         s = f"t{seq}"
         # seg_0a -> seg_0b -> seg_1a -> seg_1b -> seg_2a -> seg_2b -> seg_3 -> b36_body -> ... -> tail_head
@@ -473,6 +526,11 @@ class Mistral5NanoRuntime:
         self.tail[f"b37_body_{s}"].set_dev("streams", self.tail[f"b36_fin_b37_route_{s}"].get_dev_out("streams"))
         self.tail[f"tail_head_{s}"].set_dev("streams", self.tail[f"b37_body_{s}"].get_dev_out("streams"))
         self.tail[f"tail_head_{s}"].set_dev("shared", self.tail[f"b37_body_{s}"].get_dev_out("shared"))
+        # Share scalar valid DeviceTensor across all segments (1 H2D write per token instead of 8).
+        val_dev = self.seg_groups[SEG_NAMES[0]][f"{SEG_NAMES[0]}_{s}"].get_dev_in("valid")
+        for seg_name in SEG_NAMES[1:]:
+            self.seg_groups[seg_name][f"{seg_name}_{s}"].set_dev("valid", val_dev)
+        self.tail[f"b36_body_{s}"].set_dev("valid", val_dev)
 
     def _setup_t1_pingpong(self):
         # Each GDP port (h{i}, s{i}) has two DeviceTensors: [buf_0 (original in), buf_1 (original out)]
@@ -523,21 +581,29 @@ class Mistral5NanoRuntime:
     def _commit_t8_state(self, accepted: int):
         """Read ONLY the 1 accepted GDP slice from T=8 outputs and write into active T=1 input buffers."""
         self._apply_t1_pingpong(0)
+        tasks = []
         for seg_name, _, _ in SEGMENTS:
             g8 = self.seg_groups[seg_name][f"{seg_name}_t{VERIFY_WIDTH}"]
             g1 = self.seg_groups[seg_name][f"{seg_name}_t1"]
             for bi in self.seg_gdp_ids[seg_name]:
-                h_sl = np.ascontiguousarray(g8.get_slice_np(f"h{bi}", 2, accepted, 3))
-                s_sl = np.ascontiguousarray(g8.get_slice_np(f"s{bi}", 1, accepted - 1, 1).reshape(1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM))
-                g1.set_np(f"h{bi}", h_sl)
-                g1.set_np(f"s{bi}", s_sl)
-        b37_8, b37_1 = self.tail[f"b37_body_t{VERIFY_WIDTH}"], self.tail["b37_body_t1"]
-        b37_1.set_np("h37", np.ascontiguousarray(b37_8.get_slice_np("h37", 2, accepted, 3)))
-        b37_1.set_np("s37", np.ascontiguousarray(b37_8.get_slice_np("s37", 1, accepted - 1, 1).reshape(1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM)))
+                tasks.append((g8, g1, bi))
+        tasks.append((self.tail[f"b37_body_t{VERIFY_WIDTH}"], self.tail["b37_body_t1"], 37))
         th8, th1 = self.tail[f"tail_head_t{VERIFY_WIDTH}"], self.tail["tail_head_t1"]
-        for bi in (38, 39):
-            th1.set_np(f"h{bi}", np.ascontiguousarray(th8.get_slice_np(f"h{bi}", 2, accepted, 3)))
-            th1.set_np(f"s{bi}", np.ascontiguousarray(th8.get_slice_np(f"s{bi}", 1, accepted - 1, 1).reshape(1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM)))
+        tasks.append((th8, th1, 38))
+        tasks.append((th8, th1, 39))
+
+        def _commit_one(item):
+            g8, g1, bi = item
+            h_sl = np.ascontiguousarray(g8.get_np(f"h{bi}")[:, :, accepted : accepted + 3])
+            s_sl = g8.get_slice_np(f"s{bi}", 1, accepted - 1, 1).reshape(1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM)
+            g1.set_np(f"h{bi}", h_sl)
+            g1.set_np(f"s{bi}", s_sl)
+
+        if self._commit_pool is not None:
+            list(self._commit_pool.map(_commit_one, tasks))
+        else:
+            for item in tasks:
+                _commit_one(item)
 
     def _init_dflash_rope(self):
         self.df_inv_freq = 1.0 / (
@@ -561,13 +627,19 @@ class Mistral5NanoRuntime:
     def reset(self):
         self.pos = 0
         self._apply_t1_pingpong(0)
+        self._cur_arr[0] = 1
         for seg_name, _, _ in SEGMENTS:
-            self.seg_groups[seg_name][f"{seg_name}_t1"].zero_all()
-            self.seg_groups[seg_name][f"{seg_name}_t{VERIFY_WIDTH}"].zero_all()
+            g1 = self.seg_groups[seg_name][f"{seg_name}_t1"]
+            g1.zero_all()
+            g1.set_np("current", self._cur_arr)
+            if self._t8_loaded:
+                self.seg_groups[seg_name][f"{seg_name}_t{VERIFY_WIDTH}"].zero_all()
         for g in self.tail.graphs.values():
             g.zero_all()
+        self.tail["b36_body_t1"].set_np("current", self._cur_arr)
         self._wire_zero_copy_links(1)
-        self._wire_zero_copy_links(VERIFY_WIDTH)
+        if self._t8_loaded:
+            self._bind_t8_shared_kv_and_links()
         for dc in self.dsa_caches.values():
             dc.reset()
         if self.mtp_cache is not None:
@@ -575,9 +647,22 @@ class Mistral5NanoRuntime:
         self.df_hist = np.zeros((1, DFLASH_CONTEXT, DIM), dtype=np.float16)
         self.df_len = 0
 
+    def _embed_streams_t1(self, token_id: int) -> np.ndarray:
+        row = self.embed_f16[token_id]
+        self._streams1[0, 0, 0] = row
+        self._streams1[0, 0, 1] = row
+        self._streams1[0, 0, 2] = row
+        return self._streams1
+
     def _embed_streams_np(self, token_ids: list[int]) -> np.ndarray:
-        e = self.embed[token_ids].to(torch.float16).numpy()  # [T, 3072]
-        return np.ascontiguousarray(np.broadcast_to(e[None, :, None, :], (1, len(token_ids), NUM_RESIDUALS, DIM)))
+        if len(token_ids) == 1:
+            return self._embed_streams_t1(token_ids[0])
+        rows = self.embed_f16[token_ids]  # [T, 3072]
+        out = self._streams8[:, : len(token_ids), :, :]
+        out[0, :, 0, :] = rows
+        out[0, :, 1, :] = rows
+        out[0, :, 2, :] = rows
+        return out
 
     def _ensure_sparse_loaded(self):
         if self._sparse_loaded:
@@ -597,62 +682,68 @@ class Mistral5NanoRuntime:
             return self._forward_t1_sparse(token_id, need_taps=need_taps)
 
         self._val_arr[0] = self.pos
-        self._cur_arr[0] = 1
-        streams_in = self._embed_streams_np([token_id])
+        streams_in = self._embed_streams_t1(token_id)
 
-        # 1. Run seg_0a -> ... -> seg_3 (streams chained 100% ON-DEVICE!)
+        # 1. Run seg_0a -> ... -> seg_3 (streams & valid chained 100% ON-DEVICE!)
         g0 = self.seg_groups[SEG_NAMES[0]][f"{SEG_NAMES[0]}_t1"]
         g0.set_np("streams", streams_in)
         g0.set_np("valid", self._val_arr)
-        g0.set_np("current", self._cur_arr)
-        g0.run_sync()
+        g0.model.run()
 
-        for seg_name in SEG_NAMES[1:]:
-            gs = self.seg_groups[seg_name][f"{seg_name}_t1"]
-            gs.set_np("valid", self._val_arr)
-            gs.set_np("current", self._cur_arr)
-            gs.run_sync()
+        for seg_name in SEG_NAMES[1:-1]:
+            self.seg_groups[seg_name][f"{seg_name}_t1"].model.run()
 
-        # 2. Overlap 1: b36_body on NPU || b36 10-expert MXFP4 MoE on 8 Cortex-A720 big cores!
+        # Pre-wake Cortex-A720 big-core cpufreq domains right before seg_3 (~5.1 ms < 10 ms rate_limit_us).
+        self.cpu_moe.prewake(200, 0)
         g3 = self.seg_groups["seg_3"]["seg_3_t1"]
+        g3.model.run()
+
+        # 2. Overlap 1: b36_body on NPU (cpu0) || b36 10-expert MXFP4 MoE on 7 Cortex-A720 big cores!
         sc36 = g3.get_np("scores_36")
         lat36 = g3.get_np("latent_36")
         b36_body = self.tail["b36_body_t1"]
-        b36_body.set_np("valid", self._val_arr)
-        b36_body.set_np("current", self._cur_arr)
         self.npu_worker.submit(b36_body)
-        routed_36 = self.cpu_moe.run(36, sc36, lat36)
+        routed_36 = self.cpu_moe.run(36, sc36, lat36, stay_hot_us=0)
         self.npu_worker.wait()
 
         # 3. Bridge: b36 finish + b37 route
         b36_fin = self.tail["b36_fin_b37_route_t1"]
         b36_fin.set_np("routed_latent", routed_36)
-        b36_fin.run_sync()
+        b36_fin.model.run()
 
-        # 4. Overlap 2: b37_body on NPU || b37 10-expert MXFP4 MoE on 8 Cortex-A720 big cores!
+        # 4. Overlap 2: b37_body on NPU (cpu0) || b37 10-expert MXFP4 MoE on 7 Cortex-A720 big cores!
         sc37 = b36_fin.get_np("scores_37")
         lat37 = b36_fin.get_np("latent_37")
         b37_body = self.tail["b37_body_t1"]
         self.npu_worker.submit(b37_body)
-        routed_37 = self.cpu_moe.run(37, sc37, lat37)
+        routed_37 = self.cpu_moe.run(37, sc37, lat37, stay_hot_us=0)
         self.npu_worker.wait()
 
         # 5. Tail + Dense b38,b39 + lm_head + argmax!
-        th = self.tail["tail_head_t1"]
-        th.set_np("routed_latent", routed_37)
-        th.run_sync()
-        next_tok = int(th.get_np("tokens").reshape(-1)[0])
-
-        # Flip GDP state ping-pong buffers (0.000 ms on-device!)
-        self._apply_t1_pingpong(1 - self._pp_parity)
-
-        # Keep Host RAM 1M-ctx DSACache synced only when max_ctx > 2048
+        # Overlap Host RAM 1M-context NEON C DSACache quantization with tail_head_t1 (~7.2 ms NPU).
+        kv_snaps = None
         if self.track_long_ctx:
+            kv_snaps = []
             for seg_name in SEG_NAMES:
                 gs = self.seg_groups[seg_name][f"{seg_name}_t1"]
                 for bi in self.seg_dsa_ids[seg_name]:
-                    self.dsa_caches[bi].append_packed(torch.from_numpy(gs.get_np(f"kv{bi}")[0]))
-            self.dsa_caches[36].append_packed(torch.from_numpy(b36_body.get_np("kv36")[0]))
+                    kv_snaps.append((bi, gs.get_np(f"kv{bi}")[0]))
+            kv_snaps.append((36, b36_body.get_np("kv36")[0]))
+
+        th = self.tail["tail_head_t1"]
+        th.set_np("routed_latent", routed_37)
+        if kv_snaps is not None:
+            self.npu_worker.submit(th)
+            qfn = self.cpu_moe.lib.dsa_quant_packed_fp16
+            for bi, arr in kv_snaps:
+                self.dsa_caches[bi].append_packed_np(arr, qfn)
+            self.npu_worker.wait()
+        else:
+            th.model.run()
+        next_tok = int(th.get_np("tokens").reshape(-1)[0])
+
+        # Flip GDP state ping-pong buffers (0.000 ms data copy on-device!)
+        self._apply_t1_pingpong(1 - self._pp_parity)
 
         self.pos += 1
         hidden = th.get_np("hidden") if self.use_mtp else None
@@ -780,6 +871,8 @@ class Mistral5NanoRuntime:
         self, token_ids: list[int], *, valid_n: int = VERIFY_WIDTH, need_taps: bool = True
     ) -> tuple[list[int], np.ndarray | None, np.ndarray | None]:
         """Batched T=8 forward for fast prefill and lossless DFlash2 verification (pos + valid_n <= 2048)."""
+        if not self._t8_loaded:
+            self._bind_t8_shared_kv_and_links()
         padded = token_ids + [0] * (VERIFY_WIDTH - len(token_ids))
         streams_in = self._embed_streams_np(padded)
         self._sync_t1_state_to_t8()
@@ -792,20 +885,22 @@ class Mistral5NanoRuntime:
         g0.set_np("current", self._cur_arr)
         g0.run_sync()
 
-        for seg_name in SEG_NAMES[1:]:
+        for seg_name in SEG_NAMES[1:-1]:
             gs = self.seg_groups[seg_name][f"{seg_name}_t{VERIFY_WIDTH}"]
-            gs.set_np("valid", self._val_arr)
             gs.set_np("current", self._cur_arr)
-            gs.run_sync()
+            gs.model.run()
 
+        self.cpu_moe.prewake(200, 0)
         g3 = self.seg_groups["seg_3"][f"seg_3_t{VERIFY_WIDTH}"]
+        g3.set_np("current", self._cur_arr)
+        g3.model.run()
+
         sc36 = g3.get_np("scores_36")
         lat36 = g3.get_np("latent_36")
         b36_body = self.tail[f"b36_body_t{VERIFY_WIDTH}"]
-        b36_body.set_np("valid", self._val_arr)
         b36_body.set_np("current", self._cur_arr)
         self.npu_worker.submit(b36_body)
-        routed_36 = self.cpu_moe.run(36, sc36, lat36)
+        routed_36 = self.cpu_moe.run(36, sc36, lat36, stay_hot_us=0)
         self.npu_worker.wait()
 
         b36_fin = self.tail[f"b36_fin_b37_route_t{VERIFY_WIDTH}"]
@@ -816,7 +911,7 @@ class Mistral5NanoRuntime:
         lat37 = b36_fin.get_np("latent_37")
         b37_body = self.tail[f"b37_body_t{VERIFY_WIDTH}"]
         self.npu_worker.submit(b37_body)
-        routed_37 = self.cpu_moe.run(37, sc37, lat37)
+        routed_37 = self.cpu_moe.run(37, sc37, lat37, stay_hot_us=0)
         self.npu_worker.wait()
 
         th = self.tail[f"tail_head_t{VERIFY_WIDTH}"]
@@ -841,11 +936,12 @@ class Mistral5NanoRuntime:
     def _commit_t8(self, accepted: int):
         self._commit_t8_state(accepted)
         if self.track_long_ctx:
+            qfn = self.cpu_moe.lib.dsa_quant_packed_fp16
             for seg_name in SEG_NAMES:
                 g8 = self.seg_groups[seg_name][f"{seg_name}_t{VERIFY_WIDTH}"]
                 for bi in self.seg_dsa_ids[seg_name]:
-                    self.dsa_caches[bi].append_packed(torch.from_numpy(g8.get_np(f"kv{bi}")[0, :accepted]))
-            self.dsa_caches[36].append_packed(torch.from_numpy(self.tail[f"b36_body_t{VERIFY_WIDTH}"].get_np("kv36")[0, :accepted]))
+                    self.dsa_caches[bi].append_packed_np(g8.get_np(f"kv{bi}")[0, :accepted], qfn)
+            self.dsa_caches[36].append_packed_np(self.tail[f"b36_body_t{VERIFY_WIDTH}"].get_np("kv36")[0, :accepted], qfn)
         self.pos += accepted
 
     def _append_df_features(self, feat: np.ndarray, count: int):
@@ -864,7 +960,7 @@ class Mistral5NanoRuntime:
 
     def _draft_dflash2(self, anchor_token: int) -> list[int]:
         ids = [anchor_token] + [DFLASH_MASK_TOKEN] * (DFLASH_BLOCK - 1)
-        x = np.ascontiguousarray(self.embed[ids].to(torch.float16).numpy()[None, :, :])
+        x = np.ascontiguousarray(self.embed_f16[ids][None, :, :])
         mask = np.full((1, 1, DFLASH_BLOCK, DFLASH_TOTAL), -65504.0, dtype=np.float16)
         if self.df_len > 0:
             mask[:, :, :, : self.df_len] = 0.0
@@ -882,6 +978,48 @@ class Mistral5NanoRuntime:
         dh.run_sync()
         return [int(t) for t in dh.get_np("tokens").reshape(-1).tolist()]
 
+    def _draft_mtp(self, anchor_token: int, target_hidden: np.ndarray, depth: int = 3) -> list[int]:
+        """Sequential native MTP drafter (depth 1..3) using mtp_pre + mtp_post + shared draft_head."""
+        draft: list[int] = []
+        cur_tok = anchor_token
+        cur_h = np.ascontiguousarray(target_hidden, dtype=np.float16)
+        pre_g = self.mtp_pre["mtp_pre"]
+        post_g = self.mtp_post["mtp_post"]
+        dh = self.tail["draft_head_t1"]
+        for _ in range(depth):
+            emb = np.ascontiguousarray(self.embed_f16[[cur_tok]][None, :, :])
+            past_before = self.mtp_cache.pos
+            pre_g.set_np("embed", emb)
+            pre_g.set_np("hidden", cur_h)
+            pre_g.run_sync()
+            self.mtp_cache.append_packed(torch.from_numpy(pre_g.get_np("kv_kidx")[0]))
+            if self.mtp_cache.pos <= DSA_TOPK:
+                n = self.mtp_cache.pos
+                ks = np.zeros((1, 1, DSA_TOPK, HEAD_DIM), dtype=np.float16)
+                vs = np.zeros((1, 1, DSA_TOPK, HEAD_DIM), dtype=np.float16)
+                ks[0, 0, :n] = self.mtp_cache._dequant_kv(self.mtp_cache.k_q[:n], self.mtp_cache.k_s[:n]).numpy()
+                vs[0, 0, :n] = self.mtp_cache._dequant_kv(self.mtp_cache.v_q[:n], self.mtp_cache.v_s[:n]).numpy()
+                mask = np.full((1, 1, 1, DSA_TOPK), -65504.0, dtype=np.float16)
+                mask[0, 0, 0, : past_before + 1] = 0.0
+            else:
+                q_idx = torch.from_numpy(pre_g.get_np("q_idx")[0, 0]).view(DSA_IDX_HEADS, DSA_IDX_DIM)
+                w_idx = torch.from_numpy(pre_g.get_np("w_idx")[0, 0])
+                ks, vs, mask = self.mtp_cache.select_sparse(q_idx, w_idx, self.mtp_cache.pos)
+            post_g.set_dev("res", pre_g.get_dev_out("res"))
+            post_g.set_dev("routed_out", pre_g.get_dev_out("routed_out"))
+            post_g.set_dev("q", pre_g.get_dev_out("q"))
+            post_g.set_np("ks", ks)
+            post_g.set_np("vs", vs)
+            post_g.set_np("mask", mask)
+            post_g.run_sync()
+            dh.set_dev("hidden", post_g.get_dev_out("hidden"))
+            dh.run_sync()
+            nxt = int(dh.get_np("tokens").reshape(-1)[0])
+            draft.append(nxt)
+            cur_tok = nxt
+            cur_h = post_g.get_np("res")
+        return draft
+
     def generate(self, prompt: str, *, max_new_tokens: int = 128, system: str | None = None) -> tuple[str, dict]:
         self.reset()
         prompt_ids = self.tok.encode_chat(prompt, system=system)
@@ -890,18 +1028,21 @@ class Mistral5NanoRuntime:
         # Prefill: use fast T=8 chunks while pos + chunk <= 2048, T=1 sparse beyond 2048
         i = 0
         last_tok = prompt_ids[-1]
+        last_hidden: np.ndarray | None = None
         while i < len(prompt_ids):
             rem = len(prompt_ids) - i
-            if rem >= VERIFY_WIDTH and (self.pos + VERIFY_WIDTH) <= DSA_TOPK:
+            if (self._t8_loaded or rem >= 16) and rem >= VERIFY_WIDTH and (self.pos + VERIFY_WIDTH) <= DSA_TOPK:
                 chunk = prompt_ids[i : i + VERIFY_WIDTH]
-                toks, _, feat = self.forward_t8(chunk, valid_n=VERIFY_WIDTH, need_taps=self.use_dflash2)
+                toks, hh, feat = self.forward_t8(chunk, valid_n=VERIFY_WIDTH, need_taps=self.use_dflash2)
                 self._commit_t8(VERIFY_WIDTH)
                 if self.use_dflash2 and feat is not None:
                     self._append_df_features(feat, VERIFY_WIDTH)
                 last_tok = toks[-1]
+                last_hidden = hh[:, -1:, :] if hh is not None else None
                 i += VERIFY_WIDTH
             else:
-                last_tok, _, feat = self.forward_t1(prompt_ids[i], need_taps=self.use_dflash2)
+                last_tok, hh, feat = self.forward_t1(prompt_ids[i], need_taps=self.use_dflash2)
+                last_hidden = hh
                 if self.use_dflash2 and feat is not None:
                     self._append_df_features(feat, 1)
                 i += 1
@@ -911,17 +1052,24 @@ class Mistral5NanoRuntime:
         rounds = 0
         total_accepted = 1
 
-        if self.use_dflash2:
+        if self.use_dflash2 or self.use_mtp:
             while len(generated) < max_new_tokens and generated[-1] != self.tok.eos_id:
                 if (self.pos + VERIFY_WIDTH) > DSA_TOPK and self.has_sparse:
-                    nxt, _, _ = self.forward_t1(generated[-1], need_taps=False)
+                    nxt, hh, _ = self.forward_t1(generated[-1], need_taps=False)
+                    last_hidden = hh
                     generated.append(nxt)
                     rounds += 1
                     total_accepted += 1
                     continue
                 anchor = generated[-1]
-                draft = self._draft_dflash2(anchor)
-                verify_toks, _, feat = self.forward_t8([anchor] + draft, valid_n=VERIFY_WIDTH, need_taps=True)
+                if self.use_dflash2:
+                    draft = self._draft_dflash2(anchor)
+                    valid_n = VERIFY_WIDTH
+                else:
+                    past_mtp = self.mtp_cache.pos
+                    draft = self._draft_mtp(anchor, last_hidden, depth=3)
+                    valid_n = 4
+                verify_toks, vh, feat = self.forward_t8([anchor] + draft, valid_n=valid_n, need_taps=self.use_dflash2)
                 accepted_draft = 0
                 for j in range(len(draft)):
                     if verify_toks[j] == draft[j]:
@@ -931,6 +1079,9 @@ class Mistral5NanoRuntime:
                 bonus = verify_toks[accepted_draft]
                 accepted_total = accepted_draft + 1
                 self._commit_t8(accepted_total)
+                if self.use_mtp:
+                    self.mtp_cache.rollback(past_mtp + accepted_total)
+                    last_hidden = vh[:, accepted_draft : accepted_draft + 1, :]
                 if feat is not None:
                     self._append_df_features(feat, accepted_total)
                 emitted = draft[:accepted_draft] + [bonus]
@@ -962,6 +1113,9 @@ class Mistral5NanoRuntime:
         return self.tok.decode(generated), stats
 
     def close(self):
+        if self._commit_pool is not None:
+            self._commit_pool.shutdown(wait=False)
+            self._commit_pool = None
         self.npu_worker.close()
         for g in self.seg_groups.values():
             g.close()
@@ -970,6 +1124,10 @@ class Mistral5NanoRuntime:
             self.dflash_fc.close()
         if self.dflash_body is not None:
             self.dflash_body.close()
+        if self.mtp_pre is not None:
+            self.mtp_pre.close()
+        if self.mtp_post is not None:
+            self.mtp_post.close()
 
 
 def main():
@@ -978,16 +1136,17 @@ def main():
     ap.add_argument("--model-dir", type=Path, default=Path(__file__).resolve().parent)
     ap.add_argument("--max-tokens", type=int, default=128)
     ap.add_argument("--context", type=int, default=MAX_CONTEXT)
-    ap.add_argument("--no-dflash2", action="store_true")
-    ap.add_argument("--mtp", action="store_true")
-    ap.add_argument("--cpu-threads", type=int, default=8)
+    ap.add_argument("--dflash2", action="store_true", help="Enable DFlash2 T=8 speculative decoding")
+    ap.add_argument("--no-dflash2", action="store_true", help="Disable DFlash2 (default; fastest plain T=1)")
+    ap.add_argument("--mtp", action="store_true", help="Enable native 3-token MTP speculative decoding")
+    ap.add_argument("--cpu-threads", type=int, default=7)
     ap.add_argument("--lines", action="store_true")
     args = ap.parse_args()
 
     rt = Mistral5NanoRuntime(
         args.model_dir,
         max_ctx=args.context,
-        use_dflash2=not args.no_dflash2,
+        use_dflash2=args.dflash2 and not args.no_dflash2,
         use_mtp=args.mtp,
         cpu_threads=args.cpu_threads,
     )
