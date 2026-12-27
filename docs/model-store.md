@@ -100,7 +100,8 @@ python m5/run.py --model-dir ./m5 --context 1048576 --max-tokens 128 'Write a Py
 ```
 
 Plain `T=1` is the default fastest mode; pass `--dflash2` for DFlash2 (`T=8` verify)
-or `--mtp` for native 3-token MTP.
+or `--mtp` for native 3-token MTP. See [mistral5.md](mistral5.md) for the 80 GB memory
+split, active weight shapes, LPDDR5X bandwidth roofline, and on-device benchmarks.
 
 ### Qwen4-35B-A3B (`qwen4_35b_a3b`)
 
