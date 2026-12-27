@@ -4,7 +4,7 @@
 # ///
 """Turn the linear EXR frames into the finished picture: glow, tone curve, words and grain.
 
-grade.py OUT_DIR FRAME... writes one PNG per frame; `0-1679` names a range.
+grade.py OUT_DIR FRAME... writes one PNG per frame; `0-1679` names a range. Frames rendered at 200 percent come out in 4K.
 """
 
 import argparse
@@ -62,6 +62,10 @@ LOGO = (MARK["logo"], LAST, 74, 600)
 """First frame, last frame, top edge and width of the wordmark."""
 
 
+GRAIN = 0.742
+"""How strong the grain is at 1920 wide, as a standard deviation."""
+
+
 def read(frame: int, folder: Path) -> Picture:
     with OpenEXR.File(str(folder / f"{frame:04d}.exr")) as file:
         picture = np.nan_to_num(file.channels()["RGB"].pixels.astype(np.float32), posinf=60, neginf=0).clip(0, 60)
@@ -71,7 +75,7 @@ def read(frame: int, folder: Path) -> Picture:
 def full(picture: Picture) -> Picture:
     """Shots that render smaller are enlarged after the tone curve, where bright edges cannot ring."""
     w, h = SIZE
-    if picture.shape[:2] == (h, w):
+    if picture.shape[1] >= w:
         return picture
     bands = [Image.fromarray(picture[..., c]).resize((w, h), Image.Resampling.LANCZOS) for c in range(3)]
     return np.stack([np.asarray(b) for b in bands], -1).clip(0, 1)
@@ -100,12 +104,14 @@ def shown(frame: int, first: int, last: int) -> float:
 
 def words(picture: Picture, frame: int) -> None:
     h, w = picture.shape[:2]
-    first, last, top, width = LOGO
+    # The sizes above are for a picture 1920 wide.
+    unit = w // SIZE[0]
+    first, last, top, width = LOGO[0], LOGO[1], LOGO[2] * unit, LOGO[3] * unit
     level = shown(frame, first, last)
     if level > 0:
         # The sky dims behind the last card, so the aurora does not run through the letters.
         y, x = np.mgrid[0:h, 0:w].astype(np.float32)
-        away = ((x - w / 2) / 560) ** 2 + ((y - top - 105) / 185) ** 2
+        away = ((x - w / 2) / (560 * unit)) ** 2 + ((y - top - 105 * unit) / (185 * unit)) ** 2
         behind = level * np.exp(-(away**1.4))
         picture *= (1 - 0.46 * behind)[..., None]
         # The brightest rays give way most, or the thin letters on the right would lie on a lighter ground than those on the left.
@@ -117,22 +123,23 @@ def words(picture: Picture, frame: int) -> None:
         level = shown(frame, first, last)
         if level == 0:
             continue
-        cover = written(font, size, text)
-        x = (w - cover.shape[1]) // 2 if left is None else left - 4
-        stamp(picture, cover, x, base - size * 2, color, level)
+        cover = written(font, size * unit, text)
+        x = (w - cover.shape[1]) // 2 if left is None else left * unit - 4
+        stamp(picture, cover, x, (base - size * 2) * unit, color, level)
 
 
 def stamp(picture: Picture, cover: Picture, x: int, y: int, color: object, level: float) -> None:
     """Lay ink over a soft shade of itself, so it reads on bright snow and aurora."""
     h, w = cover.shape
-    pad = 60
-    shade = gaussian_filter(np.pad(cover, pad), 16) * 0.75
+    unit = picture.shape[1] // SIZE[0]
+    pad = 60 * unit
+    shade = gaussian_filter(np.pad(cover, pad), 16 * unit) * 0.75
     top, left = max(y - pad, 0), max(x - pad, 0)
     part = shade[top - (y - pad) :, left - (x - pad) :]
     area = picture[top : top + part.shape[0], left : left + part.shape[1]]
     part = part[: area.shape[0], : area.shape[1], None]
     # A star between two letters would read as a full stop.
-    area += (np.minimum(area, median_filter(area, (13, 13, 1))) - area) * np.minimum(part * 4, 1) * level
+    area += (np.minimum(area, median_filter(area, (12 * unit + 1, 12 * unit + 1, 1))) - area) * np.minimum(part * 4, 1) * level
     area *= 1 - np.minimum(part, 0.5) * level
     spot = picture[y : y + h, x : x + w]
     alpha = cover[..., None] * level
@@ -230,7 +237,11 @@ def finish(frame: int, folder: Path) -> Picture:
     out *= min(1.0, (frame + 1) / 14, max(LAST - frame, 0) / 28)
     h, w, _ = out.shape
     rng = np.random.default_rng(frame)
-    grain = gaussian_filter(rng.normal(size=(h, w)).astype(np.float32), 0.45)
+    # In 4K the grain is as large in the picture and as strong.
+    unit = w // SIZE[0]
+    grain = gaussian_filter(rng.normal(size=(h, w)).astype(np.float32), 0.45 * unit)
+    if unit > 1:
+        grain *= GRAIN / grain.std()
     light = (out * WEIGHTS).sum(-1)
     out += (grain * 0.009 * (0.35 + 2.2 * light * (1 - light)))[..., None]
     return out.clip(0, 1)

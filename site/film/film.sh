@@ -5,6 +5,7 @@
 #   film.sh score             write the MIDI file and play it; effects missing from audio/effects are synthesized
 #   film.sh frames [SHOT...]  render with Blender, by default every shot
 #   film.sh cut               grade, title and encode
+#   film.sh frames4k [SHOT...], film.sh cut4k   the same in 3840x1608, docs/tiinyos-linux-4k.mp4
 #
 # Needs Blender 5.3, uv, ffmpeg, git, curl, unzip, rsvg-convert and FluidSynth. Work goes to $TIINY_FILM,
 # ~/.cache/tiiny-film by default. A frame that exists is not rendered again. One render at a time may use the GPU:
@@ -115,24 +116,38 @@ blend() { # script arguments...
 frames() {
   # The close shots take their surroundings from a picture of the basin.
   [ -e "$work/assets/hdri/basin.exr" ] || blend pano.py "$work/assets/hdri/basin.exr"
-  [ $# -gt 0 ] || set -- wide crystal glide seat wake hero desk agents status flight climb join night
+  [ $# -gt 0 ] || set -- wide crystal glide seat wake hero desk agents status launch flight climb join night
   for shot in "$@"; do
-    blend shots.py "$shot"
+    blend shots.py "$shot" --percent "${percent:-100}" --out "${folder:-$work/frames}"
   done
+}
+
+frames4k() {
+  percent=200 folder=$work/frames-4k
+  frames "$@"
+}
+
+encode() { # pictures quality film
+  ffmpeg -v error -y -framerate 24 -i "$1/%04d.png" -i "$work/audio/score.wav" -t 70 \
+    -vf scale=out_color_matrix=bt709:out_range=tv,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709 \
+    -pix_fmt yuv420p -c:v libx264 -preset slow -tune film -crf "$2" \
+    -c:a aac -b:a 192k -movflags +faststart "$3"
+}
+
+cut4k() {
+  uv run -q "$here/scene/grade.py" "$work/cut-4k" 0-1679 --folder "$work/frames-4k" --jobs 3
+  encode "$work/cut-4k" 25 "$repo/docs/tiinyos-linux-4k.mp4"
 }
 
 cut() {
   uv run -q "$here/scene/grade.py" "$work/cut" 0-1679
-  ffmpeg -v error -y -framerate 24 -i "$work/cut/%04d.png" -i "$work/audio/score.wav" -t 70 \
-    -vf scale=out_color_matrix=bt709:out_range=tv,setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709 \
-    -pix_fmt yuv420p -c:v libx264 -preset slow -tune film -crf 25 \
-    -c:a aac -b:a 192k -movflags +faststart "$repo/docs/tiinyos-linux.mp4"
+  encode "$work/cut" 25 "$repo/docs/tiinyos-linux.mp4"
   ffmpeg -v error -y -i "$work/cut/1250.png" -c:v libwebp -quality 82 "$repo/site/img/film.webp"
 }
 
 job=${1:-}
 [ $# -eq 0 ] || shift
 case "$job" in
-  assets | score | frames | cut) "$job" "$@" ;;
-  *) sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+  assets | score | frames | cut | frames4k | cut4k) "$job" "$@" ;;
+  *) sed -n '2,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

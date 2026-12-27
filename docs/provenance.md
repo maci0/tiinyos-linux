@@ -43,6 +43,17 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-28 (film tools: 4K, missing shot)
+
+- **Owner and reason.** The repository owner asked for the film in 4K, then
+  stopped the work before any 4K frame was rendered.
+- **Change.** `film.sh frames4k` and `film.sh cut4k` render, grade and encode in
+  3840x1608. `film.sh frames` left out the shot `launch` when no shot was named;
+  it now renders it.
+- **Verification.** At 1920 wide, five graded frames are byte-identical to the
+  film's. The title and end card were checked in 4K on two enlarged frames.
+  Rendering in 4K and the 4K encode have not been run.
+
 ## 2026-12-27 (second film: new scenes, edit and score)
 
 - **Owner and reason.** The repository owner asked for a more ambitious and more

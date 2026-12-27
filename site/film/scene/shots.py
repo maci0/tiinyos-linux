@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument("shot", choices=SHOTS)
     parser.add_argument("--frames", help="FIRST-LAST or a comma list; the whole shot when left out")
     parser.add_argument("--every", type=int, default=1)
-    parser.add_argument("--percent", type=int, default=100)
+    parser.add_argument("--percent", type=int, default=100, help="200 for 4K")
     parser.add_argument("--samples", type=int)
     parser.add_argument("--out", type=Path, default=CACHE / "frames")
     options = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
@@ -45,7 +45,8 @@ def main() -> None:
     scene.cycles.adaptive_threshold = 0.04
     folder = options.out.resolve()
     settings = scene.render.image_settings
-    settings.file_format, settings.color_depth, settings.exr_codec, settings.color_mode = "OPEN_EXR", "16", "ZIP", "RGB"
+    # DWAA loses a little and keeps the much larger 4K files small.
+    settings.file_format, settings.color_depth, settings.exr_codec, settings.color_mode = "OPEN_EXR", "16", "ZIP" if options.percent <= 100 else "DWAA", "RGB"
     folder.mkdir(parents=True, exist_ok=True)
     print(f"BUILT {options.shot} in {time.time() - begun:.1f} s", flush=True)
     hold_gpu()
