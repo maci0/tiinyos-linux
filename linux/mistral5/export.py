@@ -1,14 +1,16 @@
-"""Max-bandwidth super-graph exporter for Mistral 5 Nano (NemoChonk-Nano-95B-A7B) + DFlash2 + optional MTP.
+"""Roofline v3 super-graph exporter for Mistral 5 Nano (NemoChonk-Nano-95B-A7B) + DFlash2 + optional MTP.
 
-Architecture for Houmo XH2A (47.875 GiB NPU DDR, 126 GB/s W8 / 96 GB/s W4) + 8x Cortex-A720 (30.6 GB/s MXFP4):
-  - 4 NPU super-graphs (seg_0..seg_3) covering blocks 0..35 (26 resident W4A8 SSFP4 MoE layers, ~44.1 GiB)
-    with fused projections (wqkv_gate, w_decay_beta, qkv_conv, gate_down, wqkv), on-NPU KVCache(2048) +
-    FlashAttention for pos <= 2048, and shared-weight sparse-DSA graphs for 1M context (pos > 2048).
-  - seg_tail covering blocks 36..39 + lm_head (~0.77 GiB W4A8 head or ~1.17 GiB W8A8 head):
-    blocks 36 & 37 routed MXFP4 experts (3.00 GiB native packed MXFP4 in Host RAM) run on the 8 ARMv9 big
-    cores via libmxfp4_moe.so overlapped in hardware parallelism with NPU execution of b36_body & b37_body.
-  - DFlash2 5-layer drafter (~0.41 GiB) + optional native MTP.
-  - Total NPU DDR weights: ~45.3 GiB / 47.875 GiB (100% resident, zero PCIe weight streaming).
+Architecture for Houmo XH2A (47.875 GiB NPU DDR) + 8x Cortex-A720 (Host MXFP4 + NEON Viterbi):
+  - 5 balanced NPU super-graphs (seg_0..seg_4, blocks 0..35, 26 resident W4A8 SSFP4 MoE layers, ~43.6 GiB):
+    zero-RVV pre-baked WideRead/WideWrite over 64-aligned (s0, s1, s2), (1, 3, 16896) qkv_hist, fused W4
+    wqkv_gate_db, hardware NL+LUTs, native RMSNorm(64), W4+LUT Dense/Shared FFNs, opt_level=3 for T=1/T=3,
+    odd verify widths T=3 & T=7 (2x-2.5x faster MoE than even widths on XH2A), per-segment zero-weight
+    on-device GDP commit graphs, and shared-weight 1M-context sparse-DSA graphs.
+  - seg_tail (blocks 36..39 + HeadSplit2 W4A8 lm_head + zero-DDR 128K draft_head_128k_t6, ~0.75 GiB):
+    blocks 36 & 37 routed MXFP4 experts (3.00 GiB native packed MXFP4 in Host RAM) run on 7 Cortex-A720
+    big cores via libmxfp4_moe.so overlapped with NPU b36_body & b37_body.
+  - DFlash2 5-layer drafter with fused CandidateSelector hidden_projection (~0.41 GiB NPU) + 128K FP16
+    selector codebooks (128 MiB Host RAM) for parallel NEON TopK(32) + Viterbi DP.
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from safetensors.torch import save_file
 
 import tiiny_ir as tir
 from tiiny_craft import (
+    DynamicSlice,
     FlashAttention,
     GDRRecurrentScan,
     GroupMatMul,
@@ -42,18 +45,14 @@ from tiiny_craft import (
     matmul,
     mul,
     nn,
-    reduce_sum,
-    relu,
     reshape,
-    rsqrt,
     sigmoid,
     silu,
     softmax,
-    softplus,
-    tanh,
     transpose,
 )
 from tiiny_craft.ops._lut import _moe_table
+from tiiny_craft.ops.activation import lut_activation
 from tiiny_craft.ops.tensor import Slice
 from tiiny_craft.weights.ssfp import SSFPExpertWeights
 from tiiny_export.exporters.common.craft import CachePorts, kv_cache_ports
@@ -75,6 +74,7 @@ from .spec import (
     DFLASH_KV_HEADS,
     DFLASH_LAYERS,
     DFLASH_NO_ROPE_LAYERS,
+    DFLASH_SELECTOR_RANK,
     DFLASH_TAPS,
     DIM,
     DSA_IDX_DIM,
@@ -99,7 +99,6 @@ from .spec import (
     MOE_TOPK,
     N_HEADS,
     NORM_EPS,
-    NUM_RESIDUALS,
     VOCAB_SIZE,
     WIDE_MAX_FORGET,
     BlockSpec,
@@ -111,37 +110,37 @@ from .spec import (
 
 DFLASH_CONTEXT = 176
 DFLASH_TOTAL = DFLASH_CONTEXT + DFLASH_BLOCK  # 192
-VERIFY_WIDTH = 8
+VERIFY_WIDTHS = (3, 7)
+VERIFY_WIDTH = 7  # Primary odd verify/prefill width (2.55x faster MoE than T=8 on XH2A)
+DRAFT_LEN = VERIFY_WIDTH - 1  # 6 draft positions
+HALF_VOCAB = VOCAB_SIZE // 2  # 131072 (shared zero-DDR shortlist = HeadSplit2.h0)
 
 QKV_WIDTH = GDP_Q_WIDTH + GDP_K_WIDTH + GDP_V_WIDTH  # 16896
 QKV_GATE_WIDTH = QKV_WIDTH + GDP_OUT_WIDTH           # 18432
 DECAY_BETA_WIDTH = GDP_HEADS + GDP_HEADS * GDP_HOUSEHOLDER  # 96
+DECAY_BETA_PAD = 128  # 64-aligned padding for fused wqkv_gate_db
+QKV_GATE_DB_WIDTH = QKV_GATE_WIDTH + DECAY_BETA_PAD  # 18560
 DSA_QKV_WIDTH = (N_HEADS + 2) * HEAD_DIM             # 4608
-DSA_KV_KIDX_WIDTH = 2 * HEAD_DIM + DSA_IDX_DIM       # 640
 
-# Segment boundaries across blocks 0..35 (26 resident MoE layers, 1 DSA & 3-4 MoE per WeightPackage)
+# 5 balanced segments across blocks 0..35 (26 resident MoE, 7 DSA, 29 GDP; seg_4 ~5.6ms < 10ms prewake)
 SEGMENTS: list[tuple[str, list[int], bool]] = [
-    ("seg_0a", list(range(0, 7)), False),    # 3 MoE (b03..05), DSA b03, tap 0
-    ("seg_0b", list(range(7, 12)), False),   # 4 MoE (b07..10), DSA b07, tap 10
-    ("seg_1a", list(range(12, 17)), False),  # 4 MoE (b12..15), DSA b12
-    ("seg_1b", list(range(17, 22)), False),  # 4 MoE (b17..20), DSA b17, tap 19
-    ("seg_2a", list(range(22, 27)), False),  # 4 MoE (b22..25), DSA b22
-    ("seg_2b", list(range(27, 32)), False),  # 4 MoE (b27..30), DSA b27, tap 29
-    ("seg_3", list(range(32, 36)), True),    # 3 MoE (b32..34), DSA b32, + b36 router stub
+    ("seg_0", list(range(0, 9)), False),    # 5 MoE, 2 Dense, 2 DSA, 7 GDP, tap 0  (~8.5 GB)
+    ("seg_1", list(range(9, 16)), False),   # 6 MoE, 1 DSA, 6 GDP, tap 10          (~10.0 GB)
+    ("seg_2", list(range(16, 23)), False),  # 5 MoE, 2 DSA, 5 GDP, tap 19          (~8.4 GB)
+    ("seg_3", list(range(23, 30)), False),  # 6 MoE, 1 DSA, 6 GDP, tap 29          (~10.0 GB)
+    ("seg_4", list(range(30, 36)), True),   # 4 MoE, 1 DSA, 5 GDP + b36_route      (~6.7 GB)
 ]
 CPU_MOE_BLOCKS = (36, 37)
 
 
-def _llm_opts(num_layers: int, jobs: int, *, flash_attention: int = 2) -> tir.BuildOptions:
-    # Keep subgraph_repeat_hint & flash_attention constant across segments so identical
-    # block kernels (gdp_moe, gdp_only, gdp_dense, dsa_flash_moe) hit the hmcc cache 100%!
+def _llm_opts(num_layers: int, jobs: int, *, opt_level: int = 3, flash_attention: int = 2) -> tir.BuildOptions:
     del num_layers
     return default_llm_build_options(
         num_layers=20,
         cache_hmfp=True,
         jobs=jobs,
         flash_attention=flash_attention,
-        opt_level=2,
+        opt_level=opt_level,
         subgraph_level=0,
         intrinsic_mode=True,
         loop_layout=None,
@@ -152,10 +151,61 @@ def clamped_relu2_lut() -> Tensor:
     return _moe_table(lambda x: np.maximum(CLAMP_SCALE * np.tanh(x / CLAMP_SCALE), 0.0) ** 2)
 
 
-def clamped_relu2_op(x: Tensor) -> Tensor:
-    c = mul(tanh(mul(x, 1.0 / CLAMP_SCALE)), CLAMP_SCALE)
-    r = relu(c)
-    return mul(r, r)
+def lut_clamped_relu2(x: Tensor) -> Tensor:
+    return lut_activation(x, clamped_relu2_lut(), kind="silu")
+
+
+def lut_silu(x: Tensor) -> Tensor:
+    return lut_activation(x, _moe_table(lambda v: v / (1.0 + np.exp(-v))), kind="silu")
+
+
+def lut_sigmoid(x: Tensor) -> Tensor:
+    return lut_activation(x, _moe_table(lambda v: 1.0 / (1.0 + np.exp(-v))), kind="sigmoid")
+
+
+def lut_softplus(x: Tensor) -> Tensor:
+    return lut_activation(
+        x,
+        _moe_table(lambda v: np.log1p(np.exp(np.minimum(v, 20.0))) + np.maximum(v - 20.0, 0.0)),
+        kind="softplus",
+    )
+
+
+def _wide_read_weights(read_logit: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    w = torch.sigmoid(read_logit.float()).to(torch.float16)
+    return tuple(torch.full((1, 1, DIM), float(w[i]), dtype=torch.float16) for i in range(3))
+
+
+def _wide_write_weights(
+    write_logit: torch.Tensor, retention_logit: torch.Tensor
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    w = (2.0 * torch.sigmoid(write_logit.float())).to(torch.float16)
+    r = (1.0 - WIDE_MAX_FORGET * torch.sigmoid(-retention_logit.float())).to(torch.float16)
+    return (
+        torch.full((1, 1, DIM), float(w[0]), dtype=torch.float16),
+        torch.full((1, 1, DIM), float(w[1]), dtype=torch.float16),
+        torch.full((1, 1, DIM), float(w[2]), dtype=torch.float16),
+        torch.full((1, 1, DIM), float(r[0]), dtype=torch.float16),
+        torch.full((1, 1, DIM), float(r[1]), dtype=torch.float16),
+        torch.full((1, 1, DIM), float(r[2]), dtype=torch.float16),
+    )
+
+
+def _put_read(out: dict[str, torch.Tensor], key_prefix: str, read_logit: torch.Tensor):
+    w0, w1, w2 = _wide_read_weights(read_logit)
+    out[f"{key_prefix}.w0"] = w0
+    out[f"{key_prefix}.w1"] = w1
+    out[f"{key_prefix}.w2"] = w2
+
+
+def _put_write(out: dict[str, torch.Tensor], key_prefix: str, write_logit: torch.Tensor, retention_logit: torch.Tensor):
+    w0, w1, w2, r0, r1, r2 = _wide_write_weights(write_logit, retention_logit)
+    out[f"{key_prefix}.w0"] = w0
+    out[f"{key_prefix}.w1"] = w1
+    out[f"{key_prefix}.w2"] = w2
+    out[f"{key_prefix}.r0"] = r0
+    out[f"{key_prefix}.r1"] = r1
+    out[f"{key_prefix}.r2"] = r2
 
 
 class ClampedReLU2MoE(nn.MoE):
@@ -174,93 +224,113 @@ class ClampedReLU2MoE(nn.MoE):
         )
 
 
-class WideReadMod(nn.Module):
+class WideReadV3(nn.Module):
+    """Pre-baked 64-aligned wide residual reader over 3 separate (1, T, 3072) streams."""
+
     def __init__(self):
-        self.read_logit = nn.Parameter((NUM_RESIDUALS,))
+        self.w0 = nn.Parameter((1, 1, DIM))
+        self.w1 = nn.Parameter((1, 1, DIM))
+        self.w2 = nn.Parameter((1, 1, DIM))
 
-    def forward(self, streams: Tensor) -> Tensor:
-        w = reshape(sigmoid(self.read_logit.value()), (1, 1, NUM_RESIDUALS, 1))
-        return reduce_sum(mul(streams, w), dim=2)
+    def forward(self, s0: Tensor, s1: Tensor, s2: Tensor) -> Tensor:
+        return add(add(mul(s0, self.w0.value()), mul(s1, self.w1.value())), mul(s2, self.w2.value()))
 
 
-class WideWriteMod(nn.Module):
-    def __init__(self, seq: int):
-        self.seq = seq
-        self.write_logit = nn.Parameter((NUM_RESIDUALS,))
-        self.retention_logit = nn.Parameter((NUM_RESIDUALS,))
+class WideWriteV3(nn.Module):
+    """Pre-baked 64-aligned wide residual writer over 3 separate (1, T, 3072) streams."""
 
-    def forward(self, streams: Tensor, update: Tensor) -> Tensor:
-        w = mul(reshape(sigmoid(self.write_logit.value()), (1, 1, NUM_RESIDUALS, 1)), 2.0)
-        ret = add(mul(reshape(sigmoid(mul(self.retention_logit.value(), -1.0)), (1, 1, NUM_RESIDUALS, 1)), -WIDE_MAX_FORGET), 1.0)
-        return add(mul(streams, ret), mul(reshape(update, (1, self.seq, 1, DIM)), w))
+    def __init__(self):
+        self.w0 = nn.Parameter((1, 1, DIM))
+        self.w1 = nn.Parameter((1, 1, DIM))
+        self.w2 = nn.Parameter((1, 1, DIM))
+        self.r0 = nn.Parameter((1, 1, DIM))
+        self.r1 = nn.Parameter((1, 1, DIM))
+        self.r2 = nn.Parameter((1, 1, DIM))
+
+    def forward(self, s0: Tensor, s1: Tensor, s2: Tensor, upd: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        return (
+            add(mul(s0, self.r0.value()), mul(upd, self.w0.value())),
+            add(mul(s1, self.r1.value()), mul(upd, self.w1.value())),
+            add(mul(s2, self.r2.value()), mul(upd, self.w2.value())),
+        )
 
 
 class DenseFFNSublayer(nn.Module):
-    def __init__(self, hidden: int, bits: int = 8):
+    def __init__(self, hidden: int, bits: int = 4):
         self.w1 = nn.Linear(DIM, hidden, bits=bits, bias=False)
         self.w2 = nn.Linear(hidden, DIM, bits=bits, bias=False)
 
     def forward(self, x: Tensor) -> Tensor:
-        return self.w2(clamped_relu2_op(self.w1(x)))
+        return self.w2(lut_clamped_relu2(self.w1(x)))
 
 
-class FusedGDPSublayer(nn.Module):
-    """Fused GDP: merged wqkv_gate (W4A8) + w_decay_beta (W8A8) + single qkv_conv + flat 4D GDR scan."""
+class FusedGDPSublayerV3(nn.Module):
+    """Zero-RVV GDP: fused W4 wqkv_gate_db, (1,3,16896) qkv_hist, hardware LUTs, native RMSNorm(64)."""
 
     def __init__(self, seq: int, bits: int = 4):
         self.seq = seq
-        self.wqkv_gate = nn.Linear(DIM, QKV_GATE_WIDTH, bits=bits, bias=False)
-        self.w_decay_beta = nn.Linear(DIM, DECAY_BETA_WIDTH, bits=8, bias=False)
+        self.wqkv_gate_db = nn.Linear(DIM, QKV_GATE_DB_WIDTH, bits=bits, bias=False)
         self.wo = nn.Linear(GDP_OUT_WIDTH, DIM, bits=bits, bias=False)
-        self.qkv_conv = nn.Parameter((QKV_WIDTH, 4))
-        self.A_log = nn.Parameter((GDP_HEADS,))
+        self.qkv_conv = nn.Parameter((4, QKV_WIDTH))
+        self.neg_A_exp = nn.Parameter((GDP_HEADS,))
         self.dt_bias = nn.Parameter((GDP_HEADS,))
-        self.o_norm_w = nn.Parameter((GDP_HEADS, GDP_V_DIM))
+        self.o_norm_unit = nn.RMSNorm(GDP_V_DIM, eps=NORM_EPS)
+        self.o_norm_w = nn.Parameter((1, 1, GDP_HEADS, GDP_V_DIM))
         self.norm_l2 = Normalization(p=2, dim=-1, eps=1e-6)
         self.scan = GDRRecurrentScan()
 
     def forward(self, x: Tensor, qkv_hist: Tensor, state: Tensor):
         t = self.seq
-        qkvg = self.wqkv_gate(x)
-        qkv = Slice(2, 0, QKV_WIDTH)(qkvg)
-        gate = Slice(2, QKV_WIDTH, QKV_GATE_WIDTH)(qkvg)
+        allp = self.wqkv_gate_db(x)
+        qkv = Slice(2, 0, QKV_WIDTH)(allp)
+        gate = Slice(2, QKV_WIDTH, QKV_GATE_WIDTH)(allp)
+        decay_logit = Slice(2, QKV_GATE_WIDTH, QKV_GATE_WIDTH + GDP_HEADS)(allp)
+        beta_logit = Slice(2, QKV_GATE_WIDTH + GDP_HEADS, QKV_GATE_WIDTH + DECAY_BETA_WIDTH)(allp)
 
+        # Contiguous (1, 3+t, 16896) causal conv4 along axis 1 (fast axis 16896 = 264*64, zero transposes)
         w = self.qkv_conv.value()
-        win = concat((qkv_hist, transpose(qkv, (0, 2, 1))), dim=2)
-        c = mul(Slice(2, 0, t)(win), reshape(Slice(1, 0, 1)(w), (1, QKV_WIDTH, 1)))
+        win = concat((qkv_hist, qkv), dim=1)
+        c = mul(Slice(1, 0, t)(win), reshape(Slice(0, 0, 1)(w), (1, 1, QKV_WIDTH)))
         for i in range(1, 4):
-            c = add(c, mul(Slice(2, i, i + t)(win), reshape(Slice(1, i, i + 1)(w), (1, QKV_WIDTH, 1))))
-        qkv_act = silu(transpose(c, (0, 2, 1)))
-        hist_out = win if t > 1 else Slice(2, 1, 4)(win)
+            c = add(c, mul(Slice(1, i, i + t)(win), reshape(Slice(0, i, i + 1)(w), (1, 1, QKV_WIDTH))))
+        qkv_act = lut_silu(c)
+        hist_out = win if t > 1 else Slice(1, 1, 4)(win)
 
         q_raw = Slice(2, 0, GDP_Q_WIDTH)(qkv_act)
         k_raw = Slice(2, GDP_Q_WIDTH, GDP_Q_WIDTH + GDP_K_WIDTH)(qkv_act)
         v_raw = Slice(2, GDP_Q_WIDTH + GDP_K_WIDTH, QKV_WIDTH)(qkv_act)
-
-        db = self.w_decay_beta(x)
-        decay_logit = Slice(2, 0, GDP_HEADS)(db)
-        beta_logit = Slice(2, GDP_HEADS, DECAY_BETA_WIDTH)(db)
 
         s = state
         if t == 1:
             q = mul(self.norm_l2(reshape(q_raw, (1, GDP_HEADS, 1, GDP_K_DIM))), GDP_K_DIM**-0.5)
             k4 = self.norm_l2(reshape(k_raw, (1, GDP_HEADS, GDP_HOUSEHOLDER, GDP_K_DIM)))
             v4 = reshape(v_raw, (1, GDP_HEADS, GDP_HOUSEHOLDER, GDP_V_DIM))
-            b4 = sigmoid(reshape(beta_logit, (1, GDP_HEADS, GDP_HOUSEHOLDER)))
-            a_exp = exp(reshape(self.A_log.value(), (1, GDP_HEADS, 1)))
-            g0 = mul(mul(a_exp, softplus(add(reshape(decay_logit, (1, GDP_HEADS, 1)), reshape(self.dt_bias.value(), (1, GDP_HEADS, 1))))), -1.0)
+            b4 = lut_sigmoid(reshape(beta_logit, (1, GDP_HEADS, GDP_HOUSEHOLDER)))
+            g0 = mul(
+                reshape(self.neg_A_exp.value(), (1, GDP_HEADS, 1)),
+                lut_softplus(add(reshape(decay_logit, (1, GDP_HEADS, 1)), reshape(self.dt_bias.value(), (1, GDP_HEADS, 1)))),
+            )
             g_zero = mul(g0, 0.0)
             for step in range(GDP_HOUSEHOLDER):
-                s = self.scan(q, Slice(2, step, step + 1)(k4), Slice(2, step, step + 1)(v4), g0 if step == 0 else g_zero, Slice(2, step, step + 1)(b4), s)
+                s = self.scan(
+                    q,
+                    Slice(2, step, step + 1)(k4),
+                    Slice(2, step, step + 1)(v4),
+                    g0 if step == 0 else g_zero,
+                    Slice(2, step, step + 1)(b4),
+                    s,
+                )
             core = transpose(matmul(q, s), (0, 2, 1, 3))
             snaps = None
         else:
             q = mul(self.norm_l2(reshape(q_raw, (1, t, GDP_HEADS, GDP_K_DIM))), GDP_K_DIM**-0.5)
             k = self.norm_l2(reshape(k_raw, (1, t, GDP_HEADS, GDP_HOUSEHOLDER, GDP_K_DIM)))
             v = reshape(v_raw, (1, t, GDP_HEADS, GDP_HOUSEHOLDER, GDP_V_DIM))
-            beta = sigmoid(reshape(beta_logit, (1, t, GDP_HEADS, GDP_HOUSEHOLDER)))
-            a_exp = exp(reshape(self.A_log.value(), (1, 1, GDP_HEADS)))
-            g_all = mul(mul(a_exp, softplus(add(decay_logit, reshape(self.dt_bias.value(), (1, 1, GDP_HEADS))))), -1.0)
+            beta = lut_sigmoid(reshape(beta_logit, (1, t, GDP_HEADS, GDP_HOUSEHOLDER)))
+            g_all = mul(
+                reshape(self.neg_A_exp.value(), (1, 1, GDP_HEADS)),
+                lut_softplus(add(decay_logit, reshape(self.dt_bias.value(), (1, 1, GDP_HEADS)))),
+            )
             cores = []
             snap_list = []
             for ti in range(t):
@@ -271,16 +341,38 @@ class FusedGDPSublayer(nn.Module):
                 g0 = transpose(Slice(1, ti, ti + 1)(g_all), (0, 2, 1))
                 g_zero = mul(g0, 0.0)
                 for step in range(GDP_HOUSEHOLDER):
-                    s = self.scan(q_ti, Slice(2, step, step + 1)(k_ti), Slice(2, step, step + 1)(v_ti), g0 if step == 0 else g_zero, Slice(2, step, step + 1)(b_ti), s)
+                    s = self.scan(
+                        q_ti,
+                        Slice(2, step, step + 1)(k_ti),
+                        Slice(2, step, step + 1)(v_ti),
+                        g0 if step == 0 else g_zero,
+                        Slice(2, step, step + 1)(b_ti),
+                        s,
+                    )
                 cores.append(transpose(matmul(q_ti, s), (0, 2, 1, 3)))
                 snap_list.append(reshape(s, (1, 1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM)))
             core = concat(tuple(cores), dim=1)
             snaps = concat(tuple(snap_list), dim=1)
 
-        gated = mul(core, silu(reshape(gate, (1, t, GDP_HEADS, GDP_V_DIM))))
-        inv_rms = rsqrt(add(mul(reduce_sum(mul(gated, gated), dim=3, keepdim=True), 1.0 / GDP_V_DIM), NORM_EPS))
-        normed = mul(mul(gated, inv_rms), reshape(self.o_norm_w.value(), (1, 1, GDP_HEADS, GDP_V_DIM)))
+        gated = mul(core, lut_silu(reshape(gate, (1, t, GDP_HEADS, GDP_V_DIM))))
+        normed = mul(self.o_norm_unit(gated), self.o_norm_w.value())
         return self.wo(reshape(normed, (1, t, GDP_OUT_WIDTH))), hist_out, s, snaps
+
+
+class GDPCommitLayer(nn.Model):
+    """Zero-weight on-device DynamicSlice commit for 1 GDP layer (h [1,3+W,16896], s [1,W,24,128,64])."""
+
+    def __init__(self, width: int):
+        self.width = width
+        self.s_slice = DynamicSlice(1, 1)
+        self.h_slice = DynamicSlice(3, 1)
+
+    def forward(
+        self, h_all: Tensor, s_all: Tensor, accept_idx: Tensor, h_start: Tensor
+    ) -> tuple[Tensor, Tensor]:
+        h_out = self.h_slice(h_all, h_start)
+        s_out = reshape(self.s_slice(s_all, accept_idx), (1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM))
+        return h_out, s_out
 
 
 class FusedRoutedMoE(nn.Module):
@@ -305,7 +397,7 @@ class FusedRoutedMoE(nn.Module):
 
     def forward(self, x: Tensor) -> Tensor:
         gd = self.gate_down(x)
-        scores = sigmoid(Slice(2, 0, MOE_EXPERTS)(gd))
+        scores = lut_sigmoid(Slice(2, 0, MOE_EXPERTS)(gd))
         latent = Slice(2, MOE_EXPERTS, MOE_EXPERTS + MOE_LATENT)(gd)
         keys = add(scores, reshape(self.router_biases.value(), (1, 1, MOE_EXPERTS)))
         _, topk_ids = TopK(MOE_TOPK)(keys)
@@ -314,43 +406,43 @@ class FusedRoutedMoE(nn.Module):
 
 
 class FusedGDPBlock(nn.Model):
-    """Fused GDP block (ffn_type in {'none', 'dense', 'moe'}) for super-graph chaining."""
+    """Fused GDP block (ffn_type in {'none', 'dense', 'moe'}) over 3 separate (1, T, 3072) streams."""
 
     def __init__(self, seq: int, ffn_type: str):
         self.seq = seq
         self.ffn_type = ffn_type
-        self.attn_read = WideReadMod()
+        self.attn_read = WideReadV3()
         self.attn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
-        self.gdp = FusedGDPSublayer(seq, bits=4)
-        self.attn_write = WideWriteMod(seq)
+        self.gdp = FusedGDPSublayerV3(seq, bits=4)
+        self.attn_write = WideWriteV3()
         if ffn_type == "dense":
-            self.ffn_read = WideReadMod()
+            self.ffn_read = WideReadV3()
             self.ffn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
-            self.ffn = DenseFFNSublayer(HIDDEN_DIM, bits=8)
-            self.ffn_write = WideWriteMod(seq)
+            self.ffn = DenseFFNSublayer(HIDDEN_DIM, bits=4)
+            self.ffn_write = WideWriteV3()
         elif ffn_type == "moe":
-            self.shortcut_read = WideReadMod()
+            self.shortcut_read = WideReadV3()
             self.shortcut_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
             self.routed = FusedRoutedMoE()
-            self.ffn_read = WideReadMod()
+            self.ffn_read = WideReadV3()
             self.ffn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
             self.shared = DenseFFNSublayer(MOE_HIDDEN, bits=4)
-            self.ffn_write = WideWriteMod(seq)
+            self.ffn_write = WideWriteV3()
 
     def forward(
-        self, streams: Tensor, qkv_hist: Tensor, state: Tensor
-    ) -> tuple[Tensor, Tensor, Tensor]:
+        self, s0: Tensor, s1: Tensor, s2: Tensor, qkv_hist: Tensor, state: Tensor
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
         routed_out = None
         if self.ffn_type == "moe":
-            routed_out = self.routed(self.shortcut_norm(self.shortcut_read(streams)))
-        gdp_out, hist_out, st_out, snaps = self.gdp(self.attn_norm(self.attn_read(streams)), qkv_hist, state)
-        streams = self.attn_write(streams, gdp_out)
+            routed_out = self.routed(self.shortcut_norm(self.shortcut_read(s0, s1, s2)))
+        gdp_out, hist_out, st_out, snaps = self.gdp(self.attn_norm(self.attn_read(s0, s1, s2)), qkv_hist, state)
+        s0, s1, s2 = self.attn_write(s0, s1, s2, gdp_out)
         if self.ffn_type == "dense":
-            streams = self.ffn_write(streams, self.ffn(self.ffn_norm(self.ffn_read(streams))))
+            s0, s1, s2 = self.ffn_write(s0, s1, s2, self.ffn(self.ffn_norm(self.ffn_read(s0, s1, s2))))
         elif self.ffn_type == "moe":
-            shared_out = self.shared(self.ffn_norm(self.ffn_read(streams)))
-            streams = self.ffn_write(streams, add(routed_out, shared_out))
-        return streams, hist_out, (snaps if self.seq > 1 else st_out)
+            shared_out = self.shared(self.ffn_norm(self.ffn_read(s0, s1, s2)))
+            s0, s1, s2 = self.ffn_write(s0, s1, s2, add(routed_out, shared_out))
+        return s0, s1, s2, hist_out, (snaps if self.seq > 1 else st_out)
 
 
 class FusedDSAFlashMoEBlock(nn.Model):
@@ -358,7 +450,7 @@ class FusedDSAFlashMoEBlock(nn.Model):
 
     def __init__(self, seq: int):
         self.seq = seq
-        self.attn_read = WideReadMod()
+        self.attn_read = WideReadV3()
         self.attn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.wqkv = nn.Linear(DIM, DSA_QKV_WIDTH, bits=8, bias=False)
         self.cache = nn.KVCache(axis=2, need_align=True, write_back=True)
@@ -367,22 +459,22 @@ class FusedDSAFlashMoEBlock(nn.Model):
             q_bits=8, k_bits=8, v_bits=8, p_bits=8,
         )
         self.wo = nn.Linear(N_HEADS * HEAD_DIM, DIM, bits=8, bias=False)
-        self.attn_write = WideWriteMod(seq)
+        self.attn_write = WideWriteV3()
         self.idx_wk = nn.Linear(DIM, DSA_IDX_DIM, bits=8, bias=False)
         self.idx_k_norm = nn.LayerNorm(DSA_IDX_DIM, eps=DSA_IDX_EPS)
-        self.shortcut_read = WideReadMod()
+        self.shortcut_read = WideReadV3()
         self.shortcut_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.routed = FusedRoutedMoE()
-        self.ffn_read = WideReadMod()
+        self.ffn_read = WideReadV3()
         self.ffn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.shared = DenseFFNSublayer(MOE_HIDDEN, bits=4)
-        self.ffn_write = WideWriteMod(seq)
+        self.ffn_write = WideWriteV3()
 
     def forward(
-        self, streams: Tensor, valid: Tensor, current: Tensor, ports: CachePorts[Tensor]
-    ) -> tuple[Tensor, Tensor]:
-        routed_out = self.routed(self.shortcut_norm(self.shortcut_read(streams)))
-        x = self.attn_norm(self.attn_read(streams))
+        self, s0: Tensor, s1: Tensor, s2: Tensor, valid: Tensor, current: Tensor, ports: CachePorts[Tensor]
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        routed_out = self.routed(self.shortcut_norm(self.shortcut_read(s0, s1, s2)))
+        x = self.attn_norm(self.attn_read(s0, s1, s2))
         qkv = self.wqkv(x)
         q_raw = Slice(2, 0, N_HEADS * HEAD_DIM)(qkv)
         k_raw = Slice(2, N_HEADS * HEAD_DIM, (N_HEADS + 1) * HEAD_DIM)(qkv)
@@ -394,12 +486,11 @@ class FusedDSAFlashMoEBlock(nn.Model):
         v_full = self.cache(v, ports.value, valid_length=valid, current_length=current)
         ctx = self.attention(q, k_full, v_full, past_seq_length=valid, current_input_length=current)
         attn_out = self.wo(reshape(transpose(ctx, (0, 2, 1, 3)), (1, self.seq, N_HEADS * HEAD_DIM)))
-        streams = self.attn_write(streams, attn_out)
-        shared_out = self.shared(self.ffn_norm(self.ffn_read(streams)))
-        streams = self.ffn_write(streams, add(routed_out, shared_out))
+        s0, s1, s2 = self.attn_write(s0, s1, s2, attn_out)
+        shared_out = self.shared(self.ffn_norm(self.ffn_read(s0, s1, s2)))
+        s0, s1, s2 = self.ffn_write(s0, s1, s2, add(routed_out, shared_out))
         k_idx = self.idx_k_norm(self.idx_wk(x))
-        kv_kidx = concat((k_raw, v_raw, k_idx), dim=2)
-        return streams, kv_kidx
+        return s0, s1, s2, concat((k_raw, v_raw, k_idx), dim=2)
 
 
 class FusedDSASparsePreBlock(nn.Model):
@@ -407,7 +498,7 @@ class FusedDSASparsePreBlock(nn.Model):
 
     def __init__(self, seq: int = 1):
         self.seq = seq
-        self.attn_read = WideReadMod()
+        self.attn_read = WideReadV3()
         self.attn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.wqkv = nn.Linear(DIM, DSA_QKV_WIDTH, bits=8, bias=False)
         self.idx_q_norm = nn.LayerNorm(DIM, eps=DSA_IDX_EPS)
@@ -415,22 +506,19 @@ class FusedDSASparsePreBlock(nn.Model):
         self.idx_wk = nn.Linear(DIM, DSA_IDX_DIM, bits=8, bias=False)
         self.idx_k_norm = nn.LayerNorm(DSA_IDX_DIM, eps=DSA_IDX_EPS)
         self.idx_weights = nn.Linear(DIM, DSA_IDX_HEADS, bits=8, bias=False)
-        self.shortcut_read = WideReadMod()
+        self.shortcut_read = WideReadV3()
         self.shortcut_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.routed = FusedRoutedMoE()
 
-    def forward(self, streams: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
-        routed_out = self.routed(self.shortcut_norm(self.shortcut_read(streams)))
-        x = self.attn_norm(self.attn_read(streams))
+    def forward(self, s0: Tensor, s1: Tensor, s2: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
+        routed_out = self.routed(self.shortcut_norm(self.shortcut_read(s0, s1, s2)))
+        x = self.attn_norm(self.attn_read(s0, s1, s2))
         qkv = self.wqkv(x)
         q = Slice(2, 0, N_HEADS * HEAD_DIM)(qkv)
         k = Slice(2, N_HEADS * HEAD_DIM, (N_HEADS + 1) * HEAD_DIM)(qkv)
         v = Slice(2, (N_HEADS + 1) * HEAD_DIM, DSA_QKV_WIDTH)(qkv)
         k_idx = self.idx_k_norm(self.idx_wk(x))
-        kv_kidx = concat((k, v, k_idx), dim=2)
-        q_idx = self.idx_wq_b(self.idx_q_norm(x))
-        w_idx = mul(self.idx_weights(x), DSA_IDX_WEIGHT_SCALE)
-        return routed_out, q, kv_kidx, q_idx, w_idx
+        return routed_out, q, concat((k, v, k_idx), dim=2), self.idx_wq_b(self.idx_q_norm(x)), mul(self.idx_weights(x), DSA_IDX_WEIGHT_SCALE)
 
 
 class FusedDSASparsePostBlock(nn.Model):
@@ -441,44 +529,44 @@ class FusedDSASparsePostBlock(nn.Model):
         self.qk = GroupMatMul(N_HEADS)
         self.pv = GroupMatMul(N_HEADS)
         self.wo = nn.Linear(N_HEADS * HEAD_DIM, DIM, bits=8, bias=False)
-        self.attn_write = WideWriteMod(seq)
-        self.ffn_read = WideReadMod()
+        self.attn_write = WideWriteV3()
+        self.ffn_read = WideReadV3()
         self.ffn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.shared = DenseFFNSublayer(MOE_HIDDEN, bits=4)
-        self.ffn_write = WideWriteMod(seq)
+        self.ffn_write = WideWriteV3()
 
     def forward(
-        self, streams: Tensor, routed_out: Tensor, q: Tensor, ks: Tensor, vs: Tensor, mask: Tensor
-    ) -> Tensor:
+        self, s0: Tensor, s1: Tensor, s2: Tensor, routed_out: Tensor, q: Tensor, ks: Tensor, vs: Tensor, mask: Tensor
+    ) -> tuple[Tensor, Tensor, Tensor]:
         qh = transpose(reshape(q, (1, self.seq, N_HEADS, HEAD_DIM)), (0, 2, 1, 3))
         probs = softmax(add(mul(self.qk(qh, transpose(ks, (0, 1, 3, 2))), HEAD_DIM**-0.5), mask), dim=-1)
         ctx = transpose(self.pv(probs, vs), (0, 2, 1, 3))
-        streams = self.attn_write(streams, self.wo(reshape(ctx, (1, self.seq, N_HEADS * HEAD_DIM))))
-        shared_out = self.shared(self.ffn_norm(self.ffn_read(streams)))
-        return self.ffn_write(streams, add(routed_out, shared_out))
+        s0, s1, s2 = self.attn_write(s0, s1, s2, self.wo(reshape(ctx, (1, self.seq, N_HEADS * HEAD_DIM))))
+        shared_out = self.shared(self.ffn_norm(self.ffn_read(s0, s1, s2)))
+        return self.ffn_write(s0, s1, s2, add(routed_out, shared_out))
 
 
-# --- Tail CPU-overlapped Shortcut-MoE stages (blocks 36 & 37 + 38, 39 + head) ---
+# --- Tail CPU-overlapped Shortcut-MoE stages (blocks 36 & 37 + 38, 39 + HeadSplit2) ---
 
 class CPUMoERouterStub(nn.Model):
     """Computes shortcut_read -> shortcut_norm -> gate_down -> (scores [512], latent [768]) for CPU MXFP4 MoE."""
 
     def __init__(self):
-        self.shortcut_read = WideReadMod()
+        self.shortcut_read = WideReadV3()
         self.shortcut_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.gate_down = nn.Linear(DIM, MOE_EXPERTS + MOE_LATENT, bits=8, bias=False)
 
-    def forward(self, streams: Tensor) -> tuple[Tensor, Tensor]:
-        gd = self.gate_down(self.shortcut_norm(self.shortcut_read(streams)))
-        return sigmoid(Slice(2, 0, MOE_EXPERTS)(gd)), Slice(2, MOE_EXPERTS, MOE_EXPERTS + MOE_LATENT)(gd)
+    def forward(self, s0: Tensor, s1: Tensor, s2: Tensor) -> tuple[Tensor, Tensor]:
+        gd = self.gate_down(self.shortcut_norm(self.shortcut_read(s0, s1, s2)))
+        return lut_sigmoid(Slice(2, 0, MOE_EXPERTS)(gd)), Slice(2, MOE_EXPERTS, MOE_EXPERTS + MOE_LATENT)(gd)
 
 
 class B36FlashBodyModel(nn.Model):
-    """Block 36 DSA (on-NPU FlashAttention) + shared expert (runs on NPU || CPU b36 MXFP4 MoE!)."""
+    """Block 36 DSA (on-NPU FlashAttention) + shared expert (runs on NPU || CPU b36 MXFP4 MoE)."""
 
     def __init__(self, seq: int):
         self.seq = seq
-        self.attn_read = WideReadMod()
+        self.attn_read = WideReadV3()
         self.attn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.wqkv = nn.Linear(DIM, DSA_QKV_WIDTH, bits=8, bias=False)
         self.cache = nn.KVCache(axis=2, need_align=True, write_back=True)
@@ -487,17 +575,17 @@ class B36FlashBodyModel(nn.Model):
             q_bits=8, k_bits=8, v_bits=8, p_bits=8,
         )
         self.wo = nn.Linear(N_HEADS * HEAD_DIM, DIM, bits=8, bias=False)
-        self.attn_write = WideWriteMod(seq)
+        self.attn_write = WideWriteV3()
         self.idx_wk = nn.Linear(DIM, DSA_IDX_DIM, bits=8, bias=False)
         self.idx_k_norm = nn.LayerNorm(DSA_IDX_DIM, eps=DSA_IDX_EPS)
-        self.ffn_read = WideReadMod()
+        self.ffn_read = WideReadV3()
         self.ffn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.shared = DenseFFNSublayer(MOE_HIDDEN, bits=4)
 
     def forward(
-        self, streams: Tensor, valid: Tensor, current: Tensor, ports: CachePorts[Tensor]
-    ) -> tuple[Tensor, Tensor, Tensor]:
-        x = self.attn_norm(self.attn_read(streams))
+        self, s0: Tensor, s1: Tensor, s2: Tensor, valid: Tensor, current: Tensor, ports: CachePorts[Tensor]
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor]:
+        x = self.attn_norm(self.attn_read(s0, s1, s2))
         qkv = self.wqkv(x)
         q_raw = Slice(2, 0, N_HEADS * HEAD_DIM)(qkv)
         k_raw = Slice(2, N_HEADS * HEAD_DIM, (N_HEADS + 1) * HEAD_DIM)(qkv)
@@ -508,17 +596,15 @@ class B36FlashBodyModel(nn.Model):
         k_full = self.cache(k, ports.key, valid_length=valid, current_length=current)
         v_full = self.cache(v, ports.value, valid_length=valid, current_length=current)
         ctx = self.attention(q, k_full, v_full, past_seq_length=valid, current_input_length=current)
-        streams = self.attn_write(streams, self.wo(reshape(transpose(ctx, (0, 2, 1, 3)), (1, self.seq, N_HEADS * HEAD_DIM))))
-        shared_out = self.shared(self.ffn_norm(self.ffn_read(streams)))
+        s0, s1, s2 = self.attn_write(s0, s1, s2, self.wo(reshape(transpose(ctx, (0, 2, 1, 3)), (1, self.seq, N_HEADS * HEAD_DIM))))
+        shared_out = self.shared(self.ffn_norm(self.ffn_read(s0, s1, s2)))
         k_idx = self.idx_k_norm(self.idx_wk(x))
-        return streams, shared_out, concat((k_raw, v_raw, k_idx), dim=2)
+        return s0, s1, s2, shared_out, concat((k_raw, v_raw, k_idx), dim=2)
 
 
 class B36SparsePreModel(nn.Model):
-    """1M-context sparse DSA Part A for block 36 (no NPU MoE; CPU runs b36 MXFP4 MoE in parallel)."""
-
     def __init__(self):
-        self.attn_read = WideReadMod()
+        self.attn_read = WideReadV3()
         self.attn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.wqkv = nn.Linear(DIM, DSA_QKV_WIDTH, bits=8, bias=False)
         self.idx_q_norm = nn.LayerNorm(DIM, eps=DSA_IDX_EPS)
@@ -527,8 +613,8 @@ class B36SparsePreModel(nn.Model):
         self.idx_k_norm = nn.LayerNorm(DSA_IDX_DIM, eps=DSA_IDX_EPS)
         self.idx_weights = nn.Linear(DIM, DSA_IDX_HEADS, bits=8, bias=False)
 
-    def forward(self, streams: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-        x = self.attn_norm(self.attn_read(streams))
+    def forward(self, s0: Tensor, s1: Tensor, s2: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
+        x = self.attn_norm(self.attn_read(s0, s1, s2))
         qkv = self.wqkv(x)
         q = Slice(2, 0, N_HEADS * HEAD_DIM)(qkv)
         k = Slice(2, N_HEADS * HEAD_DIM, (N_HEADS + 1) * HEAD_DIM)(qkv)
@@ -538,92 +624,110 @@ class B36SparsePreModel(nn.Model):
 
 
 class B36SparsePostModel(nn.Model):
-    """1M-context sparse DSA Part B for block 36 -> streams_mid36, shared_36."""
-
     def __init__(self):
         self.qk = GroupMatMul(N_HEADS)
         self.pv = GroupMatMul(N_HEADS)
         self.wo = nn.Linear(N_HEADS * HEAD_DIM, DIM, bits=8, bias=False)
-        self.attn_write = WideWriteMod(1)
-        self.ffn_read = WideReadMod()
+        self.attn_write = WideWriteV3()
+        self.ffn_read = WideReadV3()
         self.ffn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.shared = DenseFFNSublayer(MOE_HIDDEN, bits=4)
 
-    def forward(self, streams: Tensor, q: Tensor, ks: Tensor, vs: Tensor, mask: Tensor) -> tuple[Tensor, Tensor]:
+    def forward(
+        self, s0: Tensor, s1: Tensor, s2: Tensor, q: Tensor, ks: Tensor, vs: Tensor, mask: Tensor
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor]:
         qh = transpose(reshape(q, (1, 1, N_HEADS, HEAD_DIM)), (0, 2, 1, 3))
         probs = softmax(add(mul(self.qk(qh, transpose(ks, (0, 1, 3, 2))), HEAD_DIM**-0.5), mask), dim=-1)
         ctx = transpose(self.pv(probs, vs), (0, 2, 1, 3))
-        streams = self.attn_write(streams, self.wo(reshape(ctx, (1, 1, N_HEADS * HEAD_DIM))))
-        return streams, self.shared(self.ffn_norm(self.ffn_read(streams)))
+        s0, s1, s2 = self.attn_write(s0, s1, s2, self.wo(reshape(ctx, (1, 1, N_HEADS * HEAD_DIM))))
+        return s0, s1, s2, self.shared(self.ffn_norm(self.ffn_read(s0, s1, s2)))
 
 
 class CPUMoEFinishStage(nn.Model):
-    """Finishes a CPU-MoE block: expert_norm -> up -> + shared -> ffn_write."""
-
-    def __init__(self, seq: int):
+    def __init__(self):
         self.expert_norm = nn.RMSNorm(MOE_LATENT, eps=NORM_EPS)
         self.up = nn.Linear(MOE_LATENT, DIM, bits=8, bias=False)
-        self.ffn_write = WideWriteMod(seq)
+        self.ffn_write = WideWriteV3()
 
-    def forward(self, streams: Tensor, shared_out: Tensor, routed_latent: Tensor) -> Tensor:
+    def forward(
+        self, s0: Tensor, s1: Tensor, s2: Tensor, shared_out: Tensor, routed_latent: Tensor
+    ) -> tuple[Tensor, Tensor, Tensor]:
         routed_out = self.up(self.expert_norm(routed_latent))
-        return self.ffn_write(streams, add(routed_out, shared_out))
+        return self.ffn_write(s0, s1, s2, add(routed_out, shared_out))
 
 
 class B37BodyModel(nn.Model):
-    """Block 37 GDP + shared expert (runs on NPU || CPU b37 MXFP4 MoE!)."""
+    """Block 37 GDP + shared expert (runs on NPU || CPU b37 MXFP4 MoE)."""
 
     def __init__(self, seq: int):
         self.seq = seq
-        self.attn_read = WideReadMod()
+        self.attn_read = WideReadV3()
         self.attn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
-        self.gdp = FusedGDPSublayer(seq, bits=4)
-        self.attn_write = WideWriteMod(seq)
-        self.ffn_read = WideReadMod()
+        self.gdp = FusedGDPSublayerV3(seq, bits=4)
+        self.attn_write = WideWriteV3()
+        self.ffn_read = WideReadV3()
         self.ffn_norm = nn.RMSNorm(DIM, eps=NORM_EPS)
         self.shared = DenseFFNSublayer(MOE_HIDDEN, bits=4)
 
-    def forward(self, streams: Tensor, qkv_hist: Tensor, state: Tensor) -> tuple[Tensor, Tensor, Tensor, Tensor]:
-        gdp_out, hist_out, st_out, snaps = self.gdp(self.attn_norm(self.attn_read(streams)), qkv_hist, state)
-        streams = self.attn_write(streams, gdp_out)
-        shared_out = self.shared(self.ffn_norm(self.ffn_read(streams)))
-        return streams, shared_out, hist_out, (snaps if self.seq > 1 else st_out)
+    def forward(
+        self, s0: Tensor, s1: Tensor, s2: Tensor, qkv_hist: Tensor, state: Tensor
+    ) -> tuple[Tensor, Tensor, Tensor, Tensor, Tensor, Tensor]:
+        gdp_out, hist_out, st_out, snaps = self.gdp(self.attn_norm(self.attn_read(s0, s1, s2)), qkv_hist, state)
+        s0, s1, s2 = self.attn_write(s0, s1, s2, gdp_out)
+        shared_out = self.shared(self.ffn_norm(self.ffn_read(s0, s1, s2)))
+        return s0, s1, s2, shared_out, hist_out, (snaps if self.seq > 1 else st_out)
 
 
 class TapReadoutStage(nn.Model):
-    """Wide-residual readout for DFlash2 block_readout taps (3 floats)."""
-
     def __init__(self):
-        self.readout = WideReadMod()
+        self.readout = WideReadV3()
 
-    def forward(self, streams: Tensor) -> Tensor:
-        return self.readout(streams)
+    def forward(self, s0: Tensor, s1: Tensor, s2: Tensor) -> Tensor:
+        return self.readout(s0, s1, s2)
 
 
-class ReadoutHeadModel(nn.Model):
-    def __init__(self, seq: int, bits: int = 4):
-        self.readout = WideReadMod()
+class ReadoutHeadSplit2(nn.Model):
+    """2-way split W4 lm_head (h0: 0..131072, h1: 131072..262144) achieving 101.5 GB/s on XH2A."""
+
+    def __init__(self, bits: int = 4):
+        self.readout = WideReadV3()
         self.norm = nn.RMSNorm(DIM, eps=NORM_EPS)
-        self.lm_head = nn.Linear(DIM, VOCAB_SIZE, bits=bits, bias=False)
+        self.h0 = nn.Linear(DIM, HALF_VOCAB, bits=bits, bias=False)
+        self.h1 = nn.Linear(DIM, HALF_VOCAB, bits=bits, bias=False)
 
-    def forward(self, streams: Tensor) -> tuple[Tensor, Tensor, Tensor]:
-        tap = self.readout(streams)
+    def forward(self, s0: Tensor, s1: Tensor, s2: Tensor) -> tuple[Tensor, Tensor, Tensor]:
+        tap = self.readout(s0, s1, s2)
         h = self.norm(tap)
-        return argmax(self.lm_head(h), dim=-1), h, tap
+        logits = concat((self.h0(h), self.h1(h)), dim=-1)
+        return argmax(logits, dim=-1), h, tap
 
 
-class DraftHeadModel(nn.Model):
-    def __init__(self, seq: int, bits: int = 4):
-        self.lm_head = nn.Linear(DIM, VOCAB_SIZE, bits=bits, bias=False)
+class DraftHead128kModel(nn.Model):
+    """Zero-extra-DDR 128K draft head sharing HeadSplit2.h0 (outputs raw FP16 logits for NEON Viterbi)."""
+
+    def __init__(self, bits: int = 4):
+        self.h0 = nn.Linear(DIM, HALF_VOCAB, bits=bits, bias=False)
 
     def forward(self, hidden: Tensor) -> Tensor:
-        return argmax(self.lm_head(hidden), dim=-1)
+        return self.h0(hidden)
+
+
+class DraftHeadFullModel(nn.Model):
+    """Full-vocab argmax draft head sharing h0+h1 (0 extra DDR; used by optional --mtp)."""
+
+    def __init__(self, bits: int = 4):
+        self.h0 = nn.Linear(DIM, HALF_VOCAB, bits=bits, bias=False)
+        self.h1 = nn.Linear(DIM, HALF_VOCAB, bits=bits, bias=False)
+
+    def forward(self, hidden: Tensor) -> Tensor:
+        return argmax(concat((self.h0(hidden), self.h1(hidden)), dim=-1), dim=-1)
 
 
 # --- DFlash2 (TensorFold/NemoChonk-Nano-95B-A7B-DFlash2) ---
 
 class DFlash2FCModel(nn.Model):
     def __init__(self, seq: int):
+        del seq
         self.fc = nn.Linear(5 * DIM, DIM, bits=8, bias=False)
         self.hidden_norm = nn.RMSNorm(DIM, eps=DFLASH_EPS)
 
@@ -692,19 +796,25 @@ class DFlash2Layer(nn.Module):
         ym = self.post_attention_layernorm(x)
         pm = self.mlp_conv.kernel_projection(ym)
         ymc = self.mlp_conv.apply_taps(ym, pm, 0)
-        mlp_out = self.down_proj(mul(silu(self.gate_proj(ymc)), self.up_proj(ymc)))
+        mlp_out = self.down_proj(mul(lut_silu(self.gate_proj(ymc)), self.up_proj(ymc)))
         return add(x, self.mlp_conv.apply_taps(mlp_out, pm, 1))
 
 
 class DFlash2BodyModel(nn.Model):
+    """DFlash2 5-layer drafter returning (hidden [1, 6, 3072], selector gate [1, 6, 256])."""
+
     def __init__(self):
         self.layers = nn.ModuleList([DFlash2Layer(use_rope=(i not in DFLASH_NO_ROPE_LAYERS)) for i in range(DFLASH_LAYERS)])
         self.norm = nn.RMSNorm(DIM, eps=DFLASH_EPS)
+        self.hidden_projection = nn.Linear(DIM, DFLASH_SELECTOR_RANK, bits=8, bias=False)
 
-    def forward(self, x: Tensor, context: Tensor, cos: Tensor, sin: Tensor, mask: Tensor) -> Tensor:
+    def forward(
+        self, x: Tensor, context: Tensor, cos: Tensor, sin: Tensor, mask: Tensor
+    ) -> tuple[Tensor, Tensor]:
         for layer in self.layers:
             x = layer(x, context, cos, sin, mask)
-        return self.norm(Slice(1, 1, VERIFY_WIDTH)(x))
+        h = self.norm(Slice(1, 1, 1 + DRAFT_LEN)(x))
+        return h, self.hidden_projection(h)
 
 
 # --- Optional Native MTP Drafter (mtp_layers.0) ---
@@ -798,7 +908,6 @@ class ShardReader:
         return w1, w2
 
     def stack_raw_mxfp4_experts(self, prefix: str) -> dict[str, torch.Tensor]:
-        """Keep exact native packed OCP MXFP4 tensors for ARMv9 NEON CPU Shortcut-MoE."""
         keys = []
         for e in range(MOE_EXPERTS):
             keys.extend([
@@ -884,31 +993,38 @@ def extract_fused_block_tensors(
     f16 = lambda k: raw[k].to(torch.float16).contiguous()
     out: dict[str, torch.Tensor] = {}
 
-    out[f"{prefix}.attn_read.read_logit"] = f16(f"{p}.attention_connection.reader.read_logit")
-    out[f"{prefix}.attn_write.write_logit"] = f16(f"{p}.attention_connection.writer.write_logit")
-    out[f"{prefix}.attn_write.retention_logit"] = f16(f"{p}.attention_connection.writer.discount.retention_logit")
+    _put_read(out, f"{prefix}.attn_read", raw[f"{p}.attention_connection.reader.read_logit"])
+    _put_write(
+        out,
+        f"{prefix}.attn_write",
+        raw[f"{p}.attention_connection.writer.write_logit"],
+        raw[f"{p}.attention_connection.writer.discount.retention_logit"],
+    )
     out[f"{prefix}.attn_norm.weight"] = f16(f"{p}.attention_norm.weight")
 
     if spec.mixer_type == "gdp":
-        out[f"{prefix}.gdp.wqkv_gate.weight"] = torch.cat([
+        pad_rows = torch.zeros((DECAY_BETA_PAD - DECAY_BETA_WIDTH, DIM), dtype=torch.float16)
+        out[f"{prefix}.gdp.wqkv_gate_db.weight"] = torch.cat([
             f16(f"{p}.attention.wq.weight"),
             f16(f"{p}.attention.wk.weight"),
             f16(f"{p}.attention.wv.weight"),
             f16(f"{p}.attention.wo_gate.weight"),
-        ], dim=0).contiguous()
-        out[f"{prefix}.gdp.w_decay_beta.weight"] = torch.cat([
             f16(f"{p}.attention.w_decay.weight"),
             f16(f"{p}.attention.w_beta.weight"),
+            pad_rows,
         ], dim=0).contiguous()
         out[f"{prefix}.gdp.wo.weight"] = f16(f"{p}.attention.wo.weight")
-        out[f"{prefix}.gdp.qkv_conv"] = torch.cat([
+        # Transpose qkv_conv [16896, 4] -> [4, 16896] for contiguous (1, 3+T, 16896) conv4
+        qkv_conv = torch.cat([
             f16(f"{p}.attention.q_conv1d.weight"),
             f16(f"{p}.attention.k_conv1d.weight"),
             f16(f"{p}.attention.v_conv1d.weight"),
-        ], dim=0).contiguous()
-        out[f"{prefix}.gdp.A_log"] = f16(f"{p}.attention.decay.A_log")
+        ], dim=0)
+        out[f"{prefix}.gdp.qkv_conv"] = qkv_conv.T.contiguous()
+        out[f"{prefix}.gdp.neg_A_exp"] = (-torch.exp(raw[f"{p}.attention.decay.A_log"].float())).to(torch.float16).contiguous()
         out[f"{prefix}.gdp.dt_bias"] = f16(f"{p}.attention.decay.dt_bias")
-        out[f"{prefix}.gdp.o_norm_w"] = f16(f"{p}.attention.o_norm.weight").view(GDP_HEADS, GDP_V_DIM).contiguous()
+        out[f"{prefix}.gdp.o_norm_unit.weight"] = torch.ones(GDP_V_DIM, dtype=torch.float16)
+        out[f"{prefix}.gdp.o_norm_w"] = f16(f"{p}.attention.o_norm.weight").view(1, 1, GDP_HEADS, GDP_V_DIM).contiguous()
     else:
         out[f"{prefix}.wqkv.weight"] = torch.cat([
             f16(f"{p}.attention.wq.weight"),
@@ -926,22 +1042,30 @@ def extract_fused_block_tensors(
 
     if spec.ffn_type == "dense":
         fp = f"layers.{spec.ffn_sublayer}"
-        out[f"{prefix}.ffn_read.read_logit"] = f16(f"{fp}.ffn_connection.reader.read_logit")
-        out[f"{prefix}.ffn_write.write_logit"] = f16(f"{fp}.ffn_connection.writer.write_logit")
-        out[f"{prefix}.ffn_write.retention_logit"] = f16(f"{fp}.ffn_connection.writer.discount.retention_logit")
+        _put_read(out, f"{prefix}.ffn_read", raw[f"{fp}.ffn_connection.reader.read_logit"])
+        _put_write(
+            out,
+            f"{prefix}.ffn_write",
+            raw[f"{fp}.ffn_connection.writer.write_logit"],
+            raw[f"{fp}.ffn_connection.writer.discount.retention_logit"],
+        )
         out[f"{prefix}.ffn_norm.weight"] = f16(f"{fp}.ffn_norm.weight")
         out[f"{prefix}.ffn.w1.weight"] = f16(f"{fp}.ffn.ffn.w1.weight")
         out[f"{prefix}.ffn.w2.weight"] = f16(f"{fp}.ffn.ffn.w2.weight")
     elif spec.ffn_type == "moe":
-        out[f"{prefix}.ffn_read.read_logit"] = f16(f"{p}.ffn_connection.reader.read_logit")
-        out[f"{prefix}.ffn_write.write_logit"] = f16(f"{p}.ffn_connection.writer.write_logit")
-        out[f"{prefix}.ffn_write.retention_logit"] = f16(f"{p}.ffn_connection.writer.discount.retention_logit")
+        _put_read(out, f"{prefix}.ffn_read", raw[f"{p}.ffn_connection.reader.read_logit"])
+        _put_write(
+            out,
+            f"{prefix}.ffn_write",
+            raw[f"{p}.ffn_connection.writer.write_logit"],
+            raw[f"{p}.ffn_connection.writer.discount.retention_logit"],
+        )
         out[f"{prefix}.ffn_norm.weight"] = f16(f"{p}.ffn_norm.weight")
         out[f"{prefix}.shared.w1.weight"] = f16(f"{p}.shared_experts.w1.weight")
         out[f"{prefix}.shared.w2.weight"] = f16(f"{p}.shared_experts.w2.weight")
         gate_down = torch.cat([f16(f"{p}.gate.weight"), f16(f"{p}.routed_expert_down_proj.weight")], dim=0).contiguous()
         if include_npu_moe:
-            out[f"{prefix}.shortcut_read.read_logit"] = f16(f"{p}.shortcut_moe_reader.read_logit")
+            _put_read(out, f"{prefix}.shortcut_read", raw[f"{p}.shortcut_moe_reader.read_logit"])
             out[f"{prefix}.shortcut_norm.weight"] = f16(f"{p}.shortcut_moe_pre_norm.weight")
             out[f"{prefix}.routed.gate_down.weight"] = gate_down
             out[f"{prefix}.routed.router_biases"] = f16(f"{p}.router_biases")
@@ -951,14 +1075,17 @@ def extract_fused_block_tensors(
             out[f"{prefix}.routed.moe.up.weight"] = w1
             out[f"{prefix}.routed.moe.down.weight"] = w2
         else:
-            # Separate route + finish keys for CPU-overlapped Shortcut-MoE
-            out[f"{prefix}_route.shortcut_read.read_logit"] = f16(f"{p}.shortcut_moe_reader.read_logit")
+            _put_read(out, f"{prefix}_route.shortcut_read", raw[f"{p}.shortcut_moe_reader.read_logit"])
             out[f"{prefix}_route.shortcut_norm.weight"] = f16(f"{p}.shortcut_moe_pre_norm.weight")
             out[f"{prefix}_route.gate_down.weight"] = gate_down
             out[f"{prefix}_fin.expert_norm.weight"] = f16(f"{p}.routed_expert_norm.weight")
             out[f"{prefix}_fin.up.weight"] = f16(f"{p}.routed_expert_up_proj.weight")
-            out[f"{prefix}_fin.ffn_write.write_logit"] = f16(f"{p}.ffn_connection.writer.write_logit")
-            out[f"{prefix}_fin.ffn_write.retention_logit"] = f16(f"{p}.ffn_connection.writer.discount.retention_logit")
+            _put_write(
+                out,
+                f"{prefix}_fin.ffn_write",
+                raw[f"{p}.ffn_connection.writer.write_logit"],
+                raw[f"{p}.ffn_connection.writer.discount.retention_logit"],
+            )
 
     return out
 
@@ -972,6 +1099,44 @@ class Mistral5Pipe(CraftExportPipeline):
         return self._spec_fn()
 
 
+def _build_commit_spec(
+    component: str,
+    weight_group: str,
+    name: str,
+    bucket: int,
+    gdp_block_indices: list[int],
+    width: int,
+    jobs: int,
+) -> CraftGraphSpec:
+    """Zero-weight on-device DynamicSlice commit graph for all GDP blocks in one segment."""
+    bd = nn.ModelBindings()
+    blk = GDPCommitLayer(width).as_block()
+    inputs: dict[str, tir.TensorSpec] = {
+        "accept_idx": tir.TensorSpec((1,), "int32"),
+        "h_start": tir.TensorSpec((1,), "int32"),
+    }
+    for bi in gdp_block_indices:
+        inputs[f"h{bi}"] = tir.TensorSpec((1, 3 + width, QKV_WIDTH))
+        inputs[f"s{bi}"] = tir.TensorSpec((1, width, GDP_HEADS, GDP_K_DIM, GDP_V_DIM))
+    gb = tir.GraphBuilder(inputs)
+    outs: dict[str, tir.TensorHandle] = {}
+    acc = gb.input("accept_idx")
+    hst = gb.input("h_start")
+    for bi in gdp_block_indices:
+        ho, so = gb.call(blk, gb.input(f"h{bi}"), gb.input(f"s{bi}"), acc, hst, outputs=2)
+        outs[f"h{bi}"] = ho
+        outs[f"s{bi}"] = so
+    return CraftGraphSpec(
+        component=component,
+        bucket=bucket,
+        name=name,
+        weight_group=weight_group,
+        program=gb.build(outs),
+        registry=bd.finish(),
+        compile_options=_llm_opts(len(gdp_block_indices), jobs, opt_level=2, flash_attention=2),
+    )
+
+
 def _build_segment_specs(
     seg_name: str,
     block_indices: list[int],
@@ -981,24 +1146,27 @@ def _build_segment_specs(
     with_sparse: bool,
     jobs: int,
 ) -> list[CraftGraphSpec]:
-    """Build monolithic FlashAttention graphs (T=1 & T=8) + shared-weight 1M-ctx sparse graphs."""
+    """Build T=1/T=3/T=7 monolithic Flash graphs + zero-weight commit_w{3,7} + 1M-ctx sparse graphs."""
     specs_out: list[CraftGraphSpec] = []
     seg_blocks = [all_specs[i] for i in block_indices]
+    gdp_indices = [s.block_idx for s in seg_blocks if s.mixer_type == "gdp"]
 
-    # 1. Monolithic fast-path graphs (pos <= 2048): T=1 (plain max-speed decode) + T=8 (prefill / DFlash2 verify)
-    for seq in (1, VERIFY_WIDTH):
+    # 1. Monolithic fast-path graphs (pos <= 2048): T=1 (O3), T=3 (O3 odd), T=7 (O2 odd)
+    for seq in (1, *VERIFY_WIDTHS):
+        ol = 3 if seq in (1, 3) else 2
         bd = nn.ModelBindings()
         in_specs: dict[str, tir.TensorSpec] = {
-            "streams": tir.TensorSpec((1, seq, NUM_RESIDUALS, DIM)),
+            "x0": tir.TensorSpec((1, seq, DIM)),
+            "x1": tir.TensorSpec((1, seq, DIM)),
+            "x2": tir.TensorSpec((1, seq, DIM)),
             "valid": tir.TensorSpec((1,), "int32"),
             "current": tir.TensorSpec((1,), "int32"),
         }
-        for s in seg_blocks:
-            if s.mixer_type == "gdp":
-                in_specs[f"h{s.block_idx}"] = tir.TensorSpec((1, QKV_WIDTH, 3))
-                in_specs[f"s{s.block_idx}"] = tir.TensorSpec((1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM))
+        for bi in gdp_indices:
+            in_specs[f"h{bi}"] = tir.TensorSpec((1, 3, QKV_WIDTH))
+            in_specs[f"s{bi}"] = tir.TensorSpec((1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM))
         gb = tir.GraphBuilder(in_specs)
-        streams = gb.input("streams")
+        x0, x1, x2 = gb.input("x0"), gb.input("x1"), gb.input("x2")
         valid = gb.input("valid")
         current = gb.input("current")
         outs: dict[str, tir.TensorHandle] = {}
@@ -1011,7 +1179,9 @@ def _build_segment_specs(
                     logical_prefix=f"gdp_{s.ffn_type}_t{seq}",
                     indices=(s.block_idx,),
                 )
-                streams, ho, so = gb.call(st, streams, gb.input(f"h{s.block_idx}"), gb.input(f"s{s.block_idx}"), outputs=3)
+                x0, x1, x2, ho, so = gb.call(
+                    st, x0, x1, x2, gb.input(f"h{s.block_idx}"), gb.input(f"s{s.block_idx}"), outputs=5
+                )
                 outs[f"h{s.block_idx}"] = ho
                 outs[f"s{s.block_idx}"] = so
             else:
@@ -1023,20 +1193,20 @@ def _build_segment_specs(
                     indices=(s.block_idx,),
                     layer_ports=kv_p,
                 )
-                streams, kv_kidx = gb.call(st, streams, valid, current, outputs=2)
+                x0, x1, x2, kv_kidx = gb.call(st, x0, x1, x2, valid, current, outputs=4)
                 outs[f"kv{s.block_idx}"] = kv_kidx
 
             if s.block_idx in DFLASH_TAPS:
                 tap_st = bd.bind_model(TapReadoutStage(), prefix="tap_ro", logical_prefix=f"tap_ro_t{seq}")
-                outs[f"tap_{s.block_idx}"] = gb.call(tap_st, streams, outputs=1)
+                outs[f"tap_{s.block_idx}"] = gb.call(tap_st, x0, x1, x2, outputs=1)
 
         if append_b36_route:
             rt_st = bd.bind_model(CPUMoERouterStub(), prefix="layers.36_route", logical_prefix=f"cpu_moe_route_t{seq}")
-            sc36, lat36 = gb.call(rt_st, streams, outputs=2)
+            sc36, lat36 = gb.call(rt_st, x0, x1, x2, outputs=2)
             outs["scores_36"] = sc36
             outs["latent_36"] = lat36
 
-        outs["streams"] = streams
+        outs["x0"], outs["x1"], outs["x2"] = x0, x1, x2
         specs_out.append(
             CraftGraphSpec(
                 component=seg_name,
@@ -1045,16 +1215,18 @@ def _build_segment_specs(
                 weight_group=seg_name,
                 program=gb.build(outs),
                 registry=bd.finish(),
-                compile_options=_llm_opts(len(seg_blocks), jobs, flash_attention=2),
+                compile_options=_llm_opts(len(seg_blocks), jobs, opt_level=ol, flash_attention=2),
             )
         )
 
-    # 2. Shared-weight 1M-context sparse-DSA graphs (pos > 2048, T=1), split only at DSA blocks
+    # 2. Per-segment zero-weight on-device GDP commit graphs for T=3 & T=7 (~0.38 ms/seg vs 67.6 ms CPU!)
+    for c_idx, w in enumerate(VERIFY_WIDTHS, start=50):
+        specs_out.append(
+            _build_commit_spec(seg_name, seg_name, f"{seg_name}_commit_w{w}", c_idx, gdp_indices, w, jobs)
+        )
+
+    # 3. Shared-weight 1M-context sparse-DSA graphs (pos > 2048, T=1, O3)
     if with_sparse:
-        # Split seg_blocks into chunks around DSA blocks:
-        #   chunk 0: [GDP... , DSA_pre]
-        #   chunk k: [DSA_post, GDP..., DSA_pre]
-        #   last:    [DSA_post, GDP..., (b36_route?)]
         dsa_positions = [i for i, s in enumerate(seg_blocks) if s.mixer_type == "dsa"]
         sub_idx = 0
         bucket_id = 100
@@ -1066,7 +1238,11 @@ def _build_segment_specs(
             end_dsa = None if is_last else seg_blocks[dpos]
 
             bd = nn.ModelBindings()
-            in_specs = {"streams": tir.TensorSpec((1, 1, NUM_RESIDUALS, DIM))}
+            in_specs = {
+                "x0": tir.TensorSpec((1, 1, DIM)),
+                "x1": tir.TensorSpec((1, 1, DIM)),
+                "x2": tir.TensorSpec((1, 1, DIM)),
+            }
             if prev_dsa is not None:
                 in_specs["routed_out"] = tir.TensorSpec((1, 1, DIM))
                 in_specs["q"] = tir.TensorSpec((1, 1, N_HEADS * HEAD_DIM))
@@ -1074,11 +1250,11 @@ def _build_segment_specs(
                 in_specs["vs"] = tir.TensorSpec((1, 1, DSA_TOPK, HEAD_DIM))
                 in_specs["mask"] = tir.TensorSpec((1, 1, 1, DSA_TOPK))
             for g in mid_gdps:
-                in_specs[f"h{g.block_idx}"] = tir.TensorSpec((1, QKV_WIDTH, 3))
+                in_specs[f"h{g.block_idx}"] = tir.TensorSpec((1, 3, QKV_WIDTH))
                 in_specs[f"s{g.block_idx}"] = tir.TensorSpec((1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM))
 
             gb = tir.GraphBuilder(in_specs)
-            streams = gb.input("streams")
+            x0, x1, x2 = gb.input("x0"), gb.input("x1"), gb.input("x2")
             outs = {}
             if prev_dsa is not None:
                 post_st = bd.bind_model(
@@ -1087,9 +1263,9 @@ def _build_segment_specs(
                     logical_prefix="dsa_sp_post_t1",
                     indices=(prev_dsa.block_idx,),
                 )
-                streams = gb.call(
-                    post_st, streams, gb.input("routed_out"), gb.input("q"),
-                    gb.input("ks"), gb.input("vs"), gb.input("mask"), outputs=1,
+                x0, x1, x2 = gb.call(
+                    post_st, x0, x1, x2, gb.input("routed_out"), gb.input("q"),
+                    gb.input("ks"), gb.input("vs"), gb.input("mask"), outputs=3,
                 )
             for g in mid_gdps:
                 gst = bd.bind_model(
@@ -1098,12 +1274,12 @@ def _build_segment_specs(
                     logical_prefix=f"gdp_{g.ffn_type}_t1",
                     indices=(g.block_idx,),
                 )
-                streams, ho, so = gb.call(gst, streams, gb.input(f"h{g.block_idx}"), gb.input(f"s{g.block_idx}"), outputs=3)
+                x0, x1, x2, ho, so = gb.call(gst, x0, x1, x2, gb.input(f"h{g.block_idx}"), gb.input(f"s{g.block_idx}"), outputs=5)
                 outs[f"h{g.block_idx}"] = ho
                 outs[f"s{g.block_idx}"] = so
                 if g.block_idx in DFLASH_TAPS:
                     tap_st = bd.bind_model(TapReadoutStage(), prefix="tap_ro", logical_prefix="tap_ro_t1")
-                    outs[f"tap_{g.block_idx}"] = gb.call(tap_st, streams, outputs=1)
+                    outs[f"tap_{g.block_idx}"] = gb.call(tap_st, x0, x1, x2, outputs=1)
 
             if end_dsa is not None:
                 pre_st = bd.bind_model(
@@ -1112,7 +1288,7 @@ def _build_segment_specs(
                     logical_prefix="dsa_sp_pre_t1",
                     indices=(end_dsa.block_idx,),
                 )
-                r_out, q_out, kvk, qi, wi = gb.call(pre_st, streams, outputs=5)
+                r_out, q_out, kvk, qi, wi = gb.call(pre_st, x0, x1, x2, outputs=5)
                 outs["routed_out"] = r_out
                 outs["q"] = q_out
                 outs["kv_kidx"] = kvk
@@ -1120,11 +1296,11 @@ def _build_segment_specs(
                 outs["w_idx"] = wi
             elif append_b36_route:
                 rt_st = bd.bind_model(CPUMoERouterStub(), prefix="layers.36_route", logical_prefix="cpu_moe_route_t1")
-                sc36, lat36 = gb.call(rt_st, streams, outputs=2)
+                sc36, lat36 = gb.call(rt_st, x0, x1, x2, outputs=2)
                 outs["scores_36"] = sc36
                 outs["latent_36"] = lat36
 
-            outs["streams"] = streams
+            outs["x0"], outs["x1"], outs["x2"] = x0, x1, x2
             specs_out.append(
                 CraftGraphSpec(
                     component=seg_name,
@@ -1133,7 +1309,7 @@ def _build_segment_specs(
                     weight_group=seg_name,
                     program=gb.build(outs),
                     registry=bd.finish(),
-                    compile_options=_llm_opts(20, jobs, flash_attention=2),
+                    compile_options=_llm_opts(20, jobs, opt_level=3, flash_attention=2),
                 )
             )
             sub_idx += 1
@@ -1145,127 +1321,161 @@ def _build_segment_specs(
 
 
 def _build_tail_specs(head_bits: int, *, with_sparse: bool, jobs: int) -> list[CraftGraphSpec]:
-    """Build seg_tail graphs (b36_body, b36_fin_b37_route, b37_body, tail_head, draft_head + sparse b36)."""
+    """Build seg_tail graphs: b36/b37/tail_head for T={1,3,7}, tail_commit_w{3,7}, draft_head_128k_t6, draft_head_t1."""
     specs: list[CraftGraphSpec] = []
     bucket = 1
 
-    for seq in (1, VERIFY_WIDTH):
-        # 1. b36_body (on-NPU FlashAttention DSA + shared, runs || CPU b36 MXFP4 MoE)
+    for seq in (1, *VERIFY_WIDTHS):
+        ol = 3 if seq in (1, 3) else 2
+        # 1. b36_body
         bd = nn.ModelBindings()
         kv_p = kv_cache_ports((1, 1, DSA_TOPK, HEAD_DIM), cache_hmfp=True)
         m36 = bd.bind_model(B36FlashBodyModel(seq), prefix="layers.36", layer_ports=kv_p)
         gb = tir.GraphBuilder({
-            "streams": tir.TensorSpec((1, seq, NUM_RESIDUALS, DIM)),
+            "x0": tir.TensorSpec((1, seq, DIM)),
+            "x1": tir.TensorSpec((1, seq, DIM)),
+            "x2": tir.TensorSpec((1, seq, DIM)),
             "valid": tir.TensorSpec((1,), "int32"),
             "current": tir.TensorSpec((1,), "int32"),
         })
-        st_m, sh_m, kv_m = gb.call(m36, *gb.inputs, outputs=3)
+        x0o, x1o, x2o, sh_m, kv_m = gb.call(m36, *gb.inputs, outputs=5)
         specs.append(CraftGraphSpec(
             "seg_tail", bucket, f"b36_body_t{seq}", "seg_tail",
-            gb.build({"streams": st_m, "shared": sh_m, "kv36": kv_m}),
-            bd.finish(), _llm_opts(2, jobs, flash_attention=2),
+            gb.build({"x0": x0o, "x1": x1o, "x2": x2o, "shared": sh_m, "kv36": kv_m}),
+            bd.finish(), _llm_opts(2, jobs, opt_level=ol, flash_attention=2),
         ))
         bucket += 1
 
-        # 2. b36_fin_b37_route (finishes b36 with CPU routed_36 + computes b37 router stub)
+        # 2. b36_fin_b37_route
         bd = nn.ModelBindings()
-        fin36 = bd.bind_model(CPUMoEFinishStage(seq), prefix="layers.36_fin")
+        fin36 = bd.bind_model(CPUMoEFinishStage(), prefix="layers.36_fin")
         rt37 = bd.bind_model(CPUMoERouterStub(), prefix="layers.37_route")
         gb = tir.GraphBuilder({
-            "streams": tir.TensorSpec((1, seq, NUM_RESIDUALS, DIM)),
+            "x0": tir.TensorSpec((1, seq, DIM)),
+            "x1": tir.TensorSpec((1, seq, DIM)),
+            "x2": tir.TensorSpec((1, seq, DIM)),
             "shared": tir.TensorSpec((1, seq, DIM)),
             "routed_latent": tir.TensorSpec((1, seq, MOE_LATENT)),
         })
-        s36 = gb.call(fin36, gb.input("streams"), gb.input("shared"), gb.input("routed_latent"), outputs=1)
-        sc37, lat37 = gb.call(rt37, s36, outputs=2)
+        x0m, x1m, x2m = gb.call(
+            fin36, gb.input("x0"), gb.input("x1"), gb.input("x2"), gb.input("shared"), gb.input("routed_latent"), outputs=3
+        )
+        sc37, lat37 = gb.call(rt37, x0m, x1m, x2m, outputs=2)
         specs.append(CraftGraphSpec(
             "seg_tail", bucket, f"b36_fin_b37_route_t{seq}", "seg_tail",
-            gb.build({"streams": s36, "scores_37": sc37, "latent_37": lat37}),
-            bd.finish(), _llm_opts(20, jobs, flash_attention=2),
+            gb.build({"x0": x0m, "x1": x1m, "x2": x2m, "scores_37": sc37, "latent_37": lat37}),
+            bd.finish(), _llm_opts(20, jobs, opt_level=ol, flash_attention=2),
         ))
         bucket += 1
 
-        # 3. b37_body (b37 GDP + shared, runs || CPU b37 MXFP4 MoE)
+        # 3. b37_body
         bd = nn.ModelBindings()
         m37 = bd.bind_model(B37BodyModel(seq), prefix="layers.37")
         gb = tir.GraphBuilder({
-            "streams": tir.TensorSpec((1, seq, NUM_RESIDUALS, DIM)),
-            "h37": tir.TensorSpec((1, QKV_WIDTH, 3)),
+            "x0": tir.TensorSpec((1, seq, DIM)),
+            "x1": tir.TensorSpec((1, seq, DIM)),
+            "x2": tir.TensorSpec((1, seq, DIM)),
+            "h37": tir.TensorSpec((1, 3, QKV_WIDTH)),
             "s37": tir.TensorSpec((1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM)),
         })
-        st37, sh37, h37o, s37o = gb.call(m37, *gb.inputs, outputs=4)
+        x0o, x1o, x2o, sh37, h37o, s37o = gb.call(m37, *gb.inputs, outputs=6)
         specs.append(CraftGraphSpec(
             "seg_tail", bucket, f"b37_body_t{seq}", "seg_tail",
-            gb.build({"streams": st37, "shared": sh37, "h37": h37o, "s37": s37o}),
-            bd.finish(), _llm_opts(20, jobs, flash_attention=2),
+            gb.build({"x0": x0o, "x1": x1o, "x2": x2o, "shared": sh37, "h37": h37o, "s37": s37o}),
+            bd.finish(), _llm_opts(20, jobs, opt_level=ol, flash_attention=2),
         ))
         bucket += 1
 
-        # 4. tail_head (b37 finish -> b38 GDP+Dense -> b39 GDP+Dense -> lm_head + argmax + tap_39!)
+        # 4. tail_head (b37_fin -> b38 -> b39 -> HeadSplit2!)
         bd = nn.ModelBindings()
-        fin37 = bd.bind_model(CPUMoEFinishStage(seq), prefix="layers.37_fin")
+        fin37 = bd.bind_model(CPUMoEFinishStage(), prefix="layers.37_fin")
         b38 = bd.bind_model(FusedGDPBlock(seq, "dense"), prefix="layers", logical_prefix=f"gdp_dense_t{seq}", indices=(38,))
         b39 = bd.bind_model(FusedGDPBlock(seq, "dense"), prefix="layers", logical_prefix=f"gdp_dense_t{seq}", indices=(39,))
-        hd = bd.bind_model(ReadoutHeadModel(seq, bits=head_bits), prefix="h")
+        hd = bd.bind_model(ReadoutHeadSplit2(bits=head_bits), prefix="h")
         gb = tir.GraphBuilder({
-            "streams": tir.TensorSpec((1, seq, NUM_RESIDUALS, DIM)),
+            "x0": tir.TensorSpec((1, seq, DIM)),
+            "x1": tir.TensorSpec((1, seq, DIM)),
+            "x2": tir.TensorSpec((1, seq, DIM)),
             "shared": tir.TensorSpec((1, seq, DIM)),
             "routed_latent": tir.TensorSpec((1, seq, MOE_LATENT)),
-            "h38": tir.TensorSpec((1, QKV_WIDTH, 3)),
+            "h38": tir.TensorSpec((1, 3, QKV_WIDTH)),
             "s38": tir.TensorSpec((1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM)),
-            "h39": tir.TensorSpec((1, QKV_WIDTH, 3)),
+            "h39": tir.TensorSpec((1, 3, QKV_WIDTH)),
             "s39": tir.TensorSpec((1, GDP_HEADS, GDP_K_DIM, GDP_V_DIM)),
         })
-        s = gb.call(fin37, gb.input("streams"), gb.input("shared"), gb.input("routed_latent"), outputs=1)
-        s, h38o, s38o = gb.call(b38, s, gb.input("h38"), gb.input("s38"), outputs=3)
-        s, h39o, s39o = gb.call(b39, s, gb.input("h39"), gb.input("s39"), outputs=3)
-        toks, hid, tap39 = gb.call(hd, s, outputs=3)
+        x0, x1, x2 = gb.call(
+            fin37, gb.input("x0"), gb.input("x1"), gb.input("x2"), gb.input("shared"), gb.input("routed_latent"), outputs=3
+        )
+        x0, x1, x2, h38o, s38o = gb.call(b38, x0, x1, x2, gb.input("h38"), gb.input("s38"), outputs=5)
+        x0, x1, x2, h39o, s39o = gb.call(b39, x0, x1, x2, gb.input("h39"), gb.input("s39"), outputs=5)
+        toks, hid, tap39 = gb.call(hd, x0, x1, x2, outputs=3)
         specs.append(CraftGraphSpec(
             "seg_tail", bucket, f"tail_head_t{seq}", "seg_tail",
             gb.build({"tokens": toks, "hidden": hid, "tap_39": tap39, "h38": h38o, "s38": s38o, "h39": h39o, "s39": s39o}),
-            bd.finish(), _llm_opts(20, jobs, flash_attention=2),
+            bd.finish(), _llm_opts(20, jobs, opt_level=ol, flash_attention=2),
         ))
         bucket += 1
 
-    # 5. Draft head buckets sharing lm_head weights inside seg_tail/weights.bin
-    for seq in (1, VERIFY_WIDTH - 1):
-        bd = nn.ModelBindings()
-        dh = bd.bind_model(DraftHeadModel(seq, bits=head_bits), prefix="h")
-        gb = tir.GraphBuilder({"hidden": tir.TensorSpec((1, seq, DIM))})
-        res = gb.call(dh, *gb.inputs, outputs=1)
-        specs.append(CraftGraphSpec(
-            "seg_tail", bucket, f"draft_head_t{seq}", "seg_tail",
-            gb.build({"tokens": res}), bd.finish(), _llm_opts(20, jobs, flash_attention=2),
-        ))
+    # 5. Zero-weight on-device GDP commit for tail GDP blocks (37, 38, 39)
+    for w in VERIFY_WIDTHS:
+        specs.append(_build_commit_spec("seg_tail", "seg_tail", f"tail_commit_w{w}", bucket, [37, 38, 39], w, jobs))
         bucket += 1
 
-    # 6. Optional 1M-ctx sparse DSA pre/post for block 36 (shares exact b36 weights!)
+    # 6. Zero-extra-DDR 128K draft head (raw FP16 logits for 7-core NEON TopK(32) + Viterbi DP)
+    bd = nn.ModelBindings()
+    dh128 = bd.bind_model(DraftHead128kModel(bits=head_bits), prefix="h")
+    gb = tir.GraphBuilder({"hidden": tir.TensorSpec((1, DRAFT_LEN, DIM))})
+    res = gb.call(dh128, *gb.inputs, outputs=1)
+    specs.append(CraftGraphSpec(
+        "seg_tail", bucket, f"draft_head_128k_t{DRAFT_LEN}", "seg_tail",
+        gb.build({"logits": res}), bd.finish(), _llm_opts(20, jobs, opt_level=2, flash_attention=2),
+    ))
+    bucket += 1
+
+    # 7. Full-vocab T=1 draft head (shares h0+h1, 0 extra DDR, for optional --mtp)
+    bd = nn.ModelBindings()
+    dh1 = bd.bind_model(DraftHeadFullModel(bits=head_bits), prefix="h")
+    gb = tir.GraphBuilder({"hidden": tir.TensorSpec((1, 1, DIM))})
+    res = gb.call(dh1, *gb.inputs, outputs=1)
+    specs.append(CraftGraphSpec(
+        "seg_tail", bucket, "draft_head_t1", "seg_tail",
+        gb.build({"tokens": res}), bd.finish(), _llm_opts(20, jobs, opt_level=3, flash_attention=2),
+    ))
+    bucket += 1
+
+    # 8. Optional 1M-ctx sparse DSA pre/post for block 36
     if with_sparse:
         bd = nn.ModelBindings()
         pre = bd.bind_model(B36SparsePreModel(), prefix="layers.36")
-        gb = tir.GraphBuilder({"streams": tir.TensorSpec((1, 1, NUM_RESIDUALS, DIM))})
+        gb = tir.GraphBuilder({
+            "x0": tir.TensorSpec((1, 1, DIM)),
+            "x1": tir.TensorSpec((1, 1, DIM)),
+            "x2": tir.TensorSpec((1, 1, DIM)),
+        })
         q, kvk, qi, wi = gb.call(pre, *gb.inputs, outputs=4)
         specs.append(CraftGraphSpec(
             "seg_tail", bucket, "b36_sp_pre_t1", "seg_tail",
             gb.build({"q": q, "kv_kidx": kvk, "q_idx": qi, "w_idx": wi}),
-            bd.finish(), _llm_opts(20, jobs, flash_attention=2),
+            bd.finish(), _llm_opts(20, jobs, opt_level=3, flash_attention=2),
         ))
         bucket += 1
 
         bd = nn.ModelBindings()
         post = bd.bind_model(B36SparsePostModel(), prefix="layers.36")
         gb = tir.GraphBuilder({
-            "streams": tir.TensorSpec((1, 1, NUM_RESIDUALS, DIM)),
+            "x0": tir.TensorSpec((1, 1, DIM)),
+            "x1": tir.TensorSpec((1, 1, DIM)),
+            "x2": tir.TensorSpec((1, 1, DIM)),
             "q": tir.TensorSpec((1, 1, N_HEADS * HEAD_DIM)),
             "ks": tir.TensorSpec((1, 1, DSA_TOPK, HEAD_DIM)),
             "vs": tir.TensorSpec((1, 1, DSA_TOPK, HEAD_DIM)),
             "mask": tir.TensorSpec((1, 1, 1, DSA_TOPK)),
         })
-        st_m, sh_m = gb.call(post, *gb.inputs, outputs=2)
+        x0m, x1m, x2m, sh_m = gb.call(post, *gb.inputs, outputs=4)
         specs.append(CraftGraphSpec(
             "seg_tail", bucket, "b36_sp_post_t1", "seg_tail",
-            gb.build({"streams": st_m, "shared": sh_m}),
-            bd.finish(), _llm_opts(20, jobs, flash_attention=2),
+            gb.build({"x0": x0m, "x1": x1m, "x2": x2m, "shared": sh_m}),
+            bd.finish(), _llm_opts(20, jobs, opt_level=3, flash_attention=2),
         ))
 
     return specs
@@ -1273,14 +1483,14 @@ def _build_tail_specs(head_bits: int, *, with_sparse: bool, jobs: int) -> list[C
 
 def _build_dflash2_fc_specs(jobs: int) -> list[CraftGraphSpec]:
     specs = []
-    for seq in (1, VERIFY_WIDTH):
+    for seq in (1, *VERIFY_WIDTHS):
         bd = nn.ModelBindings()
         m = bd.bind_model(DFlash2FCModel(seq), prefix="df")
         gb = tir.GraphBuilder({"taps": tir.TensorSpec((1, seq, 5 * DIM))})
         res = gb.call(m, *gb.inputs, outputs=1)
         specs.append(CraftGraphSpec(
             "dflash2_fc", seq, f"dflash2_fc_t{seq}", "dflash2_fc",
-            gb.build({"features": res}), bd.finish(), _llm_opts(2, jobs),
+            gb.build({"features": res}), bd.finish(), _llm_opts(2, jobs, opt_level=2),
         ))
     return specs
 
@@ -1295,10 +1505,10 @@ def _build_dflash2_body_specs(jobs: int) -> list[CraftGraphSpec]:
         "sin": tir.TensorSpec((1, 1, DFLASH_TOTAL, DFLASH_HEAD_DIM)),
         "mask": tir.TensorSpec((1, 1, DFLASH_BLOCK, DFLASH_TOTAL)),
     })
-    res = gb.call(m, *gb.inputs, outputs=1)
+    h, g = gb.call(m, *gb.inputs, outputs=2)
     return [CraftGraphSpec(
         "dflash2_body", DFLASH_BLOCK, "dflash2_body", "dflash2_body",
-        gb.build({"hidden": res}), bd.finish(), _llm_opts(DFLASH_LAYERS, jobs),
+        gb.build({"hidden": h, "gate": g}), bd.finish(), _llm_opts(DFLASH_LAYERS, jobs, opt_level=2),
     )]
 
 
@@ -1310,7 +1520,7 @@ def _export_component(
         print(f"[skip] {name} already exported", flush=True)
         return
     t0 = time.time()
-    with TemporaryDirectory(prefix=f"m5v2_{name}_") as tmp:
+    with TemporaryDirectory(prefix=f"m5v3_{name}_") as tmp:
         ckpt = Path(tmp) / "ckpt"
         ckpt.mkdir()
         save_file(tensors, ckpt / "model.safetensors")
@@ -1328,7 +1538,7 @@ def _export_sharded_component(name: str, shard_iter, spec_fn, output_dir: Path, 
         print(f"[skip] {name} already exported", flush=True)
         return
     t0 = time.time()
-    with TemporaryDirectory(prefix=f"m5v2_{name}_") as tmp:
+    with TemporaryDirectory(prefix=f"m5v3_{name}_") as tmp:
         ckpt = Path(tmp) / "ckpt"
         ckpt.mkdir()
         weight_map: dict[str, str] = {}
@@ -1363,7 +1573,10 @@ def export_dflash2(dflash_dir: Path, output_dir: Path, cache_dir: Path, jobs: in
         cache_dir,
     )
 
-    body_tensors: dict[str, torch.Tensor] = {"df.norm.weight": raw["norm.weight"].to(torch.float16).contiguous()}
+    body_tensors: dict[str, torch.Tensor] = {
+        "df.norm.weight": raw["norm.weight"].to(torch.float16).contiguous(),
+        "df.hidden_projection.weight": raw["candidate_selector.hidden_projection.weight"].to(torch.float16).contiguous(),
+    }
     for i in range(DFLASH_LAYERS):
         src, dst = f"layers.{i}", f"df.layers.{i}"
         for k in (
@@ -1377,6 +1590,15 @@ def export_dflash2(dflash_dir: Path, output_dir: Path, cache_dir: Path, jobs: in
         for k in ("gate_proj.weight", "up_proj.weight", "down_proj.weight"):
             body_tensors[f"{dst}.{k}"] = raw[f"{src}.mlp.{k}"].to(torch.float16).contiguous()
     _export_component("dflash2_body", body_tensors, lambda: _build_dflash2_body_specs(jobs), output_dir, cache_dir)
+
+    # Save 128K FP16 CandidateSelector codebooks (128 MiB Host RAM) for parallel NEON Viterbi DP
+    sel_out = output_dir / "dflash2_selector_128k.safetensors"
+    if not sel_out.is_file():
+        save_file({
+            "predecessor_codebook": raw["candidate_selector.predecessor_codebook"][:HALF_VOCAB].to(torch.float16).contiguous(),
+            "successor_codebook": raw["candidate_selector.successor_codebook"][:HALF_VOCAB].to(torch.float16).contiguous(),
+        }, sel_out)
+        print(f"[done] dflash2_selector_128k.safetensors ({sel_out.stat().st_size / 1e6:.1f} MB)", flush=True)
     shutil.copy2(dflash_dir / "config.json", output_dir / "dflash2_config.json")
 
 
@@ -1434,7 +1656,7 @@ def export_mtp(reader: ShardReader, output_dir: Path, cache_dir: Path, jobs: int
         return [CraftGraphSpec(
             "mtp_pre", 1, "mtp_pre", "mtp_pre",
             gb.build({"res": res[0], "routed_out": res[1], "q": res[2], "kv_kidx": res[3], "q_idx": res[4], "w_idx": res[5]}),
-            bd.finish(), _llm_opts(2, jobs),
+            bd.finish(), _llm_opts(2, jobs, opt_level=2),
         )]
 
     def post_specs():
@@ -1452,7 +1674,7 @@ def export_mtp(reader: ShardReader, output_dir: Path, cache_dir: Path, jobs: int
         return [CraftGraphSpec(
             "mtp_post", 1, "mtp_post", "mtp_post",
             gb.build({"hidden": res[0], "res": res[1]}),
-            bd.finish(), _llm_opts(2, jobs),
+            bd.finish(), _llm_opts(2, jobs, opt_level=2),
         )]
 
     _export_component("mtp_pre", pre, pre_specs, output_dir, cache_dir)
@@ -1474,19 +1696,18 @@ def export_model(
 ):
     validate_checkpoint(source)
     output.mkdir(parents=True, exist_ok=True)
-    cache = cache_dir or (output.parent / ".mistral5_v2_craft_cache")
+    cache = cache_dir or (output.parent / ".mistral5_v3_craft_cache")
     cache.mkdir(parents=True, exist_ok=True)
     reader = ShardReader(source)
     all_specs = build_block_specs()
 
-    # 1. Host BF16 token embeddings + readout_logit + native packed MXFP4 CPU experts (b36, b37)
     if not (output / "tok_embeddings.safetensors").is_file():
         print("[prep] saving host tok_embeddings.safetensors ...", flush=True)
         emb = reader.read_many(["tok_embeddings.weight"])["tok_embeddings.weight"].contiguous()
         save_file({"tok_embeddings.weight": emb}, output / "tok_embeddings.safetensors")
 
-    readout_logit = reader.read_many(["wide_residual_readout.read_logit"])["wide_residual_readout.read_logit"].to(torch.float16).contiguous()
-    save_file({"readout_logit": readout_logit}, output / "readout_logit.safetensors")
+    readout_logit = reader.read_many(["wide_residual_readout.read_logit"])["wide_residual_readout.read_logit"]
+    save_file({"readout_logit": readout_logit.to(torch.float16).contiguous()}, output / "readout_logit.safetensors")
 
     if not (output / "mxfp4_cpu_experts.safetensors").is_file():
         print("[prep] packing native OCP MXFP4 CPU experts (blocks 36 & 37) ...", flush=True)
@@ -1503,7 +1724,6 @@ def export_model(
     shutil.copy2(source / "params.json", output / "params.json")
     shutil.copy2(source / "tekken.json", output / "tekken.json")
 
-    # 2. Export seg_0 .. seg_3 (26 resident NPU MoE layers + 7 FlashAttention DSA + 29 GDP)
     for seg_name, b_indices, append_b36 in SEGMENTS:
         if only_segments is not None and seg_name not in only_segments:
             continue
@@ -1517,7 +1737,7 @@ def export_model(
             for bi in bi_list:
                 t = extract_fused_block_tensors(reader, all_specs[bi], f"layers.{bi}", include_npu_moe=True)
                 if bi in DFLASH_TAPS and not tap_saved:
-                    t["tap_ro.readout.read_logit"] = readout_logit
+                    _put_read(t, "tap_ro.readout", readout_logit)
                     tap_saved = True
                 yield f"block_{bi:02d}.safetensors", t
             if ab:
@@ -1529,13 +1749,14 @@ def export_model(
                     f"{p36}.routed_expert_down_proj.weight",
                 ])
                 f16 = lambda k: r36[k].to(torch.float16).contiguous()
-                yield "b36_route.safetensors", {
-                    "layers.36_route.shortcut_read.read_logit": f16(f"{p36}.shortcut_moe_reader.read_logit"),
+                b36_t: dict[str, torch.Tensor] = {
                     "layers.36_route.shortcut_norm.weight": f16(f"{p36}.shortcut_moe_pre_norm.weight"),
                     "layers.36_route.gate_down.weight": torch.cat([
                         f16(f"{p36}.gate.weight"), f16(f"{p36}.routed_expert_down_proj.weight"),
                     ], dim=0).contiguous(),
                 }
+                _put_read(b36_t, "layers.36_route.shortcut_read", r36[f"{p36}.shortcut_moe_reader.read_logit"])
+                yield "b36_route.safetensors", b36_t
 
         _export_sharded_component(
             seg_name,
@@ -1548,20 +1769,20 @@ def export_model(
             pack_jobs=pack_jobs,
         )
 
-    # 3. Export seg_tail (b36 body/fin, b37 route/body/fin, b38/b39 GDP+Dense, lm_head, draft_head)
     if only_segments is None or "seg_tail" in only_segments:
         if not (output / "seg_tail" / "weights.bin.json").is_file():
-            print("[extract] seg_tail (blocks 36..39 + head) ...", flush=True)
+            print("[extract] seg_tail (blocks 36..39 + HeadSplit2 + 128K draft head) ...", flush=True)
             tail_tensors: dict[str, torch.Tensor] = {}
             tail_tensors.update(extract_fused_block_tensors(reader, all_specs[36], "layers.36", include_npu_moe=False))
             tail_tensors.update(extract_fused_block_tensors(reader, all_specs[37], "layers.37", include_npu_moe=False))
             tail_tensors.update(extract_fused_block_tensors(reader, all_specs[38], "layers.38", include_npu_moe=True))
             tail_tensors.update(extract_fused_block_tensors(reader, all_specs[39], "layers.39", include_npu_moe=True))
             hraw = reader.read_many(["wide_residual_readout.read_logit", "norm.weight", "output.weight"])
-            tail_tensors["h.readout.read_logit"] = hraw["wide_residual_readout.read_logit"].to(torch.float16).contiguous()
+            _put_read(tail_tensors, "h.readout", hraw["wide_residual_readout.read_logit"])
             tail_tensors["h.norm.weight"] = hraw["norm.weight"].to(torch.float16).contiguous()
-            tail_tensors["h.lm_head.weight"] = hraw["output.weight"].to(torch.float16).contiguous()
-            # Drop unused b36_route keys from seg_tail (b36_route lives in seg_3)
+            out_w = hraw["output.weight"].to(torch.float16)
+            tail_tensors["h.h0.weight"] = out_w[:HALF_VOCAB].contiguous()
+            tail_tensors["h.h1.weight"] = out_w[HALF_VOCAB:].contiguous()
             for k in list(tail_tensors.keys()):
                 if k.startswith("layers.36_route."):
                     del tail_tensors[k]
@@ -1580,7 +1801,6 @@ def export_model(
     if with_mtp and (only_segments is None or "mtp" in only_segments):
         export_mtp(reader, output, cache, jobs)
 
-    # 4. Write manifest (artifacts.json + config.json) compatible with tiinyos verifyExport
     components = {}
     weight_packages = {}
     for sub in sorted(output.iterdir()):
@@ -1591,9 +1811,10 @@ def export_model(
         components[sub.name] = [{"active_hmm": f"{sub.name}/{h.name}"} for h in hmms]
     manifest = {
         "model_type": "mistral5_nano",
-        "format_version": 2,
+        "format_version": 3,
         "context_length": 1048576,
         "verify_width": VERIFY_WIDTH,
+        "verify_widths": list(VERIFY_WIDTHS),
         "head_bits": head_bits,
         "cpu_moe_blocks": list(CPU_MOE_BLOCKS),
         "has_sparse_long_ctx": with_sparse,
@@ -1605,9 +1826,10 @@ def export_model(
     (output / "artifacts.json").write_text(json.dumps(manifest, indent=2))
     (output / "config.json").write_text(json.dumps({
         "model_type": "mistral5_nano",
-        "format_version": 2,
+        "format_version": 3,
         "max_context": 1048576,
         "verify_width": VERIFY_WIDTH,
+        "verify_widths": list(VERIFY_WIDTHS),
         "head_bits": head_bits,
         "has_dflash2": dflash2 is not None,
         "has_mtp": with_mtp,
@@ -1630,7 +1852,7 @@ def main():
     ap.add_argument("--cache-dir", type=Path, default=None)
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--pack-jobs", type=int, default=1, help="Parallel workers during weight packing (1 keeps RAM minimal)")
-    ap.add_argument("--segments", type=str, default=None, help="Comma-separated segments (e.g. seg_3,seg_tail)")
+    ap.add_argument("--segments", type=str, default=None, help="Comma-separated segments (e.g. seg_4,seg_tail)")
     args = ap.parse_args()
     only = {s.strip() for s in args.segments.split(",") if s.strip()} if args.segments else None
     export_model(
