@@ -40,8 +40,12 @@ func main() {
 			usageError("use tiinyos pin VERSION")
 		}
 	case "support", "status", "doctor", "rollback", "unpin":
-		if len(args) != 1 && !(osCommand == "doctor" && len(args) == 2 && args[1] == "--fix") {
-			usageError(args[0] + " takes no arguments")
+		option := map[string]string{"doctor": "--fix", "status": "--watch"}[osCommand]
+		if len(args) != 1 && (option == "" || len(args) != 2 || args[1] != option) {
+			if option != "" {
+				usageError(osCommand + " takes only " + option)
+			}
+			usageError(osCommand + " takes no arguments")
 		}
 	case "models":
 		if len(args) > 1 && args[1] == "export" {
@@ -169,6 +173,9 @@ func main() {
 		}
 		return
 	case "support", "status", "doctor":
+		if osCommand == "status" && len(args) == 2 {
+			os.Exit(watchStatus(root))
+		}
 		if len(args) == 2 {
 			if err := repair(root); err != nil {
 				fatal(err)

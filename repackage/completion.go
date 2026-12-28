@@ -12,7 +12,7 @@ func complete(shell string) {
 	if !slices.Contains(shells, shell) {
 		usageError("completion requires bash, zsh or fish")
 	}
-	choices := map[string][]string{"completion": shells, "update": {"--check"}, "doctor": {"--fix"}, "agents rollback": deviceNames}
+	choices := map[string][]string{"completion": shells, "update": {"--check"}, "doctor": {"--fix"}, "status": {"--watch"}, "agents rollback": deviceNames}
 	for _, cmd := range commands {
 		words := strings.Fields(cmd.Name)
 		for i, w := range words {

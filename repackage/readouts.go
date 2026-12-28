@@ -11,22 +11,42 @@ import (
 
 const releasePage = "https://github.com/maci0/tiinyos-linux/releases/latest"
 
-// showStatus leads with the connection. The bar joins the two stems only when connected,
-// so the state survives without color.
-func (p *page) showStatus(svc serviceStatus, desktop, usb, route string, running, runtimeOK bool) {
-	headline, hint := "Connected over "+route, ""
+const (
+	markWidth    = 5
+	statusColumn = 13 // The mark takes the label column of the facts below it.
+)
+
+func (r reading) headline() (headline, hint string) {
 	switch {
-	case route != "":
-	case running && usb == "needs IPv4 setup":
-		headline, hint = "The USB link needs setup", "Open the desktop and follow its USB prompt."
-	case running:
-		headline, hint = "No box found", "Power it on, then connect it over USB or Wi-Fi. `tiinyos doctor` checks both."
-	case desktop == "":
-		headline, hint = "TiinyOS is not installed yet", "Run `tiinyos` to download and open it."
-	default:
-		headline, hint = "TiinyOS is not running", "Run `tiinyos` to open it and look for the box."
+	case r.route != "":
+		return "Connected over " + r.route, ""
+	case r.running && r.usb == "needs IPv4 setup":
+		return "The USB link needs setup", "Open the desktop and follow its USB prompt."
+	case r.running:
+		return "No box found", "Power it on, then connect it over USB or Wi-Fi. `tiinyos doctor` checks both."
+	case r.desktop == "":
+		return "TiinyOS is not installed yet", "Run `tiinyos` to download and open it."
 	}
-	const column = 13 // The mark takes the label column of the facts below.
+	return "TiinyOS is not running", "Run `tiinyos` to open it and look for the box."
+}
+
+// mark is the two i's. While connected, lit columns of the bar are on, from this
+// computer's side to the box's. The bar closes the gap, so the state survives without color.
+func (p *page) mark(connected bool, lit int) (top, stems string) {
+	if !connected {
+		return p.Quiet("▀▀ ▀▀"), p.Quiet("██ ██")
+	}
+	top = p.Light(strings.Repeat("▀", lit)) + p.Quiet(string([]rune("▀▀ ▀▀")[lit:]))
+	if lit < markWidth {
+		return top, "██ " + p.Quiet("██")
+	}
+	return top, "██ ██"
+}
+
+// showStatus leads with the connection.
+func (p *page) showStatus(r reading, lit int) {
+	const column = statusColumn
+	headline, hint := r.headline()
 	marked := p.Unicode && p.Width >= 50
 	room := p.width()
 	if marked {
@@ -34,11 +54,7 @@ func (p *page) showStatus(svc serviceStatus, desktop, usb, route string, running
 	}
 	lines := append([]string{p.Bold(headline)}, p.Wrap(hint, room)...)
 	if marked {
-		top := p.Quiet("▀▀ ▀▀")
-		stems := p.Quiet("██ ██")
-		if route != "" {
-			top, stems = p.Light("▀▀▀▀▀"), "██ ██"
-		}
+		top, stems := p.mark(r.route != "", lit)
 		for len(lines) < 3 {
 			lines = append(lines, "")
 		}
@@ -47,9 +63,9 @@ func (p *page) showStatus(svc serviceStatus, desktop, usb, route string, running
 			if i == 0 {
 				mark = top
 			} else if i > 2 {
-				mark = "     "
+				mark = strings.Repeat(" ", markWidth)
 			}
-			lines[i] = strings.TrimRight(mark+strings.Repeat(" ", column-5)+line, " ")
+			lines[i] = strings.TrimRight(mark+strings.Repeat(" ", column-markWidth)+line, " ")
 		}
 	}
 	for _, line := range lines {
@@ -60,28 +76,28 @@ func (p *page) showStatus(svc serviceStatus, desktop, usb, route string, running
 	fact := func(name, value string) {
 		p.row(cell{name, p.Quiet}, column, plain(value))
 	}
+	desktop := r.desktop
 	if desktop == "" {
 		desktop = "not installed"
 	}
 	fact("Desktop", desktop)
 	fact("Launcher", version)
-	if runtimeOK {
+	if r.runtimeOK {
 		fact("Electron", runtimecheck.Version)
 	} else {
 		fact("Electron", runtimecheck.Version+", not ready")
 	}
 	state := map[bool]string{true: "running", false: "stopped"}
-	service := state[running]
-	if running && svc.Version.Version != "" {
-		service = svc.Version.Version + ", running"
+	service := state[r.running]
+	if r.running && r.svc.Version.Version != "" {
+		service = r.svc.Version.Version + ", running"
 	}
 	fact("PC service", service)
-	fact("USB", usb)
-	if running {
-		fact("DNS", state[svc.DNS.Running])
-		fact("SSH proxy", state[svc.SSH.Running])
+	fact("USB", r.usb)
+	if r.running {
+		fact("DNS", state[r.svc.DNS.Running])
+		fact("SSH proxy", state[r.svc.SSH.Running])
 	}
-	p.print()
 }
 
 // showDoctor keeps passing checks quiet and puts each hint under the check it repairs.

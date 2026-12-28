@@ -2,7 +2,7 @@ Launch TiinyOS on Linux or manage local agents.
 
 Usage: tiinyos [OPTIONS] [COMMAND]
 
-  status                                      Show installed versions, device connectivity and local services.
+  status [--watch]                            Show installed versions, device connectivity and local services. --watch follows them on a terminal.
   support                                     Print a shareable JSON diagnostic report without logs, addresses or account data.
   doctor [--fix]                              Check runtime and connectivity. --fix repairs local directories and launcher files.
   models export TYPE CHECKPOINT OUTPUT [ARGS...] Compile a local checkpoint with tiiny-export. Use qwen4_35b_a3b for hybrid NPU and CPU text generation.

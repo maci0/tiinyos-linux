@@ -43,6 +43,21 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-29 (live status in the terminal)
+
+- **Owner and reason.** The repository owner asked for a surprising improvement
+  to the UI.
+- **Change.** `tiinyos status --watch` reads the status every second, lights the
+  mark's bar from left to right when a box connects, and lists the last five
+  connection changes with their times. Ctrl+C prints the last readout and exits 0.
+  It needs a terminal and refuses pipes and `--json` with exit 2.
+- **Unchanged.** `status` without the option prints the same bytes. In
+  `repackage/testdata/help.txt`, only the `status` line differs.
+- **Verification.** Go tests for `repackage` (with the race detector) and `fetch`
+  passed. The built launcher ran at 80x24 and 40x14 in a terminal emulator against
+  a stub service that connected, disconnected and changed route. No real box was
+  used.
+
 ## 2026-12-28 (film tools: 4K, missing shot)
 
 - **Owner and reason.** The repository owner asked for the film in 4K, then

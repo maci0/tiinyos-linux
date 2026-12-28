@@ -55,6 +55,7 @@ previews work offline without the desktop installed.
 ```sh
 tiinyos --help
 tiinyos status --json
+tiinyos status --watch
 tiinyos doctor
 tiinyos update --check
 tiinyos update
@@ -84,7 +85,9 @@ Arguments after `agents run NAME` go to the agent, and those after
 `models export TYPE CHECKPOINT OUTPUT` go to `tiiny-export`. Put desktop
 switches after `tiinyos --`. Desktop and agent runs preserve child output.
 
-`status` reads the local PC service and installed files. `doctor` suggests
+`status` reads the local PC service and installed files. `status --watch` reads
+them every second on a terminal and lists the last five connection changes with
+their times, newest first, until Ctrl+C. `doctor` suggests
 repairs (exit 3 if checks need attention). `update --check` queries GitHub and
 Tiiny independently without installing (exit 4 if either fails). `doctor` and
 `update --check` still print a usable report to stdout when they exit nonzero.

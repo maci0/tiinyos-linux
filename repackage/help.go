@@ -64,6 +64,7 @@ var helpExamples = []struct{ topic, command, note string }{
 	{"agents list", "tiinyos agents list --json", "List releases for a script"},
 	{"schema", "tiinyos schema agents list", "Describe one command as JSON"},
 	{"desktop", "tiinyos -- --disable-gpu", "Pass a switch to the desktop"},
+	{"status", "tiinyos status --watch", "Follow the connection"},
 	{"status", "tiinyos status --json", "The same for a script"},
 	{"support", "tiinyos support > report.json", "Save a report to share"},
 	{"pin", "tiinyos pin 1.1.5", "Stay on version 1.1.5"},
@@ -82,6 +83,7 @@ var argHelp = map[string]string{
 	"models export OUTPUT":      "New directory for the compiled package.",
 	"models convert OWNER/REPO": "Repository on Hugging Face.",
 	"pin VERSION":               "An installed desktop version, such as 1.1.5.",
+	"status --watch":            "Redraw on a terminal and list changes until Ctrl+C.",
 	"update --check":            "Compare both release channels. Nothing is installed.",
 }
 

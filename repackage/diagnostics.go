@@ -115,16 +115,31 @@ func (d effectiveDevice) route() string {
 	return "the local network"
 }
 
-func diagnostics(root, command string, repaired bool) int {
-	svc, running, route := localStatus(serviceURL)
-	connected := route != ""
+// reading is one look at the installation and the connection. An empty desktop is not
+// installed, and an empty route is not connected.
+type reading struct {
+	svc                 serviceStatus
+	desktop, usb, route string
+	running, runtimeOK  bool
+}
+
+func readStatus(root string) reading {
+	var r reading
+	r.svc, r.running, r.route = localStatus(serviceURL)
 	app := filepath.Join(root, "app")
-	desktop, _ := os.Readlink(filepath.Join(app, "current"))
+	r.desktop, _ = os.Readlink(filepath.Join(app, "current"))
 	if _, err := os.Stat(filepath.Join(app, "current", "app.asar")); err != nil {
-		desktop = ""
+		r.desktop = ""
 	}
-	runtimeOK := runtimecheck.Check(filepath.Join(app, "electron-"+runtimecheck.Version)) == nil
-	usb := usbState()
+	r.runtimeOK = runtimecheck.Check(filepath.Join(app, "electron-"+runtimecheck.Version)) == nil
+	r.usb = usbState()
+	return r
+}
+
+func diagnostics(root, command string, repaired bool) int {
+	now := readStatus(root)
+	svc, desktop, usb, route, running, runtimeOK := now.svc, now.desktop, now.usb, now.route, now.running, now.runtimeOK
+	connected := route != ""
 	if command != "doctor" {
 		if command == "support" {
 			structured = true
@@ -137,7 +152,8 @@ func diagnostics(root, command string, repaired bool) int {
 		}
 		report := object{"launcher": version, "desktop": desktop, "service": svc.Version.Version, "running": running, "connected": connected, "dns": running && svc.DNS.Running, "ssh_proxy": running && svc.SSH.Running, "usb": usb, "electron": runtimecheck.Version, "runtime_ready": runtimeOK}
 		if p := openPage(); p != nil {
-			p.showStatus(svc, desktop, usb, route, running, runtimeOK)
+			p.showStatus(now, markWidth)
+			p.print()
 		} else if structured {
 			emit(report)
 		} else {
