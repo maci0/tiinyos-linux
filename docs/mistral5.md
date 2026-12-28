@@ -1,6 +1,61 @@
 # Mistral 5 Nano on Tiiny Pocket Lab
 
-Hardware topology, weight/shape breakdown, memory-bandwidth roofline, XH2A compiler/silicon findings, and measured Roofline v3 performance for `mistralai/NemoChonk-Nano-95B-A7B-Preview` (`95.19B` total, `5.954B` active matmul params, `1,048,576` max context) in [linux/mistral5/](../linux/mistral5/).
+Running `mistralai/NemoChonk-Nano-95B-A7B-Preview` (`95.19B` total, `5.954B` active matmuls, `1,048,576` context) at **`17.2–25.3 tok/s`** (`100%` NPU DDR-resident, zero PCIe weight streaming) on a stock Tiiny Pocket Lab (`LQ50-48GB` + `Cix Sky1`). Exporter, runtime, and ARMv9 NEON kernel live in [linux/mistral5/](../linux/mistral5/).
+
+## Run on a Stock Tiiny Pocket Lab
+
+No TiinyOS Linux install is required — the compiled bundle runs directly on a stock Pocket Lab over SSH from macOS, Windows, or Linux.
+
+### 1. Export the Roofline v3 Bundle (Linux x86_64 Build Host or Cloud VM)
+
+Requires Python 3.12, `uv`, [`tiiny-export`](https://github.com/Tiiny-AI/tiiny-export) (`0.2.0+`, verified at `cfd57e3`), ~`16 GiB` RAM (`--pack-jobs 1`), and ~`140 GiB` disk (~`55 GB` native MXFP4 checkpoint + compile cache + `~53 GB` output).
+
+```sh
+git clone https://github.com/Tiiny-AI/tiiny-export && cd tiiny-export
+uv sync --extra cpu --extra env && source .venv/bin/activate
+cd .. && git clone https://github.com/maci0/tiinyos-linux
+
+# Download base checkpoint (~55 GB, native MXFP4) and DFlash2 drafter (~1.1 GB)
+hf download mistralai/NemoChonk-Nano-95B-A7B-Preview --local-dir ./ckpt-m5
+hf download TensorFold/NemoChonk-Nano-95B-A7B-DFlash2 --local-dir ./ckpt-dflash2
+
+# Compile Roofline v3 bundle (~53 GB output; omit --mtp to save ~1.8 GB / 3 min)
+PYTHONPATH=tiinyos-linux/linux python -m mistral5.export \
+  ./ckpt-m5 ./pkg_v3 --dflash2 ./ckpt-dflash2 --mtp --jobs 2 --pack-jobs 1
+```
+
+To parallelize across multiple build machines, export subsets with `--segments` (`seg_0`, `seg_1`, `seg_2`, `seg_3`, `seg_4`, `seg_tail`, `dflash2`, `mtp`) and merge the output directories before regenerating `artifacts.json`/`config.json` (or run one final pass without `--segments` to assemble the manifest).
+
+### 2. Set Up the Stock Pocket Lab
+
+1. **Unload any Store model** (`tiiny unload` or via the Tiiny app) so all `47.875 GiB` of NPU DDR is free.
+2. **Enable SSH** with the official CLI (`tiiny ssh enable`; see the [Tiiny SSH guide](https://dev.tiiny.ai/#/api-reference-ssh)) and connect over LAN (`ssh -p 3588 tiiny@<pocket-ip>`) or the USB proxy (`ssh -p 60022 tiiny@127.0.0.1`).
+3. **Create a Python 3.12 venv on `/data`** (stock Debian 12 ships Python 3.11; `tiiny-runtime-base` requires 3.12–3.14 and talks directly to `/dev/houmo*` via Linux `ioctl` with no `LD_LIBRARY_PATH` needed):
+
+```sh
+curl -LsSf https://astral.sh/uv/install.sh | sh
+~/.local/bin/uv venv --python 3.12 /data/mistral5/.venv
+~/.local/bin/uv pip install --python /data/mistral5/.venv/bin/python \
+  tiiny-runtime-base numpy safetensors tiktoken \
+  --extra-index-url https://download.pytorch.org/whl/cpu torch
+```
+
+### 3. Copy the Bundle and Run
+
+Copy `./pkg_v3` to `/data/mistral5/pkg_v3` on the Pocket Lab (`rsync -aP -e "ssh -p 3588" ./pkg_v3/ tiiny@<pocket-ip>:/data/mistral5/pkg_v3/`). On first launch, `run.py` automatically compiles `mxfp4_moe.c` with stock `/usr/bin/gcc` (`-march=armv9-a+fp16+dotprod+i8mm`) and locks the XH2A NPU to `1400 MHz` via `/data/houmo-sdk/tools/hm_smi/hm_smi`.
+
+```sh
+# Default: Adaptive DFlash2 (auto {3,7} verify), full 1M context (45.70 GiB NPU DDR)
+/data/mistral5/.venv/bin/python /data/mistral5/pkg_v3/run.py \
+  --model-dir /data/mistral5/pkg_v3 --context 1048576 --max-tokens 256 \
+  "Write a Python function to compute the nth Fibonacci number iteratively."
+
+# Direct answer (skip <think> preamble), interactive session keeping weights loaded in NPU DDR
+/data/mistral5/.venv/bin/python /data/mistral5/pkg_v3/run.py \
+  --model-dir /data/mistral5/pkg_v3 --no-think --max-tokens 256 --lines
+
+# Other modes: --no-dflash2 (plain T=1), --mtp (native MTP), --verify-width 3|7|auto
+```
 
 ## Hardware Memory Topology
 
