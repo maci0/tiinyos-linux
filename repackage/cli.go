@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-const version = "0.13.0"
+const version = "0.14.0"
 const description = "Launch TiinyOS on Linux or manage local agents."
 
 type object = map[string]any
