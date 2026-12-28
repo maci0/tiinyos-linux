@@ -910,20 +910,23 @@ async function pluginTarget() {
   return { id: device.device_id, name: device.device_name, address, route: device.usb ? "usb" : tailnet ? "tailscale" : kind || "other" };
 }
 
-// readPluginStatus reduces the output of "pocket status" to one line per plugin. It
-// returns null when Pocket did not get to answer.
+// readPluginStatus reduces the output of "pocket status" to each plugin's state, the words
+// for it and its address. It returns null when Pocket did not get to answer.
 function readPluginStatus(output) {
   const text = output.replaceAll("\r", "");
   const daemon = /^Tailscale daemon (running|unavailable)$/m.exec(text)?.[1];
   const unit = /^zerotier-one$([\s\S]*)/m.exec(text)?.[1];
   if (!daemon || unit === undefined) return null;
-  const line = (running, prefix) => {
+  const off = { state: "off", text: "Off" };
+  const running = (prefix) => {
     const address = new RegExp(`^${prefix}\\S* +\\S+ +(\\d+(?:\\.\\d+){3})/`, "m").exec(unit)?.[1];
-    return !running ? { text: "Off" } : address ? { on: true, text: `On, ${address}` } : { text: "Running, no address" };
+    return address ? { state: "on", text: "On", address } : { state: "idle", text: "Running, no address" };
   };
   return {
-    tailscale: line(daemon === "running", "tailscale"),
-    zerotier: /^(not-found|Failed to get unit file state)/m.test(unit) ? { text: "Not installed" } : line(/^active$/m.test(unit), "zt"),
+    tailscale: daemon === "running" ? running("tailscale") : off,
+    zerotier: /^(not-found|Failed to get unit file state)/m.test(unit) ? { state: "missing", text: "Not installed" }
+      : /^active$/m.test(unit) ? running("zt")
+      : /^enabled$/m.test(unit) ? { state: "stuck", text: "Enabled, not running" } : off,
   };
 }
 
@@ -986,7 +989,7 @@ ipcMain.on("tiiny-linux:plugins", (event) => {
     plugins.win.focus();
     return;
   }
-  const win = openPanel("plugins.html", {}, { parent: owner, width: 520, height: 440, title: "Plugin Store" });
+  const win = openPanel("plugins.html", {}, { parent: owner, width: 560, height: 510, title: "Plugin Store" });
   const view = { win, run: null, status: null };
   plugins = view;
   win.on("closed", () => { plugins = null; });

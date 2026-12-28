@@ -43,6 +43,29 @@ TradingAgents, Goose and Cline use Tiiny's published square artwork.
 [Goose](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Goose.png),
 [Cline](https://tiiny-agent-store-public.tiiny.cloud/aibox-app/blobs/agent_store/Cline.png).
 
+## 2026-12-29 (Plugin Store window, website filter and previews)
+
+- **Owner and reason.** The repository owner asked for a better UI and left the choice
+  open.
+- **Plugin Store.** The window has the setup windows' scene: the bar is lit while Tiiny
+  is connected and light runs along it while a terminal works. Each plugin has the same
+  mark: outline (not checked), two dots (off), lit bar (on). After a check, plugins offer
+  only the actions their state allows. Addresses can be copied. ZeroTier enabled but not
+  running, shown as "Off" before, has its own state. The window is 560 x 510.
+- **Website.** Agent filter and search, screenshot previews, terminal completion, a
+  second plug button, copy feedback and the current section in the header. Review
+  before commit fixed Shift+Tab in the terminal, silent route announcements, lost focus
+  after "Restore all links" and a missing focus outline, and removed a reading-progress
+  line that was amber without meaning connected.
+- **Verification.** In Electron 45.2.2 on a virtual display, 17 window states fit in
+  light and dark, and clicks, keys, copying and focus worked. `tests/release_checks.py`
+  now compares the window with `docs/img/plugin-store*.png` and allows amber only while
+  connected. 116 Node tests, the build, Go and Python tests and the site's check and
+  build passed. The website was checked in Chromium at 1440 and 390 px.
+- **Failed once.** The discovery-enabled idle check read 31.9 times a second (limit 20),
+  then 8.2 on a second run. `pcsvr` is unchanged; see 2026-12-26.
+- **Not verified.** The window against a real Tiiny.
+
 ## 2026-12-29 (live status in the terminal)
 
 - **Owner and reason.** The repository owner asked for a surprising improvement

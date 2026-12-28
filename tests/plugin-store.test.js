@@ -106,7 +106,7 @@ esac
   };
   const [, checked, status] = await finish("status");
   assert.equal(checked.phase, "done");
-  assert.deepEqual([status.tailscale, status.zerotier], [{text:"Running, no address"}, {on:true, text:"On, 10.1.2.3"}]);
+  assert.deepEqual([status.tailscale, status.zerotier], [{state:"idle", text:"Running, no address"}, {state:"on", text:"On", address:"10.1.2.3"}]);
   assert.ok(status.time);
   const [, started, stale] = await finish("tailscale");
   assert.equal(started.phase, "done");
@@ -132,9 +132,27 @@ test("plugin status repeats only what Pocket printed", () => {
   assert.equal(readPluginStatus(""), null);
   assert.equal(read("ssh: connect to host 127.0.0.1 port 60022: Connection refused"), null);
   assert.deepEqual(read("Tailscale daemon unavailable", "zerotier-one", "not-found", "inactive"),
-    {tailscale:{text:"Off"}, zerotier:{text:"Not installed"}});
+    {tailscale:{state:"off", text:"Off"}, zerotier:{state:"missing", text:"Not installed"}});
   assert.deepEqual(read("Tailscale daemon running", "zerotier-one", "disabled", "inactive", "tailscale0  UNKNOWN  100.101.102.103/32 fd7a::1/128"),
-    {tailscale:{on:true, text:"On, 100.101.102.103"}, zerotier:{text:"Off"}});
+    {tailscale:{state:"on", text:"On", address:"100.101.102.103"}, zerotier:{state:"off", text:"Off"}});
+  assert.deepEqual(read("Tailscale daemon running", "zerotier-one", "enabled", "failed").zerotier, {state:"stuck", text:"Enabled, not running"});
+});
+
+test("the page offers what each plugin state leaves to do", () => {
+  const page = fs.readFileSync(path.join(linux, "plugins.html"), "utf8");
+  const offer = new Function("return " + /const OFFER = (\{[\s\S]*?\n  \});/.exec(page)[1])();
+  const {readPluginStatus} = pluginStore();
+  const tailscale = ["Tailscale daemon running", "Tailscale daemon unavailable"];
+  const units = [["not-found", "inactive"], ["disabled", "inactive"], ["enabled", "failed"], ["enabled", "active"]];
+  for (const daemon of tailscale) for (const unit of units) for (const up of [[], ["tailscale0 UNKNOWN 100.101.102.103/32", "ztabc UNKNOWN 10.1.2.3/24"]]) {
+    const status = readPluginStatus([daemon, "zerotier-one", ...unit, ...up].join("\n"));
+    for (const [plugin, {state}] of Object.entries(status)) assert.ok(offer[plugin][state]?.some(Boolean), `${plugin} ${state}`);
+  }
+  assert.deepEqual(offer.tailscale.on, ["", "Disconnect"]);
+  for (const plugin of ["tailscale", "zerotier"]) {
+    assert.ok(offer[plugin].unknown.every(Boolean), "an unchecked plugin must offer both");
+    assert.equal(offer[plugin].off[1], "", "a stopped plugin offers to stop");
+  }
 });
 
 test("the Plugin Store names the route this session uses", async () => {

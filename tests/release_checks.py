@@ -79,7 +79,7 @@ def cli(home: Path, schema: Path):
 
 
 def warm(image: Image.Image):
-    """Counts pixels in the amber of the light, which only a finished setup may show."""
+    """Counts pixels in the amber of the light, which only a finished setup or a link may show."""
     red, green, blue = image.convert("RGB").resize((240, 200)).split()
     strong = ImageChops.subtract(red, blue).point(lambda value: 255 * (value > 120))
     return ImageChops.multiply(strong, green.point(lambda value: 255 * (value > 120))).histogram()[255]
@@ -112,6 +112,38 @@ def screenshots(home: Path):
             error = max(ImageStat.Stat(delta).mean)
             print(f"{name} screenshot mean difference {error:.2f}/255")
             assert error < 2.5, f"Review {dest} against docs/img/{dest.name}"
+
+
+def plugin_screenshots(home: Path):
+    width, height = re.search(r"width: (\d+), height: (\d+), title: \"Plugin Store\"", (ROOT / "linux/main.js").read_text()).groups()
+    box = {"id": "a", "name": "Tiiny Pocket", "address": "192.168.1.20", "route": "usb"}
+    status = {
+        "tailscale": {"state": "on", "text": "On", "address": "100.101.102.103"},
+        "zerotier": {"state": "missing", "text": "Not installed"}, "time": "14:20",
+    }
+    page = (ROOT / "linux/plugins.html").read_text()
+    for name, shown in {"plugin-store": (box, {"action": "status", "phase": "done"}, status), "plugin-store-unplugged": (None, None, None)}.items():
+        source = home / f"{name}.html"
+        source.write_text(page.replace("</body>", f"<script>show(...{json.dumps(shown)})</script></body>"))
+        for dark in (False, True):
+            dest = REPORT / f"{name}{'-dark' if dark else ''}.png"
+            subprocess.run([
+                os.environ.get("CHROMIUM", "chromium"), "--headless", "--disable-gpu", *(["--force-dark-mode"] if dark else []),
+                "--force-prefers-reduced-motion", "--no-first-run", f"--user-data-dir={home}/chrome", f"--window-size={width},{height}",
+                "--force-device-scale-factor=2", f"--screenshot={dest}", source.as_uri(),
+            ], check=True, timeout=30)
+            with Image.open(dest) as actual:
+                light = warm(actual)
+                print(f"{dest.stem} amber pixels {light}")
+                assert light > 100 if shown[0] else light == 0, f"The light is wrong in {dest}"
+                if not shown[0]:
+                    continue
+                with Image.open(ROOT / "docs/img" / dest.name) as expected:
+                    assert actual.size == expected.size
+                    delta = ImageChops.difference(actual.convert("RGB").resize((112, 102)), expected.convert("RGB").resize((112, 102)))
+                error = max(ImageStat.Stat(delta).mean)
+                print(f"{dest.stem} screenshot mean difference {error:.2f}/255")
+                assert error < 2.5, f"Review {dest} against docs/img/{dest.name}"
 
 
 def sample(proc: Path):
@@ -178,6 +210,7 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir=REPORT) as tmp:
         cli(Path(tmp), REPORT / "schema.json")
         screenshots(Path(tmp))
+        plugin_screenshots(Path(tmp))
     for discovery in (False, True):
         with tempfile.TemporaryDirectory(dir=REPORT) as tmp:
             idle(Path(tmp), discovery)

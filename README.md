@@ -8,7 +8,7 @@
 Run Tiiny's official desktop app on x86-64 Linux with a Tiiny box over USB or
 Wi-Fi. Unofficial port. Not affiliated with or endorsed by Tiiny AI.
 
-[Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 70-second film](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png)
+[Website](https://maci0.github.io/tiinyos-linux/) · [Watch the 70-second film](docs/tiinyos-linux.mp4) · [USB setup](docs/img/setup-usb.png) · [API setup](docs/img/setup-api.png) · [Plugin Store](docs/img/plugin-store.png)
 
 <table>
   <tr>
@@ -270,7 +270,8 @@ See `7zz-License.txt` and the [7-Zip source](https://github.com/ip7z/7zip/releas
 
 Open **Plugin Store** in the sidebar (Ctrl+Shift+P) to set up, start or stop
 Tailscale and ZeroTier One on the Pocket. **Check status** shows which services
-run and their tunnel addresses. Every action signs in over SSH on
+run and their tunnel addresses; click an address to copy it. After a check, each
+plugin offers only the actions its state allows. Every action signs in over SSH on
 `localhost:60022` in a terminal and prompts there for Pocket sudo. The
 window warns first when stopping a tunnel can end the current session.
 
