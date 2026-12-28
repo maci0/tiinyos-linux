@@ -225,6 +225,13 @@
   gap: 1rem var(--gap);
   align-content: start;
   visibility: hidden;
+  opacity: 0;
+  translate: 0 6px;
+  pointer-events: none;
+  transition:
+    opacity 0.28s var(--ease),
+    translate 0.28s var(--ease),
+    visibility 0s linear 0.28s;
 }
 
 .readout h3 {
@@ -239,6 +246,34 @@
 .routes:has([name="usb"]:not(:checked)):has([name="wifi"]:not(:checked)):has([name="tailscale"]:checked) [data-route="tailscale"],
 .routes:not(:has(input:checked)) [data-route="none"] {
   visibility: visible;
+  opacity: 1;
+  translate: 0 0;
+  pointer-events: auto;
+  transition:
+    opacity 0.32s var(--ease),
+    translate 0.32s var(--ease),
+    visibility 0s;
+}
+
+.restore-links {
+  justify-self: start;
+  margin-top: 0.9rem;
+  padding: 0.45rem 0.95rem;
+  border: 1.5px solid var(--ink);
+  border-radius: var(--radius);
+  background: none;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.restore-links:hover {
+  background: var(--ink);
+  color: var(--snow);
 }
 
 /* The link in use: the first intact one in order of preference. */

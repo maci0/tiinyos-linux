@@ -265,6 +265,7 @@ button {
 }
 
 .copy {
+  position: relative;
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -278,7 +279,40 @@ button {
   cursor: pointer;
   transition:
     background-color 0.2s,
-    color 0.2s;
+    color 0.2s,
+    scale 0.15s var(--ease);
+}
+
+.copy:active {
+  scale: 0.94;
+}
+
+.copy.copied {
+  color: var(--ember);
+}
+
+.copy::after {
+  content: "Copied";
+  position: absolute;
+  bottom: calc(100% + 0.3rem);
+  left: 50%;
+  padding: 0.22rem 0.5rem;
+  border-radius: 6px;
+  background: var(--ink);
+  color: var(--snow);
+  font: 550 0.75rem / 1.2 var(--sans);
+  white-space: nowrap;
+  opacity: 0;
+  translate: -50% 4px;
+  pointer-events: none;
+  transition:
+    opacity 0.18s var(--ease),
+    translate 0.18s var(--ease);
+}
+
+.copy.copied::after {
+  opacity: 1;
+  translate: -50% 0;
 }
 
 .copy svg {
@@ -294,6 +328,10 @@ button {
 .copy:hover {
   background: color-mix(in oklab, var(--ice) 70%, transparent);
   color: var(--ink);
+}
+
+.copy.copied:hover {
+  color: var(--ember);
 }
 
 @media (scripting: none) {

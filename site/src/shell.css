@@ -19,6 +19,48 @@
   grid-column: 2;
 }
 
+.shell-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.25rem;
+  margin-top: 1.5rem;
+}
+
+.shell-actions .plug-button {
+  background: var(--snow);
+  color: var(--ink);
+}
+
+.shell-actions .plug-button:hover {
+  background: var(--light-core);
+}
+
+.linked .shell-actions .plug-button::before,
+.linked .shell-actions .plug-button::after {
+  background: #f59300;
+}
+
+.shell-hint {
+  color: var(--haze);
+  font-size: 0.9375rem;
+}
+
+@media (hover: none) {
+  .shell-hint {
+    display: none;
+  }
+}
+
+.shell-hint kbd {
+  padding: 0.1rem 0.42rem;
+  border: 1px solid color-mix(in oklab, var(--haze) 45%, var(--deep));
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.85em;
+  color: var(--snow);
+}
+
 .shell h2 + p {
   max-width: 36em;
   margin-top: 1.75rem;
@@ -87,8 +129,24 @@
   color: var(--haze);
 }
 
-.prompt input {
+.prompt-field {
+  position: relative;
   flex: 1;
+  min-width: 0;
+}
+
+.prompt-ghost {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: color-mix(in oklab, var(--haze) 42%, transparent);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.prompt input {
+  position: relative;
+  width: 100%;
   min-width: 0;
   padding: 0;
   border: 0;
@@ -179,10 +237,40 @@
   font-size: 1.1em;
 }
 
-.exit {
+.console-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
   margin-top: 1rem;
+}
+
+.exit {
   color: var(--haze);
   font-size: 0.9375rem;
+}
+
+.exit.nonzero {
+  color: #ff9285;
+}
+
+.shell .copy {
+  color: var(--haze);
+}
+
+.shell .copy:hover {
+  background: color-mix(in oklab, var(--snow) 12%, transparent);
+  color: var(--snow);
+}
+
+.shell .copy.copied,
+.shell .copy.copied:hover {
+  color: var(--light);
+}
+
+.shell .copy::after {
+  background: var(--snow);
+  color: var(--ink);
 }
 
 @media (max-width: 62rem) {

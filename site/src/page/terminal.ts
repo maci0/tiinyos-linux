@@ -66,6 +66,7 @@ function record(command: string, name = ""): Answer {
 export function terminal(): (linked: boolean) => void {
   const form = need<HTMLFormElement>(".prompt");
   const input = need<HTMLInputElement>("#command");
+  const ghost = document.querySelector<HTMLElement>(".prompt-ghost");
   const region = need<HTMLElement>(".answer");
   const output = need("code", region);
   const status = need(".exit");
@@ -73,6 +74,31 @@ export function terminal(): (linked: boolean) => void {
   let position = 0;
   let shown = input.value;
   let connected = false;
+
+  const suggestions = [
+    "status",
+    "doctor",
+    "update --check",
+    "agents list",
+    "agents install gauntlet --dry-run",
+    ...agents.map(([name]) => `agents install ${name} --dry-run`),
+    "--version",
+    "--help",
+  ];
+
+  const completionFor = (raw: string): string => {
+    const trimmed = raw.trimStart();
+    if (!trimmed) return "";
+    const lower = trimmed.toLowerCase();
+    const hit = suggestions.find((item) => item.toLowerCase().startsWith(lower) && item.length > trimmed.length);
+    return hit ? raw + hit.slice(trimmed.length) : "";
+  };
+
+  const syncGhost = (): void => {
+    if (!ghost) return;
+    const match = completionFor(input.value);
+    ghost.textContent = match;
+  };
 
   const below = (): boolean => region.scrollTop + region.clientHeight < region.scrollHeight - 2;
   const fade = (): unknown => region.classList.toggle("more", below());
@@ -83,6 +109,7 @@ export function terminal(): (linked: boolean) => void {
     output.innerHTML = lines(text);
     region.classList.toggle("reply", code === null);
     status.textContent = code === null ? "" : `Exit code ${code}`;
+    status.classList.toggle("nonzero", code !== null && code !== 0);
     region.scrollTop = 0;
     // Reachable by keyboard only when there is something to scroll.
     region.tabIndex = below() ? 0 : -1;
@@ -109,25 +136,39 @@ export function terminal(): (linked: boolean) => void {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     run(input.value.trim());
+    syncGhost();
     announce(summary());
     input.select();
   });
+  input.addEventListener("input", syncGhost);
   input.addEventListener("keydown", (event) => {
+    if ((event.key === "Tab" && !event.shiftKey) || (event.key === "ArrowRight" && input.selectionStart === input.value.length && input.selectionEnd === input.value.length)) {
+      const match = completionFor(input.value);
+      if (match) {
+        event.preventDefault();
+        input.value = match;
+        syncGhost();
+        return;
+      }
+    }
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     const next = position + (event.key === "ArrowUp" ? -1 : 1);
     if (next < 0 || next > past.length) return;
     event.preventDefault();
     position = next;
     input.value = past[next] ?? "";
+    syncGhost();
   });
   need(".picks").addEventListener("click", (event) => {
     const line = event.target instanceof Element ? event.target.closest<HTMLElement>("[data-run]")?.dataset.run : undefined;
     if (!line) return;
     input.value = line;
+    syncGhost();
     run(line);
     announce(summary());
   });
   small.addEventListener("change", show);
+  syncGhost();
   run(input.value);
 
   return (linked) => {

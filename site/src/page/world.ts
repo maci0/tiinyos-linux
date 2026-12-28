@@ -164,13 +164,22 @@ function motion(changed: () => void): () => boolean {
   return () => paused;
 }
 
-/** Returns the function that gives the header the colors of whatever lies under it now. */
+/** Returns the function that gives the header the colors and the current link of whatever lies under it now. */
 function header(): () => void {
   const bar = need<HTMLElement>(".top");
   const fog = need(".page > .fog");
   const page = need(".page");
   const shell = need(".shell");
   const night = need(".night");
+  const navLinks = [...bar.querySelectorAll<HTMLAnchorElement>('nav a[href^="#"]')];
+  const sections = navLinks
+    .map((link) => {
+      const id = link.getAttribute("href")?.slice(1) ?? "";
+      const target = id ? document.getElementById(id) : null;
+      return target ? { link, target } : null;
+    })
+    .filter((entry): entry is { link: HTMLAnchorElement; target: HTMLElement } => entry !== null);
+
   const under = (): string => {
     const height = bar.offsetHeight;
     // Above the text: a clear header waits until the last of the snow has passed it.
@@ -183,7 +192,20 @@ function header(): () => void {
     const { top, height: depth } = fog.getBoundingClientRect();
     return top + depth * 0.15 <= height * 0.66 ? "fog" : "field";
   };
+
+  let active: HTMLAnchorElement | null = null;
   return () => {
     bar.dataset.ground = under();
+    const cutoff = bar.offsetHeight + innerHeight * 0.26;
+    let next: HTMLAnchorElement | null = null;
+    for (const { link, target } of sections) {
+      if (target.getBoundingClientRect().top <= cutoff) next = link;
+    }
+    if (night.getBoundingClientRect().top <= cutoff) next = null;
+    if (next !== active) {
+      active?.removeAttribute("aria-current");
+      next?.setAttribute("aria-current", "location");
+      active = next;
+    }
   };
 }

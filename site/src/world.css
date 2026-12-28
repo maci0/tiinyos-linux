@@ -162,12 +162,35 @@ main::before {
 }
 
 .top nav a {
+  position: relative;
   padding-block: 0.75rem;
   font-weight: 500;
   text-decoration-color: transparent;
 }
 
-.top nav a:hover {
+.top nav a::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0.45rem;
+  left: 0;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--light);
+  scale: 0 1;
+  transform-origin: 0 50%;
+  transition: scale 0.35s var(--ease);
+}
+
+.top:is([data-ground="fog"], [data-ground="snow"]) nav a::after {
+  background: #f59300;
+}
+
+.top nav a[aria-current="location"]::after {
+  scale: 1 1;
+}
+
+.top nav a:hover:not([aria-current="location"]) {
   text-decoration-color: currentColor;
 }
 
@@ -238,6 +261,16 @@ h1 {
 .get .copy:hover {
   background: color-mix(in oklab, var(--snow) 16%, transparent);
   color: var(--snow);
+}
+
+.get .copy.copied,
+.get .copy.copied:hover {
+  color: var(--light);
+}
+
+.get .copy::after {
+  background: var(--snow);
+  color: var(--ink);
 }
 
 .get .copy span {

@@ -30,6 +30,7 @@
 <svg width="0" height="0" class="sprite" aria-hidden="true">
 <symbol id="i-copy" viewBox="0 0 24 24"><path d="M9 9h11v11H9z"/><path d="M15 9V4H4v11h5"/></symbol>
 <symbol id="i-done" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5L19.5 7"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </svg>
 <a class="skip" href="#content">Skip to content</a>
 
@@ -145,13 +146,23 @@
 <div data-route="usb"><h3>Traffic is on USB</h3><p>The service checks its links every few seconds and uses the best one it can reach. Programs keep the same names, so nothing restarts when the link changes.</p></div>
 <div data-route="wifi"><h3>Traffic is on Wi-Fi</h3><p>The app does not restart. In a test with TiinyOS 1.0.3, one chat session moved between USB and Wi-Fi within 2 seconds.</p></div>
 <div data-route="tailscale"><h3>Traffic is on Tailscale</h3><p>Turn on remote access in TiinyOS Settings and sign both ends in to the same account. This route has been tested with a simulated Tiiny only.</p></div>
-<div data-route="none"><h3>No route to the box</h3><p>Requests for the box get <code>502 no device</code> until discovery finds it again. The service answers for the stores itself, so those still open.</p></div>
+<div data-route="none"><h3>No route to the box</h3><div><p>Requests for the box get <code>502 no device</code> until discovery finds it again. The service answers for the stores itself, so those still open.</p><button class="restore-links scripted" type="button" data-restore-links>Restore all links</button></div></div>
 </div>
 </div>
 </section>
 
 <section class="agents" id="agents" aria-labelledby="agents-title">
+<div class="agents-head">
 <h2 id="agents-title"><span data-fact="agent-count">18</span> agents</h2>
+<div class="agent-tools scripted">
+<fieldset class="agent-tabs"><legend class="sr">Filter agents by where they run</legend>
+<button type="button" data-scope="all" aria-pressed="true">All <span>18</span></button>
+<button type="button" data-scope="terminal" aria-pressed="false">Terminal <span>8</span></button>
+<button type="button" data-scope="window" aria-pressed="false">Window <span>10</span></button>
+</fieldset>
+<label class="agent-search"><span class="sr">Filter agents</span><input id="agent-filter" type="search" placeholder="Filter agents…" autocomplete="off" spellcheck="false"></label>
+</div>
+</div>
 <div class="index">
 <!-- from repo: agents -->
 <h3 id="in-terminal">In your terminal</h3>
@@ -330,6 +341,7 @@
 </li>
 </ul>
 <!-- end agents -->
+<p class="agent-empty" hidden>No matching agents.<button type="button" data-clear-filter>Show all</button></p>
 <p class="also">Each has a fixed version and checksum in the launcher. Most can use the model on your Tiiny. TiinyMusic, n8n and Open WebUI are among the apps that run on the box itself; those have <a href="https://github.com/maci0/tiinyos-linux/blob/main/docs/agent-store.md#box-apps-partial-support">partial support</a>.</p>
 </div>
 </section>
@@ -374,6 +386,10 @@
 <div class="shell-intro">
 <h2 id="shell-title">Command line</h2>
 <p><span class="scripted">Type a command or pick one. </span>These answers were recorded on a machine without the desktop. <span class="scripted">Plug the cable in and <code>status</code> and <code>doctor</code> answer from one that has it, with a simulated Tiiny.</span></p>
+<div class="shell-actions scripted">
+<button class="plug-button" type="button" data-plug><span data-plug-label>Plug it in</span></button>
+<span class="shell-hint">Press <kbd>Tab</kbd> to autocomplete</span>
+</div>
 </div>
 <ul class="picks" aria-label="Commands to try">
 <li><button type="button" data-run="status">status</button></li>
@@ -399,16 +415,22 @@
 <noscript><p class="prompt">tiinyos status</p></noscript>
 <form class="prompt" autocomplete="off">
 <label for="command">tiinyos</label>
+<div class="prompt-field">
+<span class="prompt-ghost" aria-hidden="true"></span>
 <input id="command" name="command" value="status" type="text" autocapitalize="none" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-describedby="command-help">
+</div>
 <button type="submit">Run</button>
 </form>
-<p class="sr" id="command-help">Enter runs the command. Up and Down recall earlier ones.</p>
+<p class="sr" id="command-help">Enter runs the command. Tab autocompletes. Up and Down recall earlier ones.</p>
 <output class="answer" for="command" aria-live="off" aria-label="Output">
 <!-- from repo: transcript -->
 <code><span><span class="quiet"><span class="sr">The light is off.</span><i class="half" style="--n:2"></i> <i class="half" style="--n:2"></i></span>        <span class="bold">TiinyOS is not installed yet</span></span><span><span class="quiet"><i style="--n:2"></i> <i style="--n:2"></i></span>        Run <span class="bold">tiinyos</span> to download and open it.</span><span><span class="quiet"><i style="--n:2"></i> <i style="--n:2"></i></span></span><span> </span><span><span class="quiet">Desktop</span>      not installed</span><span><span class="quiet">Launcher</span>     0.13.0</span><span><span class="quiet">Electron</span>     45.2.2, not ready</span><span><span class="quiet">PC service</span>   stopped</span><span><span class="quiet">USB</span>          not detected</span></code>
 <!-- end transcript -->
 </output>
+<div class="console-foot">
 <p class="exit"></p>
+<button class="copy scripted" type="button" data-copy-target=".answer code" aria-label="Copy terminal output"><svg aria-hidden="true"><use href="#i-copy"/></svg></button>
+</div>
 </div>
 </section>
 
